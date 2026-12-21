@@ -40,7 +40,7 @@ No tienen página propia: el proyecto es un dato de cada sesión.
 
 ## Perfil
 Reúne lo que antes estaba en Progreso y Mi año.
-- **Editar perfil:** nombre, biografía y enlaces (Instagram, LinkedIn, GitHub y tu web), que se abren en tu navegador. La foto y el banner se cambian pulsándolos o en **···**. El nombre inicial es el usuario de Windows.
+- **Editar perfil:** nombre, biografía y enlaces (Instagram, LinkedIn, GitHub y tu web), que se abren en tu navegador. La foto y el banner se cambian pulsándolos o en **···**, donde también está el tema claro u oscuro. El nombre inicial es el usuario de Windows.
 - **Vitrina:** tus tres logros más recientes.
 - **Pestañas:** Actividad (tus publicaciones), Enfoque (totales, calendario del año y apps más usadas), Proyectos, Logros (con los retos de la semana) y Temporadas (las ligas y cada mes, con la más alta que alcanzaste).
 

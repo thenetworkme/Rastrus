@@ -31,13 +31,12 @@ svg { display: block; }
 body { user-select: none; } button, summary { cursor: default; } input { user-select: text; }
 ::-webkit-scrollbar { width: 14px; } ::-webkit-scrollbar-thumb { background: var(--ink3); border: 5px solid transparent; border-radius: 9px; background-clip: padding-box; } ::-webkit-scrollbar-thumb:hover { background-color: var(--ink2); border-width: 4px; }
 
-.rail { position: fixed; inset: 0 auto 0 0; width: 208px; padding: 12px 8px; display: flex; flex-direction: column; gap: 4px; }
-.rail button { position: relative; height: 40px; padding: 0 14px; border-radius: 8px; display: flex; align-items: center; gap: 14px; color: var(--ink2); text-align: left; }
-.rail button:hover { background: var(--raise); color: var(--ink); } .rail button[aria-current=page] { background: var(--raise); color: var(--ink); }
-.rail button[aria-current=page]::before { content: ""; position: absolute; left: 0; width: 3px; height: 16px; border-radius: 9px; background: var(--live); }
-.rail .end { margin-top: auto; }
-#now { height: auto; display: block; padding: 11px 14px; margin-bottom: 8px; background: var(--card); } #now b { display: flex; align-items: center; gap: 9px; font-weight: 500; color: var(--ink); font-variant-numeric: tabular-nums; } #now i { width: 8px; height: 8px; border-radius: 50%; background: var(--ink3); flex: none; } #now.on i { background: var(--live); } #now small { display: block; font-size: 13px; margin-top: 3px; }
-main { margin-left: 208px; padding: 28px 36px 64px; }
+.rail { position: fixed; inset: 0 auto 0 0; width: 72px; padding: 10px 0; display: flex; flex-direction: column; align-items: center; gap: 4px; border-right: 1px solid var(--line); overflow-y: auto; scrollbar-width: none; z-index: 5; }
+.rail button { width: 56px; height: 50px; flex: none; padding: 0; border-radius: 12px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; color: var(--ink2); font-size: 11px; line-height: 1.2; transition: background .15s, color .15s; } .rail svg { width: 18px; height: 18px; fill: currentColor; }
+.rail button:hover { color: var(--ink); } .rail button[aria-current=page] { background: var(--raise); color: var(--ink); } .rail hr { width: 24px; height: 1px; border: 0; background: var(--line); margin: 8px 0; flex: none; }
+.rail #now { background: var(--ink); color: var(--page); font-weight: 500; } .rail #now:hover { opacity: .9; } .rail #now.busy { background: var(--card); color: var(--ink); font-variant-numeric: tabular-nums; } #now i { width: 9px; height: 9px; margin: 3px 0; border-radius: 50%; background: var(--ink3); } #now.on i { background: #3dd17a; }
+.rail .end { margin-top: auto; height: 60px; } .rail .end[aria-current=page] { background: none; } #railme { width: 32px; height: 32px; font-size: 14px; } .rail .end:hover #railme, .rail .end[aria-current=page] #railme { box-shadow: 0 0 0 2px var(--page), 0 0 0 3.500px var(--ink); }
+main { margin-left: 72px; padding: 28px 36px 64px; }
 .view { max-width: 940px; margin: 0 auto; }
 
 .top { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin-bottom: 30px; }
@@ -120,7 +119,7 @@ summary .chev { width: 16px; color: var(--ink3); transition: transform .2s; } de
 .medal { display: block; width: 84px; height: 84px; } .trophies { display: grid; grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); gap: 12px; } #showcase .trophies { grid-template-columns: repeat(3, minmax(0, 178px)); } .trophy { background: var(--card); border-radius: 18px; padding: 18px 14px; text-align: center; color: var(--ink2); font-size: 14px; } .trophy .medal { margin: 0 auto 12px; } .trophy b { display: block; color: var(--ink); font-size: 15px; font-weight: 500; } .trophy .track { margin: 12px 8px 6px; } .trophy.no .medal { opacity: .45; } #me h2 { font-size: 17px; font-weight: 500; color: var(--ink); margin: 32px 0 14px; }
 .tabs { display: flex; gap: 28px; margin: 34px 0 22px; border-bottom: 1px solid var(--line); overflow-x: auto; scrollbar-width: none; } .tabs button { padding: 0 0 12px; color: var(--ink2); white-space: nowrap; border-bottom: 2.500px solid transparent; font-size: 16px; } .tabs button:hover { color: var(--ink); } .tabs button[aria-pressed=true] { color: var(--ink); border-color: var(--ink); } .tabs button:focus-visible { outline-offset: -2px; } #me .card + .card { margin-top: 16px; }
 .rowlist .mate { padding: 14px 0; gap: 14px; } .rowlist small { color: var(--ink2); font-size: 13px; } .rowlist .mate + .mate { border-top: 1px solid var(--line); } .rowlist .mate .av { width: 42px; height: 42px; font-size: 17px; } .rowlist .mate .medal { width: 46px; height: 46px; flex: none; } .rowlist .right { text-align: right; color: var(--ink2); font-size: 13px; flex: none; } .rowlist .right b { display: block; color: var(--ink); font-weight: 500; font-size: 17px; }
-#activity { max-width: 640px; } #railme { width: 22px; height: 22px; font-size: 11px; margin: 0 -1px; }
+#activity { max-width: 640px; }
 dialog { border: 1px solid var(--line); border-radius: 20px; background: light-dark(#fbfbfa, #232424); color: var(--ink); width: min(440px, calc(100vw - 40px)); padding: 24px; } dialog::backdrop { background: rgba(0,0,0,.5); } dialog h2 { margin: 0 0 16px; font-size: 19px; font-weight: 500; } dialog label { display: block; color: var(--ink2); font-size: 13px; margin-top: 12px; } dialog input { display: block; width: 100%; height: 40px; margin-top: 4px; padding: 0 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--page); font-size: 15px; } dialog .tools { justify-content: flex-end; margin-top: 20px; } dialog .tools .go { margin: 0; } dialog .tools button[type=button] { height: 36px; padding: 0 14px; color: var(--ink2); }
 .leagues { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; } .league { background: var(--card); border-radius: 16px; padding: 14px 8px; color: var(--ink2); font-size: 13px; text-align: center; } .league b { display: block; font-weight: 500; font-size: 15px; } .league .medal { width: 58px; height: 58px; margin: 0 auto 8px; opacity: .35; } .league.got .medal { opacity: 1; } .league.got b { color: var(--ink); } .league.is { box-shadow: inset 0 0 0 1.500px var(--ink); }
 .feed { display: grid; grid-template-columns: minmax(0, 1fr) 270px; gap: 34px; align-items: start; }
@@ -145,7 +144,7 @@ textarea { font: inherit; letter-spacing: inherit; color: inherit; width: 100%; 
 .note { color: var(--ink2); margin: 16px 0 0; font-size: 14px; } .goals .line { grid-template-columns: minmax(0, 1.5fr) 1fr 92px; padding: 14px 0; } .goals .line + .line { border-top: 1px solid var(--line); } .goals .who span { white-space: normal; }
 .sample { max-width: 940px; margin: 26px auto 0; color: var(--ink3); font-size: 13px; }
 
-@media (max-width: 940px) { .rail { width: 56px; } .rail button { padding: 0 10px; font-size: 0; gap: 0; } main { margin-left: 56px; padding-inline: 24px; } .bar { margin-inline: -24px; padding-inline: 24px; } .banner { margin-inline: -24px; } .feed { grid-template-columns: minmax(0, 1fr) 230px; gap: 24px; } #now { padding: 10px 0; font-size: 12px !important; } #now b { justify-content: center; flex-direction: column; gap: 5px; font-size: 10.5px; letter-spacing: -.03em; } #now small { display: none; } }
+@media (max-width: 940px) { main { padding-inline: 24px; } .bar { margin-inline: -24px; padding-inline: 24px; } .banner { margin-inline: -24px; } .feed { grid-template-columns: minmax(0, 1fr) 230px; gap: 24px; } }
 @media (max-width: 720px) {
   main { padding-inline: 16px; } .bar { margin-inline: -16px; padding-inline: 16px; } .banner { margin-inline: -16px; } .feed { grid-template-columns: 1fr; } .side-col { display: none; } .card.profile { grid-template-columns: 1fr 1fr; } .profile > :nth-child(3) { border: 0; } .leagues { grid-template-columns: repeat(3, 1fr); } .wide .line { grid-template-columns: minmax(0, 120px) 1fr 130px; } summary { grid-template-columns: 1fr 16px; gap: 2px 12px; padding: 12px 0; } summary > :nth-child(2) { grid-row: 2; } summary > svg:not(.chev) { display: none; } summary .chev { grid-column: 2; grid-row: 1 / 3; }
   .more { padding-left: 0; } .card { padding-inline: 18px; } .stats { grid-template-columns: 1fr 1fr; } .apps { grid-template-columns: 1fr; } .apps .first { border: 0; } .yearbox { overflow-x: auto; } .year { min-width: 720px; } .labels small { display: none; } .line { grid-template-columns: minmax(0, 130px) 1fr 66px; }
@@ -155,12 +154,11 @@ textarea { font: inherit; letter-spacing: inherit; color: inherit; width: 100%; 
 </head>
 <body hidden>
 <aside class="rail">
-  <button id="now" aria-label="Sesión"><b><i></i><span id="nowclock"></span></b><small id="nowtoday"></small></button>
-  <button data-view="feed"><svg class="ico" viewBox="0 0 24 24"><path d="M4.500 11 12 4.500l7.500 6.500v7a1.500 1.500 0 0 1-1.500 1.500h-3.500v-5h-5v5H6A1.500 1.500 0 0 1 4.500 18z"/></svg>Feed</button>
-  <button data-view="analysis"><svg class="ico" viewBox="0 0 24 24"><path d="M5 20v-7M12 20V4M19 20v-10"/></svg>Análisis</button>
-  <button data-view="tasks"><svg class="ico" viewBox="0 0 24 24"><path d="m4 7 2 2 3-4M4 16l2 2 3-4M13 7h7M13 16h7"/></svg>Tareas</button>
-  <button data-view="me"><span class="av" id="railme"></span>Perfil</button>
-  <button class="end" id="theme"></button>
+  <button id="now"></button><hr>
+  <button data-view="feed"><svg viewBox="0 0 24 24"><path d="M10.700 3.500a2 2 0 0 1 2.600 0l6.500 5.500A3.400 3.400 0 0 1 21 11.600V18a3 3 0 0 1-3 3h-3v-5a1.500 1.500 0 0 0-1.500-1.500h-3A1.500 1.500 0 0 0 9 16v5H6a3 3 0 0 1-3-3v-6.400A3.400 3.400 0 0 1 4.200 9z"/></svg>Feed</button>
+  <button data-view="analysis"><svg viewBox="0 0 24 24"><rect x="3" y="12" width="4.600" height="9" rx="1.600"/><rect x="9.700" y="3" width="4.600" height="18" rx="1.600"/><rect x="16.400" y="8" width="4.600" height="13" rx="1.600"/></svg>Análisis</button>
+  <button data-view="tasks"><svg viewBox="0 0 24 24"><path fill-rule="evenodd" d="M12 2.500a9.500 9.500 0 1 0 0 19 9.500 9.500 0 0 0 0-19zm4.900 7.600-5.400 5.800a1.200 1.200 0 0 1-1.700 0l-2.700-2.700a1.200 1.200 0 0 1 1.700-1.700l1.800 1.800 4.500-4.900a1.200 1.200 0 0 1 1.800 1.700z"/></svg>Tareas</button>
+  <button class="end" data-view="me" aria-label="Perfil"><span class="av" id="railme"></span><span id="raillevel"></span></button>
 </aside>
 <main>
   <div class="view" id="analysis">
@@ -489,7 +487,7 @@ function popup(b, of, options) {
 for (const id of ["feed", "me"]) $(id).addEventListener("click", async e => {
   const b = e.target.closest("button"); if (!b) return; const d = b.dataset, ref = b.closest(".post")?.dataset.ref;
   if ("only" in d) { only = d.only; shownPosts = 15; feed(); view("feed"); } else if ("profile" in d) view("me"); else if ("edit" in d) openEdit(); else if ("tab" in d) showTab(d.tab); else if ("banner" in d) setBanner();
-  else if ("options" in d) popup(b, "perfil", [["Cambiar foto", setFace], ...(D.me.photo ? [["Quitar foto", () => post("photo", "")]] : []), ["Cambiar banner", setBanner], ...(D.me.banner ? [["Quitar banner", () => post("banner", "")]] : [])]);
+  else if ("options" in d) popup(b, "perfil", [["Cambiar foto", setFace], ...(D.me.photo ? [["Quitar foto", () => post("photo", "")]] : []), ["Cambiar banner", setBanner], ...(D.me.banner ? [["Quitar banner", () => post("banner", "")]] : []), [dark ? "Tema claro" : "Tema oscuro", () => { dark = !dark; paint(); send("theme", dark ? "dark" : "light"); }]]);
   else if ("go" in d) view("analysis"); else if ("further" in d) { shownPosts += 20; feed(); }
   else if ("avatar" in d) setFace();
   else if (!ref) return; else if ("more" in d) openMore(b, ref); else if ("photo" in d) setPhoto(ref); else if ("like" in d) post("postlike", `${ref}|${b.getAttribute("aria-pressed") === "true" ? 0 : 1}`);
@@ -574,9 +572,12 @@ function liveBox() {
   const s = running(), box = $("live"); if (!s) { box.innerHTML = `${picker(0, nextProject)}<button class="go" data-act="start"><i></i>Iniciar sesión</button>`; return; }
   box.innerHTML = `${picker(s.id, s.project)}<button class="side" data-act="${s.state === 1 ? "pause" : "resume"}" aria-label="${s.state === 1 ? "Pausar" : "Reanudar"}">${s.state === 1 ? PAUSE : PLAY}</button><button class="go" data-act="stop"><span class="clock" id="clock"></span>Terminar</button>`; tick();
 }
-function rail() { const s = running(), { now } = streaks(); $("now").classList.toggle("on", s?.state === 1); if (!s) $("nowclock").textContent = "Sin sesión"; $("nowtoday").textContent = `Hoy ${dur(focus(days.at(-1)))}, racha de ${now}`; $("now").title = $("nowtoday").textContent; }
-$("now").onclick = () => view("analysis");
-function tick() { const c = $("clock"), s = D && running(); if (!c || !s) return; const t = (sum(s.parts.map(([a, b]) => b - a)) + (s.state === 1 ? performance.now() - loadedAt : 0)) / 1000; c.textContent = `${Math.floor(t / 3600)}:${String(Math.floor(t / 60) % 60).padStart(2, "0")}:${String(Math.floor(t) % 60).padStart(2, "0")}`; $("nowclock").textContent = c.textContent; if ($("barclock")) $("barclock").textContent = c.textContent; }
+function rail() {
+  const s = running(), b = $("now"); b.classList.toggle("on", s?.state === 1); b.classList.toggle("busy", !!s); $("raillevel").textContent = "Nv. " + D.progress.level;
+  put("now", s ? '<i></i><span id="nowclock"></span>' : MARK.replace('fill="#fff"', "") + "Iniciar"); b.title = s ? "Ver la sesión en curso" : "Iniciar sesión";
+}
+$("now").onclick = async () => { if (running()) return view("analysis"); $("now").disabled = true; await act("start", nextProject); $("now").disabled = false; };
+function tick() { const c = $("clock"), s = D && running(); if (!c || !s) return; const t = (sum(s.parts.map(([a, b]) => b - a)) + (s.state === 1 ? performance.now() - loadedAt : 0)) / 1000; c.textContent = `${Math.floor(t / 3600)}:${String(Math.floor(t / 60) % 60).padStart(2, "0")}:${String(Math.floor(t) % 60).padStart(2, "0")}`; if ($("nowclock")) $("nowclock").textContent = c.textContent; if ($("barclock")) $("barclock").textContent = c.textContent; }
 setInterval(tick, 1000);
 $("live").onclick = e => { const b = e.target.closest("[data-act]"); if (b) { b.disabled = true; act(b.dataset.act, b.dataset.act === "start" ? nextProject : ""); } };
 let shown = "";
@@ -592,13 +593,12 @@ let timer; function toast(t, undo) { $("toast").textContent = t; if (undo) { con
 
 /* ---------- Navegación, tema y ayudas ---------- */
 function view(v) { for (const id of ["feed", "analysis", "tasks", "me"]) $(id).hidden = id !== v; if (v === "tasks") $("task").focus(); if (v === "me") showTab(tab); else place(); closeMenu(); document.querySelectorAll("[data-view]").forEach(b => b.dataset.view === v ? b.setAttribute("aria-current", "page") : b.removeAttribute("aria-current")); scrollTo(0, 0); }
-const tabs = [...document.querySelectorAll("[data-view]")]; tabs.forEach((b, i) => { b.onclick = () => view(b.dataset.view); b.title = `${b.textContent} (Ctrl+${i + 1})`; });
+const tabs = [...document.querySelectorAll("[data-view]")]; tabs.forEach((b, i) => { b.onclick = () => view(b.dataset.view); b.title = `${b.textContent || "Perfil"} (Ctrl+${i + 1})`; });
 document.addEventListener("keydown", e => { if (e.ctrlKey && tabs[e.key - 1]) { e.preventDefault(); view(tabs[e.key - 1].dataset.view); } });
 if (window.chrome?.webview) document.documentElement.classList.add("native");
 document.querySelectorAll("#modes button").forEach(b => b.onclick = () => { mode = b.dataset.mode; offset = 0; draw(); });
 $("back").onclick = () => { offset--; draw(); }; $("next").onclick = () => { offset++; draw(); };
-let dark = true; function paint() { document.documentElement.style.colorScheme = dark ? "dark" : "light"; $("theme").innerHTML = dark ? P('<circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6 7 7M17 17l1.4 1.4M5.6 18.4 7 17M17 7l1.4-1.4"/>') + "Claro" : P('<path d="M19 14.5A8 8 0 0 1 9.5 5 7.5 7.5 0 1 0 19 14.5z"/>') + "Oscuro"; }
-$("theme").onclick = () => { dark = !dark; paint(); send("theme", dark ? "dark" : "light"); };
+let dark = true; function paint() { document.documentElement.style.colorScheme = dark ? "dark" : "light"; }
 document.addEventListener("pointermove", e => { const t = e.target.closest?.("[data-tip]"), tip = $("tip"); tip.hidden = !t; if (!t) return; tip.textContent = t.dataset.tip; tip.style.left = Math.max(8, Math.min(e.clientX + 14, innerWidth - tip.offsetWidth - 8)) + "px"; tip.style.top = e.clientY - 38 + "px"; });
 load();
 </script>
