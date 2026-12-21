@@ -278,7 +278,7 @@ static class AppWindow
         using var f = typeof(AppWindow).Assembly.GetManifestResourceStream("DMSans.woff2")!;
         var font = new byte[f.Length];
         f.ReadExactly(font);
-        return Encoding.UTF8.GetBytes(Encoding.UTF8.GetString(b).Replace("/*FONT*/", $"@font-face{{font-family:\"DM Sans\";font-weight:400 600;src:url(data:font/woff2;base64,{Convert.ToBase64String(font)}) format(\"woff2\")}}"));
+        return Encoding.UTF8.GetBytes(Encoding.UTF8.GetString(b).Replace("/*FONT*/", $"@font-face{{font-family:\"DM Sans\";font-weight:400 600;src:url(data:font/woff2;base64,{Convert.ToBase64String(font)}) format(\"woff2\")}}").Replace("{VERSION}", typeof(AppWindow).Assembly.GetName().Version!.ToString(3)));
     }
 
     static byte[] Data()

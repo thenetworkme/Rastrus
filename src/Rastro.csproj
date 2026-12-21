@@ -4,6 +4,10 @@
     <TargetFramework>net10.0-windows</TargetFramework>
     <RootNamespace>Rastro</RootNamespace>
     <AssemblyName>Rastro</AssemblyName>
+    <Version>0.0.1</Version>
+    <Product>Rastro</Product>
+    <Company>Rastro</Company>
+    <AssemblyTitle>Rastro</AssemblyTitle>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>

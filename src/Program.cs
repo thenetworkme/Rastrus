@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Runtime.InteropServices;
 using Microsoft.Win32;
 
@@ -21,6 +22,7 @@ static unsafe class Program
     static Config config = null!;
     static DateTime configStamp;
     static nint window, titleHook;
+    static bool closing;
     static uint hookedThread, taskbarCreated;
     static int ticks;
 
@@ -30,6 +32,14 @@ static unsafe class Program
     [STAThread] // lo exige WebView2
     static int Main(string[] args)
     {
+        // Los usa el instalador, antes de cambiar o quitar los archivos.
+        if (args.Contains("--quit")) return Quit();
+        if (args.Contains("--uninstall"))
+        {
+            if (Autostart) Autostart = false;
+            return Quit();
+        }
+
         int d = Array.IndexOf(args, "--data");
         dir = Path.TrimEndingDirectorySeparator(Path.GetFullPath(d >= 0 && d + 1 < args.Length ? args[d + 1]
             : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Rastro")));
@@ -77,6 +87,7 @@ static unsafe class Program
             Native.SetWinEventHook(3, 3, 0, &OnWinEvent, 0, 0, 0); // EVENT_SYSTEM_FOREGROUND
             Native.SetTimer(window, MainTimer, 15_000, 0);
             Refresh();
+            if (args.Contains("--open")) Do(Command.Open);
         }
         catch (Exception e) { Log(e); return 1; }
 
@@ -84,6 +95,26 @@ static unsafe class Program
         while (Native.GetMessageW(&m, 0, 0, 0) > 0) { Native.TranslateMessage(&m); Native.DispatchMessageW(&m); }
         store.Dispose();
         return 0;
+    }
+
+    /// <summary>Cierra con normalidad los procesos de esta misma copia de Rastro. Devuelve 1 si alguno sigue abierto.</summary>
+    static int Quit()
+    {
+        static bool Same(Process p)
+        {
+            try { return p.Id != Environment.ProcessId && string.Equals(p.MainModule?.FileName, Environment.ProcessPath, StringComparison.OrdinalIgnoreCase); }
+            catch (Exception e) when (e is System.ComponentModel.Win32Exception or InvalidOperationException) { return false; } // de otro usuario, o ya cerrado
+        }
+        var open = Process.GetProcessesByName("Rastro").Where(Same).ToList();
+        foreach (var cls in (string[])[Host.Class, Class])
+            for (nint h = 0; (h = Native.FindWindowExW(0, h, cls, null)) != 0;)
+            {
+                uint pid;
+                Native.GetWindowThreadProcessId(h, &pid);
+                int owner = (int)pid;
+                if (open.Any(p => p.Id == owner)) Native.PostMessageW(h, Native.WM_CLOSE, 0, 0);
+            }
+        return open.All(p => p.WaitForExit(10_000)) ? 0 : 1;
     }
 
     static void CreateWindow(string name)
@@ -131,6 +162,7 @@ static unsafe class Program
                 case Native.WM_CLOSE: Native.DestroyWindow(h); return 0;
                 case Native.WM_ENDSESSION when w != 0: session.Stop(Now); tracker.Stop(Now); return 0;
                 case Native.WM_DESTROY:
+                    closing = true;
                     Native.PostQuitMessage(0);
                     tray.Remove();
                     session.Stop(Now);
@@ -146,6 +178,7 @@ static unsafe class Program
     [UnmanagedCallersOnly]
     static void OnWinEvent(nint hook, uint ev, nint hwnd, int obj, int child, uint thread, uint time)
     {
+        if (closing) return; // aún llegan avisos con la base de datos ya cerrada
         try
         {
             if (ev == 3) Refresh();
