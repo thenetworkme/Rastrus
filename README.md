@@ -21,7 +21,6 @@ Rastro registra todo el día. Una sesión marca además el rato en que trabajas 
 Lo primero que ves al abrir la ventana, al estilo de una red social pero solo para ti: nada sale de tu PC.
 - **Sesiones:** cada una se publica sola al terminar, con su tiempo, XP, tareas y apps. En **···** le pones texto o foto, o la ocultas; sus horas se conservan.
 - **Publicaciones:** escribe arriba, con foto si quieres (también se puede pegar), y guarda con Ctrl+Enter. Se pueden editar, celebrar y comentar.
-- **Tu perfil:** pulsa tu foto o el lápiz de la columna derecha para cambiar la foto y el nombre. Al principio es el usuario de Windows.
 - Las fotos se guardan reducidas. Lo que borres se puede deshacer al momento y se elimina del todo la próxima vez que abras la ventana.
 
 ## Tipos de app y metas
@@ -39,7 +38,13 @@ No tienen página propia: el proyecto es un dato de cada sesión.
 - **En la píldora:** con una sesión en marcha, abre la flecha y anótala en **Sesión** o en **Tareas**. Enter guarda y deja escribir otra; Esc termina. Solo mientras escribes la píldora toma el teclado; después lo devuelve a tu app. Muestra hasta 5, y aparte las hechas en la sesión.
 - **En la ventana:** en **Tareas** están todas, más las completadas de los últimos 7 días. Solo se borran las pendientes, porque las completadas cuentan para retos y logros.
 
-## Progreso
+## Perfil
+Reúne lo que antes estaba en Progreso y Mi año.
+- **Editar perfil:** nombre, biografía y enlaces (Instagram, LinkedIn, GitHub y tu web), que se abren en tu navegador. La foto y el banner se cambian pulsándolos o en **···**. El nombre inicial es el usuario de Windows.
+- **Vitrina:** tus tres logros más recientes.
+- **Pestañas:** Actividad (tus publicaciones), Enfoque (totales, calendario del año y apps más usadas), Proyectos, Logros (con los retos de la semana) y Temporadas (las ligas y cada mes, con la más alta que alcanzaste).
+
+## XP, ligas y logros
 - **XP:** 1 por minuto en sesión, 20% más si la sesión dura 90 min o más, y 100 por cada reto cumplido. Cada sesión suma además hitos: 10 XP a los 25 min, 20 a los 50, 30 a los 90, 40 a las 2 h, 50 a las 3 h y 60 a las 4 h.
 - **Ligas:** según tus horas en sesión de los últimos 7 días: Bronce, Plata (10), Oro (20), Platino (30), Diamante (40) y Leyenda (50).
 - **Niveles:** pasar del nivel N al siguiente cuesta N × 100 XP.

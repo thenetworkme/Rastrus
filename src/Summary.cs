@@ -128,7 +128,7 @@ public static class Summary
             w.WriteEndArray();
             w.WriteStartObject("me");
             w.WriteString("name", store.Get("name") ?? Environment.UserName);
-            w.WriteString("photo", store.Get("photo") ?? "");
+            foreach (var field in (string[])["photo", "banner", "bio", "instagram", "linkedin", "github", "web"]) w.WriteString(field, store.Get(field) ?? "");
             w.WriteEndObject();
             w.WriteStartObject("claude");
             foreach (var date in store.Tokens(first.Year * 10000 + first.Month * 100 + first.Day).GroupBy(t => t.Day))
@@ -161,6 +161,7 @@ public static class Summary
             var all = store.Sessions(0); // el progreso cuenta desde siempre, no solo el último año
             foreach (var s in all) Extend(s, clock);
             WriteProgress(w, Progress.Build(all, done.Select(t => t.at), now));
+            w.WriteNumber("tokens", store.Tokens(0).Sum(t => t.Fresh + t.Output));
             w.WriteEndObject();
         }
         return ms.ToArray();
@@ -181,6 +182,10 @@ public static class Summary
         w.WriteNumber("from", Progress.Floor(p.Level));
         w.WriteNumber("to", Progress.Floor(p.Level + 1));
         w.WriteNumber("recent", p.Recent);
+        w.WriteNumber("sessions", p.Sessions);
+        w.WriteNumber("total", p.Total);
+        w.WriteNumber("longest", p.Longest);
+        w.WriteNumber("streak", p.BestStreak);
         w.WriteStartArray("leagues");
         foreach (var (name, hours) in Progress.Leagues)
         {

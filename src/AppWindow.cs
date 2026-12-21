@@ -195,14 +195,15 @@ static class AppWindow
             case "commentdel" when long.TryParse(body, out long comment):
                 lock (gate) if (store.Post(comment) is { Parent: not 0 }) store.DeletePost(comment);
                 return 200;
-            case "name" when body.Trim().Length is > 0 and <= 40:
-                lock (gate) store.Set("name", body.Trim());
+            case "profile" when body.Split('\n') is { Length: 6 } fields && fields.All(x => x.Length <= 160) && fields[0].Trim().Length is > 0 and <= 40:
+                lock (gate)
+                    foreach (var (key, value) in ((string[])["name", "bio", "instagram", "linkedin", "github", "web"]).Zip(fields)) store.Set(key, value.Trim());
                 return 200;
-            case "photo" when body.Length == 0 || IsPhoto(body):
+            case "photo" or "banner" when body.Length == 0 || IsPhoto(body):
                 lock (gate)
                 {
-                    DeletePhoto(store.Get("photo") ?? "");
-                    store.Set("photo", body);
+                    DeletePhoto(store.Get(path) ?? "");
+                    store.Set(path, body);
                 }
                 return 200;
             case "appkind" when body.Split('|') is [var a, var k] && long.TryParse(a, out long app) && int.TryParse(k, out int kind) && kind is >= 0 and <= 2:
