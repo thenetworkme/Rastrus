@@ -71,4 +71,4 @@ Requiere el SDK de .NET 10. Sal de Rastro antes de publicar.
 
 `Rastro.exe --data <carpeta>` usa otra carpeta de datos, útil para pruebas.
 
-El ícono se genera con `maqueta/hacer-iconos.html`. La letra es DM Sans (licencia OFL, en `src/letra/OFL.txt`).
+El ícono se genera con `maqueta/hacer-iconos.html`: `src/rastro.ico` llega a 256×256, el máximo de Windows, y `maqueta/rastro-1080.png` y `maqueta/rastro.svg` son las versiones grandes. La letra es DM Sans (licencia OFL, en `src/letra/OFL.txt`).

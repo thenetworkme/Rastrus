@@ -17,6 +17,7 @@
     <DebugType>none</DebugType>
   </PropertyGroup>
   <ItemGroup>
+    <None Include="rastro.ico" Link="rastro-hd.ico" CopyToPublishDirectory="Always" />
     <EmbeddedResource Include="report.html" LogicalName="report.html" />
     <EmbeddedResource Include="blanco.ico" LogicalName="blanco.ico" />
     <EmbeddedResource Include="pausa.ico" LogicalName="pausa.ico" />

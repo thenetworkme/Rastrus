@@ -1,14 +1,15 @@
 <!doctype html><meta charset="utf-8"><title>Genera los .ico de Rastro (Nautilo)</title><pre id="out"></pre><script>
-// Cada tamaño se dibuja en píxeles enteros para que los cortes salgan nítidos.
+// Las medidas son píxeles enteros para que los cortes salgan nítidos. Se dibuja 8 veces más grande y se reduce, para suavizar las curvas.
 function draw(s, inv, dim) {
-  const c = document.createElement("canvas"); c.width = c.height = s; const g = c.getContext("2d"), K = "#111212", W = "#f7f7f5";
-  g.globalAlpha = 1; g.fillStyle = inv ? W : K; g.beginPath(); g.roundRect(0, 0, s, s, s * 15 / 64); g.fill();
+  const Z = s > 512 ? 2 : 8, big = document.createElement("canvas"); big.width = big.height = s * Z; const g = big.getContext("2d"), K = "#111212", W = "#f7f7f5";
+  g.scale(Z, Z); g.fillStyle = inv ? W : K; g.beginPath(); g.roundRect(0, 0, s, s, s * 15 / 64); g.fill();
   const k = s / 64 * (s <= 24 ? 1.14 : 1), gap = Math.max(1, Math.round(s * 2.6 / 64)), r = [9.5, 14, 19, 25].map(v => Math.round(v * k));
   const x = Math.round((s - (r[2] + gap + r[3])) / 2) + r[2], y = Math.round((s - (r[3] + gap + r[1])) / 2) + r[3];
   g.fillStyle = inv ? K : W;
   [[x + gap, y + gap, r[0], 0], [x, y + gap, r[1], 1], [x, y, r[2], 2], [x + gap, y, r[3], 3]].forEach(([a, b, q, t]) => { g.beginPath(); g.moveTo(a, b); g.arc(a, b, q, t * Math.PI / 2, (t + 1) * Math.PI / 2); g.fill(); });
-  if (!dim) return c; const d = document.createElement("canvas"); d.width = d.height = s; const h = d.getContext("2d"); h.globalAlpha = .38; h.drawImage(c, 0, 0); return d;
+  let from = big; for (let n = s * Z / 2; n >= s; n /= 2) { const c = document.createElement("canvas"); c.width = c.height = n; const h = c.getContext("2d"); h.globalAlpha = dim && n === s ? .38 : 1; h.drawImage(from, 0, 0, n, n); from = c; } // a la mitad cada vez
+  return from;
 }
-const S = [16, 20, 24, 32, 40, 48], F = { rastro: [[...S, 64, 128, 256], false, false], blanco: [S, true, false], pausa: [S, false, true], "pausa-blanco": [S, true, true] };
+const S = [16, 20, 24, 32, 40, 48], F = { rastro: [[16, 20, 24, 30, 32, 36, 40, 48, 60, 64, 72, 80, 96, 128, 192, 256], false, false], "rastro-1080": [[1080], false, false], blanco: [S, true, false], pausa: [S, false, true], "pausa-blanco": [S, true, true] };
 out.textContent = JSON.stringify(Object.fromEntries(Object.entries(F).map(([n, [z, i, d]]) => [n, z.map(s => [s, draw(s, i, d).toDataURL().split(",")[1]])])));
 </script>
