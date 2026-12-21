@@ -332,6 +332,11 @@ Test("progreso: racha, medianoche y fecha de los logros", () =>
     Eq(4.0, Get("Gran día", Ses(8, 20, 8)).Value);
     Eq(5.0, Get("Especialista", Ses(8, 9, 2, "P"), Ses(9, 9, 3, "P"), Ses(9, 13, 4, "Q"), Ses(10, 9, 9)).Value); // sin proyecto no cuenta
 });
+Test("progreso: totales del perfil", () =>
+{
+    var now = new DateTime(2026, 12, 21, 23, 0, 0); var p = Progress.Build([], [], now); Eq((0, 0d, 0d, 0), (p.Sessions, p.Total, p.Longest, p.BestStreak));
+    p = Progress.Build([Ses(14, 9, 1), Ses(15, 9, 2), Ses(16, 9, 1), Ses(18, 9, 1), Ses(19, 9, 0.1)], [], now); Eq((5, 306d, 120d, 3), (p.Sessions, Math.Round(p.Total), p.Longest, p.BestStreak)); // el 17 corta la racha y 6 min no cuentan
+});
 Test("resumen de la ventana: tareas y progreso", () =>
 {
     using var s = new Store(Path.Combine(dir, "t2.db")); var now = new DateTime(2026, 12, 21, 12, 0, 0); long n = new DateTimeOffset(now).ToUnixTimeMilliseconds();

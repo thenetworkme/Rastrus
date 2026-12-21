@@ -24,6 +24,11 @@ public sealed class Progress
     /// <summary>Horas en sesión de los últimos 7 días, contando hoy.</summary>
     public double Recent { get; private init; }
     public int WeekXp { get; private init; }
+    public int Sessions { get; private init; }
+    /// <summary>Minutos en sesión desde siempre, y los de la sesión más larga.</summary>
+    public double Total { get; private init; }
+    public double Longest { get; private init; }
+    public int BestStreak { get; private init; }
     public int Level { get; private init; }
     public List<Challenge> Challenges { get; private init; } = [];
     public List<Badge> Badges { get; private init; } = [];
@@ -76,8 +81,19 @@ public sealed class Progress
 
         int xp = sessions.Sum(s => s.Xp) + weeks.Sum(w => w.done) * Reward, level = 1;
         while (Floor(level + 1) <= xp) level++;
+        int run = 0, best = 0;
+        DateTime last = default;
+        foreach (var (d, _) in days.Where(d => d.Value >= StreakMinutes))
+        {
+            best = Math.Max(best, run = d == last.AddDays(1) ? run + 1 : 1);
+            last = d;
+        }
         return new()
         {
+            Sessions = sessions.Count,
+            Total = sessions.Sum(s => s.Minutes),
+            Longest = sessions.Count == 0 ? 0 : sessions.Max(s => s.Minutes),
+            BestStreak = best,
             Xp = xp,
             Level = level,
             Recent = days.Where(d => d.Key > now.Date.AddDays(-7) && d.Key <= now.Date).Sum(d => d.Value) / 60,
