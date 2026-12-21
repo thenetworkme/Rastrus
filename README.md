@@ -10,19 +10,21 @@ Registra cuánto tiempo usas cada app y con qué ventana, sin grabar la pantalla
 ## Sesiones
 Rastro registra todo el día. Una sesión marca además el rato en que trabajas a propósito, y es lo que cuenta para la meta, los récords y la racha.
 
-- Se inicia desde la píldora, la ventana o el menú. La píldora, siempre visible arriba al centro, pasa a mostrar el reloj; la flecha abre el proyecto, las tareas, las apps y **Terminar**. Se arrastra a los lados y no aparece con apps a pantalla completa.
+- Se inicia desde la píldora, la ventana o el menú. La píldora, siempre visible arriba al centro, pasa a mostrar el reloj; la flecha abre un panel con dos pestañas: **Sesión** (tiempo en sesión y apps de hoy, siguiente tarea, proyecto y sonido) y **Tareas**. Se arrastra a los lados y no aparece con apps a pantalla completa.
 - Tras 6 s sin el mouse encima se esconde y deja una minibarra en el borde superior. Con sesión muestra el ícono de la app al frente y el tiempo en minutos, con un punto azul en marcha y gris en pausa; sin sesión es solo una línea oscura. Detén el mouse sobre ella y la píldora vuelve.
 - Se pausa sola si te ausentas 3 min, bloqueas o suspendes la PC, descontando desde tu última actividad, y sigue al volver. Tras más de 1 h de ausencia se cierra donde quedó. Una pausa manual solo la quitas tú.
 - Las de menos de 1 min no se guardan. Una sesión **larga** dura 90 min o más. La **racha** son días seguidos con al menos 10 min.
-- Toda sesión empieza en **Sin proyecto**; el proyecto se elige en la píldora.
+- Desde la ventana empieza con el proyecto elegido junto a **Iniciar sesión**; desde la píldora o el menú, en **Sin proyecto**. Se cambia cuando quieras.
+- **Sonido de enfoque:** ruido marrón generado por Rastro. Solo suena con la sesión en marcha y se apaga al salir de la app.
 
 ## Proyectos
-- **En la píldora:** **+ Nuevo** crea un proyecto y lo pone en la sesión en curso. Muestra los 8 más recientes.
-- **En la ventana:** en **Proyectos** los creas, renombras y quitas. Renombrar también cambia las sesiones pasadas. Quitar solo lo saca de la lista: sus horas se conservan y puedes recuperarlo.
+No tienen página propia: el proyecto es un dato de cada sesión.
+- **En la píldora:** pulsa **Proyecto** en el panel. **+ Nuevo** crea uno y lo pone en la sesión en curso. Muestra los 8 más recientes.
+- **En la ventana:** pulsa el nombre del proyecto junto al botón de la sesión, o en cualquier sesión de Análisis > **Sesiones** para corregir una pasada. El menú busca, crea, renombra y quita. Renombrar también cambia las sesiones pasadas. Quitar solo lo saca de la lista: sus horas se conservan y puedes recuperarlo escribiendo su nombre.
 
 ## Tareas
 - Hay una sola lista: lo que no completes sigue pendiente en la siguiente sesión.
-- **En la píldora:** con una sesión en marcha, abre la flecha y pulsa **Añadir tarea**. Enter guarda y deja escribir otra; Esc termina. Solo mientras escribes la píldora toma el teclado; después lo devuelve a tu app. Muestra hasta 5.
+- **En la píldora:** con una sesión en marcha, abre la flecha y anótala en **Sesión** o en **Tareas**. Enter guarda y deja escribir otra; Esc termina. Solo mientras escribes la píldora toma el teclado; después lo devuelve a tu app. Muestra hasta 10.
 - **En la ventana:** en **Tareas** están todas, más las completadas de los últimos 7 días. Solo se borran las pendientes, porque las completadas cuentan para retos y logros.
 
 ## Progreso
@@ -57,14 +59,14 @@ Agrupan el tiempo del reporte por app o título y no dependen de los proyectos d
 - **Ausencia:** tras 3 min sin teclado ni mouse se descuenta desde tu última actividad, salvo que algo mantenga la pantalla encendida (video, llamada). Esa señal es de todo el sistema: un video de fondo también evita la pausa.
 
 ## Datos y privacidad
-Todo está en `%LOCALAPPDATA%\Rastro`, sin cifrar: `rastro.db`, `iconos`, `reporte-AAAA-MM.html`, `config.json` y `errores.log` si hubo fallos. Para borrar todo, sal de la app y elimina la carpeta.
+Todo está en `%LOCALAPPDATA%\Rastro`, sin cifrar: `rastro.db`, `iconos`, `reporte-AAAA-MM.html`, `config.json`, `ventana` (archivos internos de WebView2) y `errores.log` si hubo fallos. Para borrar todo, sal de la app y elimina la carpeta.
 
 En `config.json` puedes excluir apps u ocultar títulos; se aplica en un minuto. Si el archivo tiene un error, no se guarda ningún título hasta que lo corrijas.
 
 Brave viene sin títulos porque sus ventanas privadas no se distinguen de las normales. Para guardarlos, quita `"brave"` de `sinTitulo`. Las ventanas InPrivate de Edge sí se detectan.
 
 ## Desarrollo
-Requiere el SDK de .NET 10. Sal de Rastro antes de publicar.
+Requiere el SDK de .NET 10. La ventana usa WebView2, que ya viene en Windows 11; si falta, se abre en el navegador. Sal de Rastro antes de publicar.
 
     dotnet run --project tests
     dotnet publish src -c Release -o publish

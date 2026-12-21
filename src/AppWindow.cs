@@ -21,7 +21,7 @@ static class AppWindow
         using var single = new Mutex(true, @"Local\RastroVentana:" + data.ToLowerInvariant().Replace('\\', '/'), out bool first);
         if (!first)
         {
-            nint open = Native.FindWindowW("Chrome_WidgetWin_1", "Rastro");
+            nint open = Native.FindWindowW(Host.Class, "Rastro");
             if (open != 0)
             {
                 if (Native.IsIconic(open) != 0) Native.ShowWindow(open, 9);
@@ -36,11 +36,6 @@ static class AppWindow
         token = Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(16));
         host = $"127.0.0.1:{((IPEndPoint)listener.LocalEndpoint).Port}";
         string url = $"http://{host}/{token}/";
-        if (Environment.GetEnvironmentVariable("RASTRO_URL") is { Length: > 0 } file) File.WriteAllText(file, url); // pruebas
-        else if (Native.ShellExecuteW(0, "open", "msedge.exe", $"--app={url} --window-size=1180,960", null, 1) <= 32)
-            Native.ShellExecuteW(0, "open", url, null, null, 1);
-
-        lastSeen = Environment.TickCount64 + 30_000; // margen para que abra el navegador
         _ = Task.Run(async () =>
         {
             while (true)
@@ -50,8 +45,23 @@ static class AppWindow
             }
         });
         new Thread(ReadTokens) { IsBackground = true, Priority = ThreadPriority.BelowNormal }.Start();
+
+        if (Environment.GetEnvironmentVariable("RASTRO_URL") is { Length: > 0 } file) File.WriteAllText(file, url); // pruebas
+        else
+            try
+            {
+                string? theme, place;
+                lock (gate) (theme, place) = (store.Get("theme"), store.Get("window"));
+                Host.Run(url, Path.Combine(dir, "ventana"), theme, place, p => { lock (gate) store.Set("window", p); });
+                return 0;
+            }
+            catch (Exception e) // sin WebView2: la misma página en el navegador
+            {
+                Program.Log(e);
+                Native.ShellExecuteW(0, "open", url, null, null, 1);
+            }
+        Interlocked.Exchange(ref lastSeen, Environment.TickCount64 + 30_000); // margen para que abra el navegador
         while (Volatile.Read(ref viewers) > 0 || Environment.TickCount64 - Interlocked.Read(ref lastSeen) < 5000) Thread.Sleep(1000);
-        store.Dispose();
         return 0;
     }
 
@@ -159,9 +169,10 @@ static class AppWindow
                 return 200;
             case "theme" when body is "dark" or "light":
                 lock (gate) store.Set("theme", body);
+                Host.SetTheme(body == "dark");
                 return 200;
-            case "taskadd" or "taskdone" or "taskundo" or "taskdel" or "projectadd" or "projectname" or "projectdel" when body.Length > 400: return 400;
-            case "start" or "stop" or "pause" or "resume" or "taskadd" or "taskdone" or "taskundo" or "taskdel" or "projectadd" or "projectname" or "projectdel":
+            case "start" or "assign" or "taskadd" or "taskdone" or "taskundo" or "taskdel" or "projectadd" or "projectname" or "projectdel" when body.Length > 400: return 400;
+            case "start" or "stop" or "pause" or "resume" or "taskadd" or "taskdone" or "taskundo" or "taskdel" or "assign" or "projectadd" or "projectname" or "projectdel":
                 nint main = Native.FindWindowW(Program.Class, dir.ToLowerInvariant());
                 if (main == 0) return 503;
                 string text = path + "|" + body;

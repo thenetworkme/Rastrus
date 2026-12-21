@@ -55,6 +55,7 @@ public static class Summary
             {
                 Extend(s, clock);
                 w.WriteStartObject();
+                w.WriteNumber("id", s.Id);
                 w.WriteString("project", s.Project);
                 w.WriteNumber("start", s.Start);
                 w.WriteNumber("state", (int)s.State);

@@ -27,6 +27,7 @@ static unsafe class Program
     static string ConfigFile => Path.Combine(dir, "config.json");
     public static long Now => DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
 
+    [STAThread] // lo exige WebView2
     static int Main(string[] args)
     {
         int d = Array.IndexOf(args, "--data");
@@ -68,7 +69,7 @@ static unsafe class Program
             tracker = new Tracker(store);
             store.CloseSessions();
             session = new Session(store);
-            pill = new Pill(session, Projects, SessionShares, () => store.Tasks(session.Id), (c, a) => Act(c, a), Log);
+            pill = new Pill(session, Projects, Today, () => store.Tasks(session.Id), (c, a) => Act(c, a), Log);
             CreateWindow(id);
             tray = new Tray(window);
             tray.Show(Tip(), Paused);
@@ -216,7 +217,9 @@ static unsafe class Program
         else if (tracker.Idle) session.Away(tracker.IdleFrom);
         else session.Back(Now);
         session.Tick(Now);
-        if (session.State != before) pill?.Update();
+        if (session.State == before) return;
+        Noise.Sync(session.State == SessionState.Running);
+        pill?.Update();
     }
 
     /// <summary>Orden de la píldora, el menú o la ventana. 1: hecho; 2: sesión demasiado corta, descartada; 3: ya hay un proyecto con ese nombre.</summary>
@@ -229,6 +232,7 @@ static unsafe class Program
                 if (session.Active) break;
                 if (Paused) { tracker.SetHold(Hold.Paused, false, Now); tray.Update(Tip(), Paused); }
                 Refresh();
+                if ((arg = OneLine(arg, MaxProject)).Length > 0) arg = store.AddProject(arg, Now).name;
                 session.Start(arg, Now);
                 front = null;
                 Refresh();
@@ -239,7 +243,16 @@ static unsafe class Program
                 break;
             case "pause": session.Pause(Now); break;
             case "resume": session.Resume(Now); break;
+            case "sound": Noise.On = !Noise.On; break;
+            case "window": Do(Command.Open); break;
             case "project": session.SetProject(arg); break;
+            case "assign": // sesión|proyecto: cambia el proyecto de una sesión, en curso o pasada
+                var to = arg.Split('|', 2);
+                if (to.Length < 2 || !long.TryParse(to[0], out long target)) return 0;
+                if ((arg = OneLine(to[1], MaxProject)).Length > 0) arg = store.AddProject(arg, Now).name;
+                if (session.Active && session.Id == target) session.SetProject(arg);
+                else store.SetProject(target, arg);
+                break;
             case "taskadd":
                 if ((arg = OneLine(arg, MaxTask)).Length == 0) return 0;
                 store.AddTask(arg);
@@ -264,6 +277,7 @@ static unsafe class Program
             case "projectdel" when long.TryParse(arg, out long id): store.RemoveProject(id); break;
             default: return 0;
         }
+        Noise.Sync(session.State == SessionState.Running);
         if (command is "start" or "stop") pill?.Reveal();
         else if (command.StartsWith("task")) pill?.Refresh();
         else pill?.Update();
@@ -282,16 +296,20 @@ static unsafe class Program
         return session.Project.Length == 0 || list.Contains(session.Project) ? [.. list, ""] : [.. list, session.Project, ""];
     }
 
-    static List<Pill.AppShare> SessionShares()
+    /// <summary>Las apps más usadas hoy y qué parte del tiempo en la PC fue en sesión.</summary>
+    static (double, List<Pill.AppShare>) Today()
     {
         tracker.Checkpoint(Now);
         session.Checkpoint(Now);
-        var all = store.SessionApps(session.Id);
-        double total = Math.Max(1, all.Sum(a => a.ms));
-        return [.. all.Where(a => a.ms / total >= .01).Take(3).Select(a => Share(a.app, a.name, a.path, a.ms / total))];
+        long from = new DateTimeOffset(DateTime.Today).ToUnixTimeMilliseconds();
+        var used = new Dictionary<long, long>();
+        store.EachSegment(from, (app, s, e) => used[app] = used.GetValueOrDefault(app) + e - Math.Max(s, from));
+        long inside = store.Sessions(from).Sum(s => s.Parts.Sum(p => Math.Max(0, p.end - Math.Max(p.start, from)))), total = Math.Max(1, Math.Max(inside, used.Values.Sum()));
+        var names = store.Apps().ToDictionary(a => a.id, a => a.name);
+        return ((double)inside / total, [.. used.Where(u => u.Value >= 60_000).OrderByDescending(u => u.Value).Take(3).Select(u => Share(u.Key, names[u.Key], store.AppPath(u.Key), (double)u.Value / total, u.Value))]);
     }
 
-    static Pill.AppShare Share(long id, string name, string path, double share) => new(id, name, Icons.File(dir, id, path), share);
+    static Pill.AppShare Share(long id, string name, string path, double share, long ms = 0) => new(id, name, Icons.File(dir, id, path), share, ms);
 
     static bool FullScreen(nint h)
     {

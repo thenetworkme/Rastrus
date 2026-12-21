@@ -147,18 +147,6 @@ public sealed unsafe class Store : ISink, ISessionSink, IDisposable
         return r;
     }
 
-    /// <summary>Tiempo por app dentro de una sesión, de mayor a menor.</summary>
-    public List<(long app, string name, string path, long ms)> SessionApps(long session)
-    {
-        var r = new List<(long, string, string, long)>();
-        Query("""
-            SELECT a.id,a.name,a.path,SUM(MIN(s.end_utc,p.end_utc)-MAX(s.start_utc,p.start_utc)) t
-            FROM part p JOIN segment s ON s.end_utc>p.start_utc AND s.start_utc<p.end_utc JOIN app a ON a.id=s.app_id
-            WHERE p.session_id=? GROUP BY a.id ORDER BY t DESC
-            """, s => r.Add((Int(s, 0), Text(s, 1), Text(s, 2), Int(s, 3))), session);
-        return r;
-    }
-
     // --- Proyectos ---
     // Cada sesión guarda el nombre: quitar un proyecto de la lista no toca sus horas, y volver a crearlo las recupera.
 

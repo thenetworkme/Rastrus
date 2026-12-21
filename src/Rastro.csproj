@@ -18,6 +18,10 @@
   </PropertyGroup>
   <ItemGroup>
     <None Include="rastro.ico" Link="rastro-hd.ico" CopyToPublishDirectory="Always" />
+    <!-- Solo el núcleo de WebView2; el paquete completo añadiría las versiones de WinForms y WPF. -->
+    <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4402.50" ExcludeAssets="all" GeneratePathProperty="true" />
+    <Reference Include="$(PkgMicrosoft_Web_WebView2)/lib_manual/netcoreapp3.0/Microsoft.Web.WebView2.Core.dll" />
+    <None Include="$(PkgMicrosoft_Web_WebView2)/runtimes/win-x64/native/WebView2Loader.dll" Link="WebView2Loader.dll" CopyToOutputDirectory="PreserveNewest" />
     <EmbeddedResource Include="report.html" LogicalName="report.html" />
     <EmbeddedResource Include="blanco.ico" LogicalName="blanco.ico" />
     <EmbeddedResource Include="pausa.ico" LogicalName="pausa.ico" />

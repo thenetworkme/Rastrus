@@ -252,11 +252,10 @@ Test("sesión: tras un cierre inesperado queda lo guardado", () =>
     string f = Path.Combine(dir, "s4.db"); var s = new Store(f); var x = new Session(s); x.Start("P", T); x.Tick(T + 50 * S); x.Checkpoint(T + 60 * S);
     using var o = new Store(f); o.CloseSessions(); Eq(SessionState.Ended, o.Sessions(0)[0].State); Eq(60 * S, o.Sessions(0)[0].Parts[0].end - T);
 });
-Test("apps de la sesión: solo lo que cae dentro de sus partes", () =>
+Test("sesión pasada: cambiar su proyecto no toca las demás", () =>
 {
-    using var s = new Store(Path.Combine(dir, "s5.db")); void Seg(AppId a, long f, long t) => s.SetEnd(s.Open(a, "x", T + f * M), T + t * M);
-    Seg(A, 0, 10); Seg(B, 10, 20); long id = s.Begin("P", T + 5 * M); s.EndPart(s.OpenPart(id, T + 5 * M), T + 12 * M); s.EndPart(s.OpenPart(id, T + 18 * M), T + 30 * M);
-    var r = s.SessionApps(id); Eq("App A 5,App B 4", string.Join(",", r.Select(a => $"{a.name} {a.ms / M}")));
+    using var s = new Store(Path.Combine(dir, "s5.db")); long a = s.Begin("P", T), b = s.Begin("P", T + 5 * M); s.OpenPart(a, T); s.OpenPart(b, T + 5 * M);
+    s.SetProject(a, "Q"); Eq("Q,P", string.Join(",", s.Sessions(0).Select(r => r.Project)));
 });
 Test("resumen de la ventana: días, medianoche y parte abierta", () =>
 {
