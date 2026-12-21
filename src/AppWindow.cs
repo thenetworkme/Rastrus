@@ -1,0 +1,194 @@
+using System.Net;
+using System.Net.Sockets;
+using System.Runtime.InteropServices;
+using System.Security.Cryptography;
+using System.Text;
+
+namespace Rastro;
+
+/// <summary>Ventana principal. Corre en un proceso aparte que sirve la página solo a esta PC y termina cuando se cierra.</summary>
+static class AppWindow
+{
+    static readonly object gate = new();
+    static string dir = "", token = "", host = "";
+    static Store store = null!;
+    static int viewers;
+    static long lastSeen;
+
+    public static int Run(string data)
+    {
+        dir = data;
+        using var single = new Mutex(true, @"Local\RastroVentana:" + data.ToLowerInvariant().Replace('\\', '/'), out bool first);
+        if (!first)
+        {
+            nint open = Native.FindWindowW("Chrome_WidgetWin_1", "Rastro");
+            if (open != 0)
+            {
+                if (Native.IsIconic(open) != 0) Native.ShowWindow(open, 9);
+                Native.SetForegroundWindow(open);
+            }
+            return 0;
+        }
+
+        store = new Store(Path.Combine(dir, "rastro.db"));
+        var listener = new TcpListener(IPAddress.Loopback, 0);
+        listener.Start();
+        token = Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(16));
+        host = $"127.0.0.1:{((IPEndPoint)listener.LocalEndpoint).Port}";
+        string url = $"http://{host}/{token}/";
+        if (Environment.GetEnvironmentVariable("RASTRO_URL") is { Length: > 0 } file) File.WriteAllText(file, url); // pruebas
+        else if (Native.ShellExecuteW(0, "open", "msedge.exe", $"--app={url} --window-size=1180,960", null, 1) <= 32)
+            Native.ShellExecuteW(0, "open", url, null, null, 1);
+
+        lastSeen = Environment.TickCount64 + 30_000; // margen para que abra el navegador
+        _ = Task.Run(async () =>
+        {
+            while (true)
+            {
+                var c = await listener.AcceptTcpClientAsync();
+                _ = Task.Run(() => Serve(c));
+            }
+        });
+        new Thread(ReadTokens) { IsBackground = true, Priority = ThreadPriority.BelowNormal }.Start();
+        while (Volatile.Read(ref viewers) > 0 || Environment.TickCount64 - Interlocked.Read(ref lastSeen) < 5000) Thread.Sleep(1000);
+        store.Dispose();
+        return 0;
+    }
+
+    /// <summary>Con la ventana abierta, busca tokens nuevos cada minuto. Usa su propia conexión: así la página se entera de los cambios.</summary>
+    static void ReadTokens()
+    {
+        while (true)
+        {
+            try
+            {
+                using var own = new Store(Path.Combine(dir, "rastro.db"));
+                ClaudeUsage.Update(own, ClaudeUsage.Root);
+            }
+            catch (Exception e) { Program.Log(e); }
+            Thread.Sleep(60_000);
+        }
+    }
+
+    static async Task Serve(TcpClient client)
+    {
+        using (client)
+            try
+            {
+                client.ReceiveTimeout = client.SendTimeout = 10_000;
+                using var s = client.GetStream();
+                var buf = new byte[16 * 1024];
+                int n = 0, head;
+                while ((head = buf.AsSpan(0, n).IndexOf("\r\n\r\n"u8)) < 0)
+                {
+                    if (n == buf.Length) return;
+                    int r = await s.ReadAsync(buf.AsMemory(n));
+                    if (r == 0) return;
+                    n += r;
+                }
+                var lines = Encoding.ASCII.GetString(buf, 0, head).Split("\r\n");
+                var first = lines[0].Split(' ');
+                string Header(string name) => lines.Skip(1).FirstOrDefault(l => l.StartsWith(name + ":", StringComparison.OrdinalIgnoreCase))?[(name.Length + 1)..].Trim() ?? "";
+                // Solo la propia página: host exacto (evita que otra web llegue aquí) y clave secreta en la ruta.
+                if (first.Length < 2 || Header("Host") != host || !first[1].StartsWith($"/{token}/", StringComparison.Ordinal)) { await Reply(s, 404, "text/plain", []); return; }
+                string path = first[1][(token.Length + 2)..];
+
+                if (first[0] == "POST")
+                {
+                    if (!int.TryParse(Header("Content-Length"), out int size) || size < 0 || head + 4 + size > buf.Length) { await Reply(s, 400, "text/plain", []); return; }
+                    while (n < head + 4 + size)
+                    {
+                        int r = await s.ReadAsync(buf.AsMemory(n));
+                        if (r == 0) return;
+                        n += r;
+                    }
+                    int code = Command(path, Encoding.UTF8.GetString(buf, head + 4, size));
+                    await Reply(s, code, "text/plain", []);
+                }
+                else if (path == "") await Reply(s, 200, "text/html; charset=utf-8", Page());
+                else if (path == "data") await Reply(s, 200, "application/json", Data());
+                else if (path == "events") await Events(s);
+                else if (path.StartsWith("icon/") && long.TryParse(path[5..], out long app))
+                {
+                    string? png;
+                    lock (gate) png = Icons.File(dir, app, store.AppPath(app));
+                    await Reply(s, png == null ? 404 : 200, "image/png", png == null ? [] : await File.ReadAllBytesAsync(png), "max-age=86400");
+                }
+                else await Reply(s, 404, "text/plain", []);
+            }
+            catch (Exception e) when (e is IOException or SocketException or ObjectDisposedException) { } // el navegador cerró la conexión
+            catch (Exception e) { Program.Log(e); }
+    }
+
+    static async Task Reply(NetworkStream s, int code, string type, byte[] body, string cache = "no-store")
+    {
+        await s.WriteAsync(Encoding.ASCII.GetBytes($"HTTP/1.1 {code} X\r\nContent-Type: {type}\r\nContent-Length: {body.Length}\r\nCache-Control: {cache}\r\nX-Content-Type-Options: nosniff\r\nReferrer-Policy: no-referrer\r\nConnection: close\r\n\r\n"));
+        await s.WriteAsync(body);
+    }
+
+    /// <summary>Mantiene abierta la página: avisa cuando cambian los datos y permite saber cuándo se cerró.</summary>
+    static async Task Events(NetworkStream s)
+    {
+        Interlocked.Increment(ref viewers);
+        try
+        {
+            await s.WriteAsync("HTTP/1.1 200 X\r\nContent-Type: text/event-stream\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n"u8.ToArray());
+            long version = -1;
+            while (true)
+            {
+                long v;
+                lock (gate) v = store.Version();
+                await s.WriteAsync(v != version && version != -1 ? "data: x\n\n"u8.ToArray() : ":\n\n"u8.ToArray());
+                version = v;
+                await Task.Delay(1000);
+            }
+        }
+        finally
+        {
+            Interlocked.Exchange(ref lastSeen, Environment.TickCount64);
+            Interlocked.Decrement(ref viewers);
+        }
+    }
+
+    static unsafe int Command(string path, string body)
+    {
+        switch (path)
+        {
+            case "goal" when int.TryParse(body, out int g) && g is >= 1 and <= 100:
+                lock (gate) store.Set("goal", body);
+                return 200;
+            case "theme" when body is "dark" or "light":
+                lock (gate) store.Set("theme", body);
+                return 200;
+            case "taskadd" or "taskdone" or "taskundo" or "taskdel" or "projectadd" or "projectname" or "projectdel" when body.Length > 400: return 400;
+            case "start" or "stop" or "pause" or "resume" or "taskadd" or "taskdone" or "taskundo" or "taskdel" or "projectadd" or "projectname" or "projectdel":
+                nint main = Native.FindWindowW(Program.Class, dir.ToLowerInvariant());
+                if (main == 0) return 503;
+                string text = path + "|" + body;
+                fixed (char* p = text)
+                {
+                    var c = new Native.COPYDATASTRUCT { data = 1, size = (uint)text.Length * 2, ptr = (nint)p };
+                    nint result;
+                    if (Native.SendMessageTimeoutW(main, Native.WM_COPYDATA, 0, (nint)(&c), 2, 5000, &result) == 0) return 503;
+                    return result switch { 1 => 200, 2 => 202, 3 => 409, _ => 503 }; // 0: versión anterior
+                }
+        }
+        return 400;
+    }
+
+    static byte[] Page()
+    {
+        using var s = typeof(AppWindow).Assembly.GetManifestResourceStream("ventana.html")!;
+        var b = new byte[s.Length];
+        s.ReadExactly(b);
+        using var f = typeof(AppWindow).Assembly.GetManifestResourceStream("DMSans.woff2")!;
+        var font = new byte[f.Length];
+        f.ReadExactly(font);
+        return Encoding.UTF8.GetBytes(Encoding.UTF8.GetString(b).Replace("/*FONT*/", $"@font-face{{font-family:\"DM Sans\";font-weight:400 600;src:url(data:font/woff2;base64,{Convert.ToBase64String(font)}) format(\"woff2\")}}"));
+    }
+
+    static byte[] Data()
+    {
+        lock (gate) return Summary.Build(store, DateTime.Now);
+    }
+}

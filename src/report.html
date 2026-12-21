@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rastro: mi actividad</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='15' fill='%23111212'/%3E%3Cpath d='M30.3 38.8H39.8A9.5 9.5 0 0 1 30.3 48.3zM27.7 38.8H13.7A14 14 0 0 0 27.7 52.8zM27.7 36.2H8.7A19 19 0 0 1 27.7 17.2zM30.3 36.2H55.3A25 25 0 0 0 30.3 11.2z' fill='%23f7f7f5'/%3E%3C/svg%3E">
+<style>
+:root {
+  color-scheme: light dark;
+  --page: light-dark(#f6f6f5, #111111); --card: light-dark(#ffffff, #191919);
+  --ink: light-dark(#191919, #efefef); --ink2: light-dark(#666666, #9c9c9c); --line: light-dark(#e6e6e6, #2e2e2e);
+  --s1: light-dark(#257de0, #338ced); --s2: light-dark(#f47230, #e76624); --s3: light-dark(#00b894, #00a888);
+  --s4: light-dark(#f2a600, #d28e05); --s5: light-dark(#ee7fac, #e24d8b); --s6: light-dark(#008a17, #0aac23);
+  --s7: light-dark(#6a4ce2, #9887ef); --s0: light-dark(#a3a3a3, #6e6e6e);
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; background: var(--page); color: var(--ink); font: 14px/1.45 "Segoe UI", system-ui, sans-serif; }
+main { max-width: 1000px; margin: 0 auto; padding: 28px 20px 48px; display: grid; gap: 16px; }
+header { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; }
+h1 { font-size: 20px; margin: 0; }
+h2 { font-size: 15px; margin: 0 0 14px; }
+.controls { display: flex; flex-wrap: wrap; gap: 8px; }
+nav { display: flex; gap: 4px; background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 3px; }
+nav button { font: inherit; border: 0; background: none; color: var(--ink2); padding: 5px 12px; border-radius: 6px; cursor: pointer; }
+nav button[aria-pressed=true] { background: var(--ink); color: var(--card); }
+section { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 18px; min-width: 0; }
+.stats { display: flex; flex-wrap: wrap; gap: 18px 48px; align-items: end; }
+.stats span { display: block; color: var(--ink2); }
+.stats b { font-size: 20px; font-weight: 600; }
+.stats .hero { font-size: 48px; line-height: 1.1; }
+.muted { color: var(--ink2); }
+.facts { margin-bottom: 14px; }
+svg { display: block; width: 100%; }
+svg text { fill: var(--ink2); font-size: 12px; }
+svg text.name { fill: var(--ink); }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-top: 12px; color: var(--ink2); }
+.dot { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 7px; }
+.app, .head { display: grid; grid-template-columns: minmax(120px, 230px) 1fr 84px 96px; gap: 12px; align-items: center; padding: 7px 0; }
+.head { color: var(--ink2); border-bottom: 1px solid var(--line); }
+#apps details, #cats details { border-bottom: 1px solid var(--line); }
+summary { cursor: pointer; list-style: none; }
+summary::-webkit-details-marker { display: none; }
+summary:hover { background: color-mix(in srgb, var(--ink) 4%, transparent); }
+.app .name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.bar { height: 14px; border-radius: 0 4px 4px 0; min-width: 2px; }
+ul { list-style: none; margin: 2px 0 12px; padding: 0 108px 0 17px; }
+li { display: flex; gap: 12px; justify-content: space-between; padding: 3px 0; color: var(--ink2); }
+li span:first-child { overflow-wrap: anywhere; }
+table { border-collapse: collapse; margin-top: 10px; }
+td, th { text-align: left; padding: 4px 20px 4px 0; font-weight: 400; }
+th { color: var(--ink2); }
+#tip { position: fixed; pointer-events: none; background: var(--ink); color: var(--card); padding: 6px 10px; border-radius: 6px; font-size: 12px; white-space: pre-line; max-width: 320px; display: none; z-index: 2; }
+@media (max-width: 560px) { .app, .head { grid-template-columns: 1fr 76px 88px; } .barcell { display: none; } ul { padding-right: 0; } }
+</style>
+</head>
+<body>
+<main>
+  <header><h1>Mi actividad</h1><div class="controls"><nav id="tabs" aria-label="Periodo"></nav><nav><button id="theme"></button></nav></div></header>
+  <section class="stats" id="stats"></section>
+  <section id="cats"></section>
+  <section id="chart"></section>
+  <section id="focus"></section>
+  <section id="apps"></section>
+  <div class="muted"><div id="foot2"></div><div id="foot"></div></div>
+</main>
+<div id="tip" role="tooltip"></div>
+<script>
+const DATA = /*DATA*/null;
+// Tema: sigue a Windows hasta que se elige uno; la elección se recuerda en el navegador.
+const root = document.documentElement, systemDark = matchMedia("(prefers-color-scheme: dark)");
+let theme = null; try { theme = localStorage.getItem("rastro-tema"); } catch { }
+const isDark = () => theme ? theme === "dark" : systemDark.matches;
+function paintTheme() { root.style.colorScheme = isDark() ? "dark" : "light"; document.getElementById("theme").textContent = isDark() ? "☀ Modo claro" : "☾ Modo oscuro"; }
+document.getElementById("theme").onclick = () => { theme = isDark() ? "light" : "dark"; try { localStorage.setItem("rastro-tema", theme); } catch { } paintTheme(); };
+systemDark.addEventListener("change", paintTheme); paintTheme();
+const HOUR = 3600000;
+const $ = id => document.getElementById(id);
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+const svg = (tag, attrs, text) => { const e = document.createElementNS("http://www.w3.org/2000/svg", tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (text != null) e.textContent = text; return e; };
+const dur = ms => { const m = Math.round(ms / 60000); return ms <= 0 ? "0 min" : m < 1 ? "<1 min" : m < 60 ? m + " min" : Math.floor(m / 60) + " h" + (m % 60 ? " " + m % 60 + " min" : ""); };
+const clock = t => new Date(t).toLocaleTimeString("es", { hour: "numeric", minute: "2-digit" });
+const date = (t, o = { weekday: "short", day: "numeric", month: "short" }) => new Date(t).toLocaleDateString("es", o);
+const sum = o => Object.values(o).reduce((a, b) => a + b, 0);
+const merge = (days, key) => { const r = {}; for (const d of days) for (const k in d[key]) r[k] = (r[k] || 0) + d[key][k]; return r; };
+const rank = o => Object.keys(o).sort((a, b) => o[b] - o[a]);
+
+// El color sale de todo el archivo: una app no cambia de color entre pestañas.
+const top7 = rank(merge(DATA.days, "used")).slice(0, 7);
+const slot = id => top7.indexOf(String(id)) + 1;
+const color = s => `var(--s${s})`;
+const slotName = s => s ? DATA.apps[top7[s - 1]] : "Otras";
+const signed = ms => (ms > 0 ? "+" : "−") + dur(Math.abs(ms));
+const change = (now, prev) => Math.abs(now - prev) < 60000 ? "igual" : signed(now - prev);
+const ORDER = [1, 2, 3, 4, 5, 6, 7, 0];
+
+function tip(node, text) {
+  node.addEventListener("pointermove", e => {
+    const t = $("tip"); t.textContent = text; t.style.display = "block";
+    t.style.left = Math.min(e.clientX + 14, innerWidth - t.offsetWidth - 8) + "px";
+    t.style.top = Math.min(e.clientY + 14, innerHeight - t.offsetHeight - 8) + "px";
+  });
+  node.addEventListener("pointerleave", () => $("tip").style.display = "none");
+}
+
+const inYear = t => date(t, { month: "long" });
+const against = DATA.live ? ["que ayer a esta hora", "que el día anterior", "que los 7 días anteriores", "que en " + inYear(DATA.month - HOUR * 12) + " a estas alturas"] : ["que en " + inYear(DATA.month - HOUR * 12)];
+const monthName = date(DATA.month, { month: "long", year: "numeric" });
+const inMonth = DATA.days.filter(d => d.start >= DATA.month).length;
+const ranges = [...(DATA.live ? [["Hoy", 1, 0], ["Ayer", 1, 1], ["7 días", 7, 0]] : []), [monthName[0].toUpperCase() + monthName.slice(1), inMonth, 0, true]];
+let current = DATA.live ? Math.max(0, ["hoy", "ayer", "7", "mes"].indexOf(location.hash.slice(1))) : 0;
+ranges.forEach(([name], i) => { const b = el("button", "", name); b.onclick = () => { current = i; draw(); }; $("tabs").append(b); });
+
+function draw() {
+  [...$("tabs").children].forEach((b, i) => b.setAttribute("aria-pressed", i === current));
+  const [, n, skip, month] = ranges[current], all = DATA.days, days = all.slice(all.length - n - skip, all.length - skip);
+  const used = merge(days, "used"), open = merge(days, "open"), total = sum(used);
+  $("tip").style.display = "none"; $("foot2").textContent = "";
+  for (const id of ["stats", "cats", "chart", "focus", "apps"]) $(id).replaceChildren();
+  $("chart").hidden = $("cats").hidden = $("focus").hidden = !total;
+  const prev = DATA.previous[current];
+  $("apps").hidden = !total && !sum(open);
+
+  const stat = (label, value, cls) => { const d = el("div"); d.append(el("span", "", label), el("b", cls, value)); $("stats").append(d); return d; };
+  const hero = stat("Tiempo activo", dur(total), "hero");
+  if (total && prev) {
+    const diff = total - sum(prev.used);
+    hero.append(el("span", "", Math.abs(diff) < 60000 ? "Igual " + against[current] : dur(Math.abs(diff)) + (diff > 0 ? " más " : " menos ") + against[current]));
+  }
+  if (total) {
+    stat("App más usada", DATA.apps[rank(used)[0]]);
+    if (!month && n === 1) stat("Horario", clock(days[0].line[0][1]) + " a " + clock(days[0].line.at(-1)[2]));
+    else stat("Promedio por día con uso", dur(total / days.filter(d => sum(d.used)).length));
+    if (!month && n === 1) timeline(days[0]); else columns(days);
+    if (prev) {
+      const moved = Object.keys({ ...used, ...prev.used }).map(id => [id, (used[id] || 0) - (prev.used[id] || 0)]).sort((a, b) => Math.abs(b[1]) - Math.abs(a[1]))[0];
+      if (moved && Math.abs(moved[1]) >= 60000) stat("Mayor cambio", `${DATA.apps[moved[0]]} ${signed(moved[1])}`);
+    } else $("foot2").textContent = "La comparación aparece cuando el periodo anterior está completo.";
+    categories(days, prev, total); focus(days, total, n > 1);
+  } else $("stats").append(el("div", "muted", "No hay actividad registrada en este periodo."));
+  if (!$("apps").hidden) table(days, used, open);
+}
+
+function categories(days, prev, total) {
+  const box = $("cats"); box.append(el("h2", "", "En qué trabajaste"));
+  const help = "Edita tus proyectos en config.json (clic derecho en el ícono, Abrir carpeta de datos).";
+  if (DATA.rulesBroken) { box.append(el("div", "", "⚠ config.json tiene un error, así que no se pudieron aplicar tus categorías.")); return; }
+  if (!DATA.cats.length) { box.append(el("div", "muted", "Aún no hay categorías. " + help)); return; }
+  const cats = {}; for (const d of days) for (const c in d.cats) { cats[c] ??= {}; for (const a in d.cats[c]) cats[c][a] = (cats[c][a] || 0) + d.cats[c][a]; }
+  const time = {}; for (const c in cats) time[c] = sum(cats[c]);
+  const ids = [...new Set([...rank(time), ...Object.keys(prev?.cats || {})])].sort((a, b) => (a === "-1") - (b === "-1") || (time[b] || 0) - (time[a] || 0));
+  const max = Math.max(1, ...Object.values(time));
+  const head = el("div", "head"); head.append(el("span", "", "Proyecto o categoría"), el("span", "barcell"), el("span", "num", "Tiempo"), el("span", "num", prev ? "Cambio" : "Del total")); box.append(head);
+  for (const c of ids) {
+    const d = el("details"), s = el("summary", "app"), name = el("span", "name", c === "-1" ? "Sin categoría" : DATA.cats[c]), cell = el("span", "barcell"), t = time[c] || 0;
+    if (t) { const bar = el("div", "bar"); bar.style.cssText = `width:${t / max * 100}%;background:${color(c === "-1" ? 0 : 1)}`; cell.append(bar); }
+    s.append(name, cell, el("span", "num", dur(t)), el("span", "num", prev ? change(t, prev.cats[c] || 0) : Math.round(t / total * 100) + "%"));
+    const ul = el("ul"); for (const a of rank(cats[c] || {})) { const li = el("li"); li.append(el("span", "", DATA.apps[a]), el("span", "num", dur(cats[c][a]))); ul.append(li); }
+    if (!ul.children.length) ul.append(el("li", "", "Sin uso en este periodo."));
+    d.append(s, ul); box.append(d);
+  }
+  const note = el("div", "muted", help); note.style.marginTop = "12px"; box.append(note);
+}
+
+function focus(days, total, many) {
+  const box = $("focus"); box.append(el("h2", "", "Enfoque"));
+  const blocks = days.flatMap(d => d.blocks), facts = el("div", "stats facts");
+  const fact = (label, value) => { const d = el("div"); d.append(el("span", "", label), el("b", "", value)); facts.append(d); };
+  fact("Bloques de 25 min o más", String(blocks.length));
+  fact("Tiempo enfocado", dur(blocks.reduce((a, b) => a + b[3], 0)));
+  // Con muy poco uso, el promedio por hora no dice nada.
+  fact("Cambios de app por hora", total < 600000 ? "Aún no hay suficiente uso" : String(Math.round(days.reduce((a, d) => a + d.switches, 0) / (total / HOUR))));
+  box.append(facts);
+  if (!blocks.length) { box.append(el("div", "muted", "Un bloque es estar 25 minutos o más en lo mismo, con interrupciones de hasta 1 minuto.")); return; }
+  const top = [...blocks].sort((a, b) => b[3] - a[3]).slice(0, 5), ul = el("ul"); ul.style.cssText = "padding:0;margin:0";
+  box.append(el("div", "muted", "Los más largos"));
+  for (const [label, from, to, active] of top) { const li = el("li"); li.append(el("span", "", `${label} · ${many ? date(from) + ", " : ""}${clock(from)} a ${clock(to)}`), el("span", "num", dur(active))); ul.append(li); }
+  box.append(ul);
+}
+
+function timeline(day) {
+  const box = $("chart"); box.append(el("h2", "", "Línea de tiempo"));
+  const a = Math.floor((day.line[0][1] - day.start) / HOUR), b = Math.max(a + 1, Math.ceil((day.line.at(-1)[2] - day.start) / HOUR));
+  const W = Math.max(280, box.clientWidth - 36), L = Math.min(190, W * .34), row = 26, t0 = day.start + a * HOUR, t1 = day.start + b * HOUR;
+  const slots = ORDER.filter(s => day.line.some(l => slot(l[0]) === s)), H = slots.length * row + 24;
+  const x = t => L + (t - t0) / (t1 - t0) * (W - L - 10);
+  const g = svg("svg", { viewBox: `0 0 ${W} ${H}`, height: H, role: "img", "aria-label": "Uso de cada app a lo largo del día" });
+  const step = [1, 2, 3, 4, 6].find(s => (b - a) / s <= (W - L) / 70) || 6;
+  for (let h = a; h <= b; h += step) {
+    const px = x(day.start + h * HOUR);
+    g.append(svg("line", { x1: px, x2: px, y1: 0, y2: H - 22, stroke: "var(--line)" }),
+      svg("text", { x: px, y: H - 6, "text-anchor": h === a ? "start" : px > W - 30 ? "end" : "middle" }, clock(day.start + h * HOUR)));
+  }
+  slots.forEach((s, i) => {
+    const name = slotName(s), max = Math.floor((L - 28) / 6.6);
+    g.append(svg("rect", { x: 0, y: i * row + 8, width: 10, height: 10, rx: 3, fill: color(s) }),
+      svg("text", { x: 17, y: i * row + 17, class: "name" }, name.length > max ? name.slice(0, max - 1) + "…" : name));
+    for (const [id, from, to] of day.line) if (slot(id) === s) {
+      const w = Math.max(1, x(to) - x(from)), r = svg("rect", { x: x(from), y: i * row + 5, width: w, height: 16, rx: Math.min(2, w / 2), fill: color(s) });
+      tip(r, `${DATA.apps[id]}\n${clock(from)} a ${clock(to)} (${dur(to - from)})`);
+      g.append(r);
+    }
+  });
+  box.append(g);
+}
+
+function columns(days) {
+  const box = $("chart"); box.append(el("h2", "", "Tiempo activo por día"));
+  const W = Math.max(280, box.clientWidth - 36), H = 220, L = 44, B = 24, T = 8;
+  const totals = days.map(d => sum(d.used)), most = Math.max(...totals) / HOUR;
+  const step = [.25, .5, 1, 2, 3, 4, 6].find(s => most / s <= 4) || 6, yMax = Math.max(step, Math.ceil(most / step) * step);
+  const y = h => T + (1 - h / yMax) * (H - B - T), band = (W - L) / days.length, w = Math.min(24, band * .7);
+  const g = svg("svg", { viewBox: `0 0 ${W} ${H}`, height: H, role: "img", "aria-label": "Horas activas por día y app" });
+  for (let h = 0; h <= yMax; h += step)
+    g.append(svg("line", { x1: L, x2: W, y1: y(h), y2: y(h), stroke: "var(--line)" }), svg("text", { x: L - 8, y: y(h) + 4, "text-anchor": "end" }, yMax <= 1 ? h * 60 + " m" : h + " h"));
+  const present = new Set(), every = Math.ceil(56 / band);
+  days.forEach((d, i) => {
+    const parts = {}; for (const id in d.used) { const s = slot(id); parts[s] = (parts[s] || 0) + d.used[id]; }
+    const px = L + band * (i + .5) - w / 2, order = ORDER.filter(s => parts[s]); let acc = 0;
+    order.forEach((s, k) => {
+      present.add(s);
+      const last = k === order.length - 1, y0 = y(acc / HOUR); acc += parts[s];
+      const h = Math.max(.5, y0 - y(acc / HOUR) - (last ? 0 : 2)), r = last ? Math.min(4, h) : 0;
+      g.append(svg("path", { d: `M${px} ${y0}V${y0 - h + r}q0 ${-r} ${r} ${-r}h${w - 2 * r}q${r} 0 ${r} ${r}V${y0}z`, fill: color(s) }));
+    });
+    const hit = svg("rect", { x: L + band * i, y: 0, width: band, height: H - B, fill: "transparent" });
+    tip(hit, `${date(d.start)}: ${dur(totals[i])}` + order.map(s => `\n${slotName(s)}: ${dur(parts[s])}`).join(""));
+    g.append(hit);
+    if ((days.length - 1 - i) % every === 0)
+      g.append(svg("text", { x: i === days.length - 1 && band < 50 ? W : L + band * (i + .5), y: H - 6, "text-anchor": i === days.length - 1 && band < 50 ? "end" : "middle" }, date(d.start, days.length > 7 ? { day: "numeric", month: "short" } : { weekday: "short", day: "numeric" })));
+  });
+  const legend = el("div", "legend");
+  for (const s of ORDER) if (present.has(s)) { const i = el("span"), dot = el("i", "dot"); dot.style.background = color(s); i.append(dot, slotName(s)); legend.append(i); }
+  const more = el("details"), t = el("table"), head = el("tr");
+  more.style.marginTop = "12px";
+  head.append(el("th", "", "Día"), el("th", "", "Tiempo activo")); t.append(head);
+  days.forEach((d, i) => { const r = el("tr"); r.append(el("td", "", date(d.start)), el("td", "num", dur(totals[i]))); t.append(r); });
+  more.append(el("summary", "muted", "Ver como tabla"), t);
+  box.append(g, legend, more);
+}
+
+function table(days, used, open) {
+  const box = $("apps"); box.append(el("h2", "", "Apps"));
+  const head = el("div", "head"); head.append(el("span", "", "App"), el("span", "barcell"), el("span", "num", "En uso"), el("span", "num", "Abierta")); box.append(head);
+  const max = Math.max(1, ...Object.values(used));
+  for (const id of new Set([...rank(used), ...rank(open)])) {
+    const d = el("details"), s = el("summary", "app"), name = el("span", "name"), dot = el("i", "dot"), cell = el("span", "barcell");
+    dot.style.background = color(slot(id)); name.append(dot, DATA.apps[id]); name.title = DATA.apps[id];
+    if (used[id]) { const bar = el("div", "bar"); bar.style.cssText = `width:${used[id] / max * 100}%;background:${color(slot(id))}`; cell.append(bar); }
+    // "Abierta" se mide en minutos enteros; nunca puede ser menos que el uso.
+    s.append(name, cell, el("span", "num", dur(used[id] || 0)), el("span", "num", dur(Math.max(open[id] || 0, used[id] || 0))));
+    d.append(s);
+    d.addEventListener("toggle", () => { if (d.children.length === 1) d.append(titles(days, id)); });
+    box.append(d);
+  }
+}
+
+function titles(days, id) {
+  const t = new Map(), ul = el("ul");
+  for (const day of days) for (const [k, v] of day.titles[id] || []) t.set(k, (t.get(k) || 0) + v);
+  let rest = t.get(null) || 0; t.delete(null);
+  const add = (k, v) => { const li = el("li"); li.append(el("span", "", k), el("span", "num", dur(v))); ul.append(li); };
+  [...t].sort((a, b) => b[1] - a[1]).forEach(([k, v], i) => { if (i < 25) add(k || "(sin título)", v); else rest += v; });
+  if (rest) add("Otros títulos", rest);
+  if (!ul.children.length) ul.append(el("li", "", "Estuvo abierta, pero no la usaste."));
+  return ul;
+}
+
+$("foot").textContent = `Generado ${date(DATA.now)} a las ${clock(DATA.now)}. Haz clic en una app para ver sus títulos. Los datos están solo en esta PC.`;
+draw();
+let timer; addEventListener("resize", () => { clearTimeout(timer); timer = setTimeout(draw, 150); });
+</script>
+</body>
+</html>

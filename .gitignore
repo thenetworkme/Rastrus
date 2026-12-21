@@ -1,0 +1,10 @@
+bin/
+obj/
+publish/
+
+# Datos personales de Rastro, por si se usa --data dentro del proyecto
+*.db
+*.db-*
+*.log
+reporte-*.html
+iconos/

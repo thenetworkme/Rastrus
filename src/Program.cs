@@ -1,0 +1,375 @@
+using System.Runtime.InteropServices;
+using Microsoft.Win32;
+
+namespace Rastro;
+
+static unsafe class Program
+{
+    public const string Class = "RastroOculta";
+    const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
+    const uint ShowReport = Native.WM_APP + 2;
+    const nint MainTimer = 1, RecheckTimer = 2;
+    public const int MaxTask = 120, MaxProject = 40;
+
+    static string dir = "";
+    static Store store = null!;
+    static Tracker tracker = null!;
+    static Tray tray = null!;
+    static Session session = null!;
+    static Pill? pill;
+    static AppId? front;
+    static Config config = null!;
+    static DateTime configStamp;
+    static nint window, titleHook;
+    static uint hookedThread, taskbarCreated;
+    static int ticks;
+
+    static string ConfigFile => Path.Combine(dir, "config.json");
+    public static long Now => DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+
+    static int Main(string[] args)
+    {
+        int d = Array.IndexOf(args, "--data");
+        dir = Path.TrimEndingDirectorySeparator(Path.GetFullPath(d >= 0 && d + 1 < args.Length ? args[d + 1]
+            : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Rastro")));
+        Directory.CreateDirectory(dir);
+
+        if (args.Contains("--report")) // proceso aparte: su memoria se libera al terminar
+        {
+            try
+            {
+                string file;
+                using (var s = new Store(Path.Combine(dir, "rastro.db"))) file = Report.Write(s, dir, DateTime.Now);
+                if (!args.Contains("--no-open")) Native.ShellExecuteW(0, "open", file, null, null, 1);
+                return 0;
+            }
+            catch (Exception e) { Log(e); return 1; }
+        }
+
+        if (args.Contains("--window"))
+        {
+            try { return AppWindow.Run(dir); }
+            catch (Exception e) { Log(e); return 1; }
+        }
+
+        string id = dir.ToLowerInvariant();
+        using var single = new Mutex(true, @"Local\Rastro:" + id.Replace('\\', '/'), out bool first);
+        if (!first) // ya está abierta: que muestre la ventana
+        {
+            nint other = Native.FindWindowW(Class, id);
+            if (other != 0) Native.PostMessageW(other, ShowReport, 0, 0);
+            return 0;
+        }
+
+        try
+        {
+            store = new Store(Path.Combine(dir, "rastro.db"));
+            LoadConfig();
+            tracker = new Tracker(store);
+            store.CloseSessions();
+            session = new Session(store);
+            pill = new Pill(session, Projects, SessionShares, () => store.Tasks(session.Id), (c, a) => Act(c, a), Log);
+            CreateWindow(id);
+            tray = new Tray(window);
+            tray.Show(Tip(), Paused);
+            Native.WTSRegisterSessionNotification(window, 0);
+            Native.SetWinEventHook(3, 3, 0, &OnWinEvent, 0, 0, 0); // EVENT_SYSTEM_FOREGROUND
+            Native.SetTimer(window, MainTimer, 15_000, 0);
+            Refresh();
+        }
+        catch (Exception e) { Log(e); return 1; }
+
+        Native.MSG m;
+        while (Native.GetMessageW(&m, 0, 0, 0) > 0) { Native.TranslateMessage(&m); Native.DispatchMessageW(&m); }
+        store.Dispose();
+        return 0;
+    }
+
+    static void CreateWindow(string name)
+    {
+        nint inst = Native.GetModuleHandleW(0);
+        fixed (char* cls = Class)
+        {
+            var c = new Native.WNDCLASSEX { cbSize = (uint)sizeof(Native.WNDCLASSEX), wndProc = &WndProc, instance = inst, className = cls };
+            Native.RegisterClassExW(&c);
+        }
+        taskbarCreated = Native.RegisterWindowMessageW("TaskbarCreated");
+        window = Native.CreateWindowExW(0, Class, name, 0, 0, 0, 0, 0, 0, 0, inst, 0);
+        if (window == 0) throw new InvalidOperationException("No se pudo crear la ventana oculta");
+    }
+
+    [UnmanagedCallersOnly]
+    static nint WndProc(nint h, uint msg, nint w, nint l)
+    {
+        try
+        {
+            switch (msg)
+            {
+                case Native.WM_TIMER when w == MainTimer: OnTick(); return 0;
+                case Native.WM_TIMER when w == RecheckTimer: Native.KillTimer(h, RecheckTimer); Refresh(); return 0;
+                case Native.WM_WTSSESSION_CHANGE:
+                    if (w is 7 or 2 or 4) { tracker.SetHold(Hold.Locked, true, Now); SyncSession(); } // bloqueo o desconexión
+                    else if (w == 8) { tracker.SetHold(Hold.Locked, false, Now); Refresh(); }
+                    return 0;
+                case Native.WM_POWERBROADCAST:
+                    if (w == 4) tracker.SetHold(Hold.Asleep, true, Now);
+                    else if (w is 7 or 18) tracker.SetHold(Hold.Asleep, false, Now);
+                    SyncSession();
+                    return 1;
+                case Tray.Message:
+                    if ((uint)l == Native.WM_LBUTTONUP) Do(Command.Open);
+                    else if ((uint)l == Native.WM_RBUTTONUP) Do(tray.Menu(Paused, Autostart, session.Active));
+                    return 0;
+                case ShowReport: Do(Command.Open); return 0;
+                case Native.WM_COPYDATA:
+                    var data = (Native.COPYDATASTRUCT*)l;
+                    if (data->data != 1 || data->size > 2000) return 0;
+                    var parts = new string((char*)data->ptr, 0, (int)data->size / 2).Split('|', 2);
+                    return Act(parts[0], parts.Length > 1 ? parts[1] : "");
+                case 0x1A when tray is { } t && t.ThemeChanged(): t.Update(Tip(), Paused); return 0; // WM_SETTINGCHANGE
+                case Native.WM_CLOSE: Native.DestroyWindow(h); return 0;
+                case Native.WM_ENDSESSION when w != 0: session.Stop(Now); tracker.Stop(Now); return 0;
+                case Native.WM_DESTROY:
+                    Native.PostQuitMessage(0);
+                    tray.Remove();
+                    session.Stop(Now);
+                    tracker.Stop(Now);
+                    return 0;
+            }
+            if (msg == taskbarCreated && msg != 0) { tray.Show(Tip(), Paused); return 0; } // el Explorador se reinició
+        }
+        catch (Exception e) { Log(e); }
+        return Native.DefWindowProcW(h, msg, w, l);
+    }
+
+    [UnmanagedCallersOnly]
+    static void OnWinEvent(nint hook, uint ev, nint hwnd, int obj, int child, uint thread, uint time)
+    {
+        try
+        {
+            if (ev == 3) Refresh();
+            else if (obj == 0 && child == 0 && !tracker.TitlePending && hwnd == Native.GetForegroundWindow())
+                Native.SetTimer(window, RecheckTimer, 100, 0);
+        }
+        catch (Exception e) { Log(e); }
+    }
+
+    /// <summary>Lee la ventana al frente y se la pasa al Tracker.</summary>
+    static void Refresh()
+    {
+        nint h = Native.GetForegroundWindow();
+        WatchTitle(h);
+        var (app, raw) = WindowInfo.Resolve(h);
+        bool retry = app == null && h != 0 && tracker.Holding == Hold.None; // en apps de la Tienda la ventana interior puede tardar
+        string title = "";
+        if (app != null)
+        {
+            if (config.Excludes(app)) app = null;
+            else title = config.Title(app, raw);
+        }
+        tracker.Focus(app, title, Now, LastInput());
+        SyncSession();
+        pill?.SetCovered(FullScreen(h));
+        if (pill != null && session.Active)
+        {
+            if (app != front && app != null) pill.SetApp(Share(store.IdOf(app), app.Name, app.Path, 0));
+            front = app;
+        }
+        if (tracker.TitlePending || retry) Native.SetTimer(window, RecheckTimer, 2000, 0);
+    }
+
+    static void WatchTitle(nint h)
+    {
+        uint pid = 0, thread = h == 0 ? 0 : Native.GetWindowThreadProcessId(h, &pid);
+        if (thread == hookedThread) return;
+        if (titleHook != 0) Native.UnhookWinEvent(titleHook);
+        titleHook = thread == 0 ? 0 : Native.SetWinEventHook(0x800C, 0x800C, 0, &OnWinEvent, pid, thread, 0); // EVENT_OBJECT_NAMECHANGE
+        hookedThread = thread;
+    }
+
+    static void OnTick()
+    {
+        uint flags = 0;
+        bool display = Native.CallNtPowerInformation(16 /* SystemExecutionState */, 0, 0, &flags, 4) == 0 && (flags & 2 /* ES_DISPLAY_REQUIRED */) != 0;
+        tracker.Tick(Now, LastInput(), display);
+        Refresh();
+        pill?.Refresh();
+        if (++ticks % 4 != 0) return;
+
+        if (File.GetLastWriteTimeUtc(ConfigFile) != configStamp) { LoadConfig(); tray.Update(Tip(), Paused); }
+        tracker.Checkpoint(Now);
+        session.Checkpoint(Now);
+        if (ticks % 40 == 0) GC.Collect(); // cada 10 min: .NET dejaría acumular varios MB antes de limpiar
+        if (tracker.Holding == Hold.None)
+        {
+            var n = DateTime.Now;
+            store.AddOpenMinute(n.Year * 10000 + n.Month * 100 + n.Day, WindowInfo.OpenApps().Where(a => !config.Excludes(a)).DistinctBy(a => a.Key));
+        }
+    }
+
+    /// <summary>La sesión se detiene sola cuando no estás y sigue cuando vuelves.</summary>
+    static void SyncSession()
+    {
+        var before = session.State;
+        if (before == SessionState.Ended) return;
+        if (tracker.Holding != Hold.None) session.Away(Now);
+        else if (tracker.Idle) session.Away(tracker.IdleFrom);
+        else session.Back(Now);
+        session.Tick(Now);
+        if (session.State != before) pill?.Update();
+    }
+
+    /// <summary>Orden de la píldora, el menú o la ventana. 1: hecho; 2: sesión demasiado corta, descartada; 3: ya hay un proyecto con ese nombre.</summary>
+    static int Act(string command, string arg)
+    {
+        int result = 1;
+        switch (command)
+        {
+            case "start":
+                if (session.Active) break;
+                if (Paused) { tracker.SetHold(Hold.Paused, false, Now); tray.Update(Tip(), Paused); }
+                Refresh();
+                session.Start(arg, Now);
+                front = null;
+                Refresh();
+                break;
+            case "stop":
+                tracker.Checkpoint(Now);
+                if (session.Active && !session.Stop(Now)) result = 2;
+                break;
+            case "pause": session.Pause(Now); break;
+            case "resume": session.Resume(Now); break;
+            case "project": session.SetProject(arg); break;
+            case "taskadd":
+                if ((arg = OneLine(arg, MaxTask)).Length == 0) return 0;
+                store.AddTask(arg);
+                break;
+            case "taskdone" when long.TryParse(arg, out long id): store.FinishTask(id, Now, session.Id); break;
+            case "taskundo" when long.TryParse(arg, out long id): store.ReopenTask(id); break;
+            case "taskdel" when long.TryParse(arg, out long id): store.DeleteTask(id); break;
+            case "projectnew": // desde la píldora: crea o encuentra el proyecto y lo pone en la sesión
+                if ((arg = OneLine(arg, MaxProject)).Length == 0) return 0;
+                session.SetProject(store.AddProject(arg, Now).name);
+                break;
+            case "projectadd":
+                if ((arg = OneLine(arg, MaxProject)).Length == 0) return 0;
+                if (!store.AddProject(arg, Now).added) result = 3;
+                break;
+            case "projectname":
+                var parts = arg.Split('|', 2);
+                if (parts.Length < 2 || !long.TryParse(parts[0], out long project) || (arg = OneLine(parts[1], MaxProject)).Length == 0) return 0;
+                if (store.RenameProject(project, arg) is not { } old) result = 3;
+                else if (session.Active && session.Project == old) session.SetProject(arg);
+                break;
+            case "projectdel" when long.TryParse(arg, out long id): store.RemoveProject(id); break;
+            default: return 0;
+        }
+        if (command is "start" or "stop") pill?.Reveal();
+        else if (command.StartsWith("task")) pill?.Refresh();
+        else pill?.Update();
+        return result;
+    }
+
+    static string OneLine(string s, int max)
+    {
+        s = string.Join(' ', s.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+        return s.Length > max ? s[..max].TrimEnd() : s;
+    }
+
+    static string[] Projects()
+    {
+        var list = store.RecentProjects(8);
+        return session.Project.Length == 0 || list.Contains(session.Project) ? [.. list, ""] : [.. list, session.Project, ""];
+    }
+
+    static List<Pill.AppShare> SessionShares()
+    {
+        tracker.Checkpoint(Now);
+        session.Checkpoint(Now);
+        var all = store.SessionApps(session.Id);
+        double total = Math.Max(1, all.Sum(a => a.ms));
+        return [.. all.Where(a => a.ms / total >= .01).Take(3).Select(a => Share(a.app, a.name, a.path, a.ms / total))];
+    }
+
+    static Pill.AppShare Share(long id, string name, string path, double share) => new(id, name, Icons.File(dir, id, path), share);
+
+    static bool FullScreen(nint h)
+    {
+        if (h == 0) return false;
+        Native.RECT r;
+        var m = new Native.MONITORINFO { cbSize = (uint)sizeof(Native.MONITORINFO) };
+        if (Native.GetWindowRect(h, &r) == 0 || Native.GetMonitorInfoW(Native.MonitorFromWindow(h, 2), &m) == 0) return false;
+        // Con la barra de tareas oculta, una ventana maximizada mide igual que una a pantalla completa; el marco las distingue.
+        long style = Native.GetWindowLongPtrW(h, -16);
+        if ((style & 0xC00000) == 0xC00000 || (style & 0x40000) != 0) return false;
+        // El escritorio también ocupa toda la pantalla.
+        return r.left <= m.monitor.left && r.top <= m.monitor.top && r.right >= m.monitor.right && r.bottom >= m.monitor.bottom && WindowInfo.IsApp(h);
+    }
+
+    static long LastInput()
+    {
+        var i = new Native.LASTINPUTINFO { cbSize = 8 };
+        return Native.GetLastInputInfo(&i) == 0 ? Now : Now - (Native.GetTickCount() - i.dwTime);
+    }
+
+    static void LoadConfig()
+    {
+        config = Config.Load(ConfigFile);
+        configStamp = File.GetLastWriteTimeUtc(ConfigFile);
+    }
+
+    static bool Paused => tracker.Holding.HasFlag(Hold.Paused);
+    static string Tip() => Paused ? "Rastro: en pausa"
+        : config.Broken ? "Rastro: config.json tiene un error; no se guardan títulos" : "Rastro: registrando";
+
+    static void Do(Command c)
+    {
+        switch (c)
+        {
+            case Command.Open:
+                tracker.Checkpoint(Now);
+                session.Checkpoint(Now);
+                Native.ShellExecuteW(0, "open", Environment.ProcessPath!, $"--window --data \"{dir}\"", null, 1);
+                break;
+            case Command.Session: Act(session.Active ? "stop" : "start", ""); break;
+            case Command.Report:
+                tracker.Checkpoint(Now);
+                Native.ShellExecuteW(0, "open", Environment.ProcessPath!, $"--report --data \"{dir}\"", null, 1);
+                break;
+            case Command.Pause:
+                tracker.SetHold(Hold.Paused, !Paused, Now);
+                tray.Update(Tip(), Paused);
+                SyncSession();
+                break;
+            case Command.Autostart: Autostart = !Autostart; break;
+            case Command.Folder: Native.ShellExecuteW(0, "open", dir, null, null, 1); break;
+            case Command.Exit: Native.DestroyWindow(window); break;
+        }
+    }
+
+    static bool Autostart
+    {
+        get
+        {
+            using var k = Registry.CurrentUser.OpenSubKey(RunKey);
+            return k?.GetValue("Rastro") is string s && s == $"\"{Environment.ProcessPath}\"";
+        }
+        set
+        {
+            using var k = Registry.CurrentUser.CreateSubKey(RunKey);
+            if (value) k.SetValue("Rastro", $"\"{Environment.ProcessPath}\"");
+            else k.DeleteValue("Rastro", false);
+        }
+    }
+
+    public static void Log(Exception e)
+    {
+        try
+        {
+            string f = Path.Combine(dir, "errores.log");
+            if (File.Exists(f) && new FileInfo(f).Length > 200_000) File.Delete(f);
+            File.AppendAllText(f, $"{DateTime.Now:yyyy-MM-dd HH:mm:ss} {e}\n");
+        }
+        catch { }
+    }
+}

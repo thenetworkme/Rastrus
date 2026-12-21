@@ -1,0 +1,74 @@
+# Rastro
+
+Registra cuánto tiempo usas cada app y con qué ventana, sin grabar la pantalla ni el teclado. No envía nada fuera de tu PC: la ventana usa una dirección local (127.0.0.1) con una clave que cambia cada vez y que se cierra con ella.
+
+## Uso
+- Abre `publish\Rastro.exe`. Aparece un ícono en blanco y negro junto al reloj (puede estar en la flecha `^`).
+- **Clic izquierdo:** abre la ventana de Rastro. **Clic derecho:** iniciar o terminar sesión, reporte del mes, pausar el registro, iniciar con Windows, carpeta de datos y salir.
+- **Reporte del mes:** el detalle por títulos y categorías, en un archivo por mes (`reporte-2026-12.html`) que se actualiza cada vez.
+
+## Sesiones
+Rastro registra todo el día. Una sesión marca además el rato en que trabajas a propósito, y es lo que cuenta para la meta, los récords y la racha.
+
+- Se inicia desde la píldora, la ventana o el menú. La píldora, siempre visible arriba al centro, pasa a mostrar el reloj; la flecha abre el proyecto, las tareas, las apps y **Terminar**. Se arrastra a los lados y no aparece con apps a pantalla completa.
+- Tras 6 s sin el mouse encima se esconde y deja una minibarra en el borde superior. Con sesión muestra el ícono de la app al frente y el tiempo en minutos, con un punto azul en marcha y gris en pausa; sin sesión es solo una línea oscura. Detén el mouse sobre ella y la píldora vuelve.
+- Se pausa sola si te ausentas 3 min, bloqueas o suspendes la PC, descontando desde tu última actividad, y sigue al volver. Tras más de 1 h de ausencia se cierra donde quedó. Una pausa manual solo la quitas tú.
+- Las de menos de 1 min no se guardan. Una sesión **larga** dura 90 min o más. La **racha** son días seguidos con al menos 10 min.
+- Toda sesión empieza en **Sin proyecto**; el proyecto se elige en la píldora.
+
+## Proyectos
+- **En la píldora:** **+ Nuevo** crea un proyecto y lo pone en la sesión en curso. Muestra los 8 más recientes.
+- **En la ventana:** en **Proyectos** los creas, renombras y quitas. Renombrar también cambia las sesiones pasadas. Quitar solo lo saca de la lista: sus horas se conservan y puedes recuperarlo.
+
+## Tareas
+- Hay una sola lista: lo que no completes sigue pendiente en la siguiente sesión.
+- **En la píldora:** con una sesión en marcha, abre la flecha y pulsa **Añadir tarea**. Enter guarda y deja escribir otra; Esc termina. Solo mientras escribes la píldora toma el teclado; después lo devuelve a tu app. Muestra hasta 5.
+- **En la ventana:** en **Tareas** están todas, más las completadas de los últimos 7 días. Solo se borran las pendientes, porque las completadas cuentan para retos y logros.
+
+## Progreso
+- **XP:** 1 por minuto en sesión, 20% más si la sesión dura 90 min o más, y 100 por cada reto cumplido.
+- **Niveles:** pasar del nivel N al siguiente cuesta N × 100 XP.
+- **Retos:** tres por semana, de lunes a domingo, que rotan cada tres semanas.
+- **Logros:** hitos permanentes de duración, racha, horas y tareas.
+- Nada de esto se guarda aparte: se calcula con tus sesiones y tareas. Las reglas están en `src/Progress.cs`; si las cambias, también cambia lo ya ganado.
+
+## Tokens de Claude Code
+La fila **Claude Code** de Análisis muestra los tokens del día, la semana o el mes por carpeta y por modelo. También salen al pasar el mouse por cada día de la gráfica.
+
+- Salen de los registros que Claude Code guarda en `%USERPROFILE%\.claude\projects` (o en `CLAUDE_CONFIG_DIR`). Rastro solo guarda los números, el modelo, la carpeta y la fecha; nunca tus conversaciones.
+- El total suma lo que Claude escribió y lo que leyó por primera vez. Lo releído de caché va aparte porque es casi todo el volumen y lo taparía.
+- Se leen solo con la ventana abierta, y cada vez solo lo nuevo. Ábrela de vez en cuando: Claude Code borra sus registros antiguos, pero lo que Rastro ya leyó se conserva.
+- Solo cuenta Claude Code en esta PC, no claude.ai. `claude-mem` es un complemento que trabaja por su cuenta.
+
+## Categorías del reporte mensual
+Agrupan el tiempo del reporte por app o título y no dependen de los proyectos de tus sesiones. Se definen en `config.json`, en `categorias`. Gana la primera que coincide, así que pon las específicas antes que las generales:
+
+    { "nombre": "Payroll", "titulos": ["payroll"] },
+    { "nombre": "Comunicación", "apps": ["discord", "ms-teams"], "enfoque": false }
+
+- `titulos` busca texto en el título de la ventana y `apps` usa el nombre del .exe. Si pones ambos, deben coincidir los dos.
+- Se aplican al abrir el reporte, también a lo que ya estaba guardado y a los meses pasados.
+- **Bloque de enfoque:** 25 min o más en la misma categoría, o en la misma app si no tiene categoría, con interrupciones de hasta 1 min. `"enfoque": false` excluye una categoría.
+- **Comparación:** hoy se compara con ayer hasta la misma hora. Solo aparece si hay datos del periodo anterior completo.
+
+## Qué cuenta
+- **En uso:** solo la ventana al frente. Los tramos de menos de 1 s se descartan.
+- **Abierta:** minutos con alguna ventana abierta mientras la PC está desbloqueada, aunque esté minimizada.
+- **Ausencia:** tras 3 min sin teclado ni mouse se descuenta desde tu última actividad, salvo que algo mantenga la pantalla encendida (video, llamada). Esa señal es de todo el sistema: un video de fondo también evita la pausa.
+
+## Datos y privacidad
+Todo está en `%LOCALAPPDATA%\Rastro`, sin cifrar: `rastro.db`, `iconos`, `reporte-AAAA-MM.html`, `config.json` y `errores.log` si hubo fallos. Para borrar todo, sal de la app y elimina la carpeta.
+
+En `config.json` puedes excluir apps u ocultar títulos; se aplica en un minuto. Si el archivo tiene un error, no se guarda ningún título hasta que lo corrijas.
+
+Brave viene sin títulos porque sus ventanas privadas no se distinguen de las normales. Para guardarlos, quita `"brave"` de `sinTitulo`. Las ventanas InPrivate de Edge sí se detectan.
+
+## Desarrollo
+Requiere el SDK de .NET 10. Sal de Rastro antes de publicar.
+
+    dotnet run --project tests
+    dotnet publish src -c Release -o publish
+
+`Rastro.exe --data <carpeta>` usa otra carpeta de datos, útil para pruebas.
+
+El ícono se genera con `maqueta/hacer-iconos.html`. La letra es DM Sans (licencia OFL, en `src/letra/OFL.txt`).

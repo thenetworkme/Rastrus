@@ -1,0 +1,343 @@
+namespace Rastro;
+
+/// <summary>Done: cuándo se completó, o 0.</summary>
+public sealed record TaskRow(long Id, string Text, long Done);
+
+public sealed record SessionRow(long Id, string Project, long Start, SessionState State, List<(long start, long end)> Parts);
+
+public sealed unsafe class Store : ISink, ISessionSink, IDisposable
+{
+    const int Row = 100, Done = 101;
+    nint db;
+    readonly Dictionary<string, long> apps = [];
+
+    public Store(string file)
+    {
+        nint h;
+        int rc = Native.sqlite3_open_v2(file, &h, 6 /* leer, escribir, crear */, 0);
+        db = h;
+        if (rc != 0) throw Error("abrir");
+        Native.sqlite3_busy_timeout(db, 3000);
+        Run("PRAGMA journal_mode=WAL");
+        Run("PRAGMA synchronous=FULL");
+        Run("PRAGMA cache_size=-256");
+        Run("CREATE TABLE IF NOT EXISTS app(id INTEGER PRIMARY KEY, key TEXT NOT NULL UNIQUE, name TEXT NOT NULL)");
+        Run("CREATE TABLE IF NOT EXISTS title(id INTEGER PRIMARY KEY, text TEXT NOT NULL UNIQUE)");
+        Run("CREATE TABLE IF NOT EXISTS segment(id INTEGER PRIMARY KEY, app_id INTEGER NOT NULL, title_id INTEGER NOT NULL, start_utc INTEGER NOT NULL, end_utc INTEGER NOT NULL)");
+        Run("CREATE INDEX IF NOT EXISTS segment_end ON segment(end_utc)");
+        Run("CREATE TABLE IF NOT EXISTS open_minutes(day INTEGER NOT NULL, app_id INTEGER NOT NULL, minutes INTEGER NOT NULL, PRIMARY KEY(day, app_id)) WITHOUT ROWID");
+        Run("CREATE TABLE IF NOT EXISTS session(id INTEGER PRIMARY KEY, project TEXT NOT NULL, start_utc INTEGER NOT NULL, state INTEGER NOT NULL)");
+        Run("CREATE TABLE IF NOT EXISTS part(id INTEGER PRIMARY KEY, session_id INTEGER NOT NULL, start_utc INTEGER NOT NULL, end_utc INTEGER NOT NULL)");
+        Run("CREATE INDEX IF NOT EXISTS part_session ON part(session_id)");
+        Run("CREATE TABLE IF NOT EXISTS task(id INTEGER PRIMARY KEY, text TEXT NOT NULL, done_utc INTEGER NOT NULL DEFAULT 0, session_id INTEGER NOT NULL DEFAULT 0)");
+        Run("CREATE TABLE IF NOT EXISTS project(id INTEGER PRIMARY KEY, name TEXT NOT NULL UNIQUE, created_utc INTEGER NOT NULL)");
+        Run("CREATE TABLE IF NOT EXISTS token(id INTEGER PRIMARY KEY, day INTEGER NOT NULL, model TEXT NOT NULL, folder TEXT NOT NULL, fresh INTEGER NOT NULL, output INTEGER NOT NULL, cached INTEGER NOT NULL)");
+        Run("CREATE TABLE IF NOT EXISTS token_file(path TEXT PRIMARY KEY, offset INTEGER NOT NULL) WITHOUT ROWID");
+        Run("CREATE TABLE IF NOT EXISTS setting(key TEXT PRIMARY KEY, value TEXT NOT NULL) WITHOUT ROWID");
+        long path = 0;
+        Query("SELECT count(*) FROM pragma_table_info('app') WHERE name='path'", s => path = Int(s, 0));
+        if (path == 0) Run("ALTER TABLE app ADD COLUMN path TEXT NOT NULL DEFAULT ''");
+    }
+
+    public long Open(AppId app, string title, long start)
+    {
+        Run("INSERT INTO segment(app_id,title_id,start_utc,end_utc) VALUES(?,?,?,?)", AppRow(app), TitleRow(title), start, start);
+        return Native.sqlite3_last_insert_rowid(db);
+    }
+
+    public void SetEnd(long id, long end) => Run("UPDATE segment SET end_utc=? WHERE id=?", end, id);
+    public void Delete(long id) => Run("DELETE FROM segment WHERE id=?", id);
+
+    public void AddOpenMinute(int day, IEnumerable<AppId> open)
+    {
+        Run("BEGIN");
+        try
+        {
+            foreach (var a in open)
+                Run("INSERT INTO open_minutes VALUES(?,?,1) ON CONFLICT(day,app_id) DO UPDATE SET minutes=minutes+1", day, AppRow(a));
+            Run("COMMIT");
+        }
+        catch
+        {
+            apps.Clear(); // el ROLLBACK puede deshacer apps recién creadas
+            Run("ROLLBACK");
+            throw;
+        }
+    }
+
+    public List<(long id, string key, string name)> Apps()
+    {
+        var r = new List<(long, string, string)>();
+        Query("SELECT id,key,name FROM app", s => r.Add((Int(s, 0), Text(s, 1), Text(s, 2))));
+        return r;
+    }
+
+    public List<(long app, string title, long start, long end)> Segments(long from)
+    {
+        var r = new List<(long, string, long, long)>();
+        Query("SELECT s.app_id,t.text,s.start_utc,s.end_utc FROM segment s JOIN title t ON t.id=s.title_id WHERE s.end_utc>? AND s.end_utc>s.start_utc ORDER BY s.start_utc",
+            s => r.Add((Int(s, 0), Text(s, 1), Int(s, 2), Int(s, 3))), from);
+        return r;
+    }
+
+    public long? FirstStart()
+    {
+        long? r = null;
+        Query("SELECT start_utc FROM segment ORDER BY start_utc LIMIT 1", s => r = Int(s, 0));
+        return r;
+    }
+
+    public List<(int day, long app, long minutes)> OpenMinutes(int fromDay)
+    {
+        var r = new List<(int, long, long)>();
+        Query("SELECT day,app_id,minutes FROM open_minutes WHERE day>=?", s => r.Add(((int)Int(s, 0), Int(s, 1), Int(s, 2))), fromDay);
+        return r;
+    }
+
+    public void EachSegment(long from, Action<long, long, long> row) =>
+        Query("SELECT app_id,start_utc,end_utc FROM segment WHERE end_utc>? AND end_utc>start_utc ORDER BY start_utc", s => row(Int(s, 0), Int(s, 1), Int(s, 2)), from);
+
+    public string AppPath(long id)
+    {
+        string p = "";
+        Query("SELECT path FROM app WHERE id=?", s => p = Text(s, 0), id);
+        return p;
+    }
+
+    public long IdOf(AppId a) => AppRow(a);
+
+    // --- Sesiones ---
+
+    public long Begin(string project, long start)
+    {
+        Run("INSERT INTO session(project,start_utc,state) VALUES(?,?,1)", project, start);
+        return Native.sqlite3_last_insert_rowid(db);
+    }
+
+    public void SetProject(long id, string project) => Run("UPDATE session SET project=? WHERE id=?", project, id);
+    public void SetState(long id, SessionState state) => Run("UPDATE session SET state=? WHERE id=?", (long)state, id);
+
+    public long OpenPart(long session, long start)
+    {
+        Run("INSERT INTO part(session_id,start_utc,end_utc) VALUES(?,?,?)", session, start, start);
+        return Native.sqlite3_last_insert_rowid(db);
+    }
+
+    public void EndPart(long part, long end) => Run("UPDATE part SET end_utc=? WHERE id=?", end, part);
+    public void DeletePart(long part) => Run("DELETE FROM part WHERE id=?", part);
+
+    public void Discard(long session)
+    {
+        Run("UPDATE task SET session_id=0 WHERE session_id=?", session); // SQLite puede reutilizar el número de sesión
+        Run("DELETE FROM part WHERE session_id=?", session);
+        Run("DELETE FROM session WHERE id=?", session);
+    }
+
+    /// <summary>Sesiones que quedaron abiertas porque el proceso murió.</summary>
+    public void CloseSessions() => Run("UPDATE session SET state=0 WHERE state<>0");
+
+    public List<SessionRow> Sessions(long from)
+    {
+        var r = new List<SessionRow>();
+        Query("SELECT s.id,s.project,s.start_utc,s.state,p.start_utc,p.end_utc FROM session s JOIN part p ON p.session_id=s.id WHERE p.end_utc>=? ORDER BY s.start_utc,s.id,p.start_utc", s =>
+        {
+            if (r.Count == 0 || r[^1].Id != Int(s, 0)) r.Add(new(Int(s, 0), Text(s, 1), Int(s, 2), (SessionState)Int(s, 3), []));
+            r[^1].Parts.Add((Int(s, 4), Int(s, 5)));
+        }, from);
+        return r;
+    }
+
+    /// <summary>Tiempo por app dentro de una sesión, de mayor a menor.</summary>
+    public List<(long app, string name, string path, long ms)> SessionApps(long session)
+    {
+        var r = new List<(long, string, string, long)>();
+        Query("""
+            SELECT a.id,a.name,a.path,SUM(MIN(s.end_utc,p.end_utc)-MAX(s.start_utc,p.start_utc)) t
+            FROM part p JOIN segment s ON s.end_utc>p.start_utc AND s.start_utc<p.end_utc JOIN app a ON a.id=s.app_id
+            WHERE p.session_id=? GROUP BY a.id ORDER BY t DESC
+            """, s => r.Add((Int(s, 0), Text(s, 1), Text(s, 2), Int(s, 3))), session);
+        return r;
+    }
+
+    // --- Proyectos ---
+    // Cada sesión guarda el nombre: quitar un proyecto de la lista no toca sus horas, y volver a crearlo las recupera.
+
+    public List<(long id, string name)> Projects()
+    {
+        var r = new List<(long, string)>();
+        Query("SELECT id,name FROM project ORDER BY id", s => r.Add((Int(s, 0), Text(s, 1))));
+        return r;
+    }
+
+    /// <summary>Los usados o creados más recientemente, en el orden en que se crearon.</summary>
+    public string[] RecentProjects(int max)
+    {
+        var r = new List<string>();
+        Query("""
+            SELECT name FROM (SELECT p.id,p.name FROM project p LEFT JOIN session s ON s.project=p.name
+            GROUP BY p.id ORDER BY MAX(p.created_utc,IFNULL(MAX(s.start_utc),0)) DESC LIMIT ?) ORDER BY id
+            """, s => r.Add(Text(s, 0)), max);
+        return [.. r];
+    }
+
+    /// <summary>Crea el proyecto si no existe. Devuelve su nombre tal como está guardado y si es nuevo en la lista.</summary>
+    public (string name, bool added) AddProject(string name, long now)
+    {
+        foreach (var p in Projects()) if (Same(p.name, name)) return (p.name, false);
+        name = UsedProjects().Find(p => Same(p, name)) ?? name; // recupera sus horas aunque cambien las mayúsculas
+        Run("INSERT INTO project(name,created_utc) VALUES(?,?)", name, now);
+        return (name, true);
+    }
+
+    /// <summary>También cambia sus sesiones. Devuelve el nombre anterior, o null si el nuevo ya lo usa otro o no existe el proyecto.</summary>
+    public string? RenameProject(long id, string name)
+    {
+        string? old = Projects().Where(p => p.id == id).Select(p => p.name).FirstOrDefault();
+        if (old == null || Projects().Select(p => p.name).Concat(UsedProjects()).Any(p => p != old && Same(p, name))) return null;
+        Run("BEGIN");
+        try
+        {
+            Run("UPDATE project SET name=? WHERE id=?", name, id);
+            Run("UPDATE session SET project=? WHERE project=?", name, old);
+            Run("COMMIT");
+        }
+        catch { Run("ROLLBACK"); throw; }
+        return old;
+    }
+
+    public void RemoveProject(long id) => Run("DELETE FROM project WHERE id=?", id);
+
+    List<string> UsedProjects()
+    {
+        var r = new List<string>();
+        Query("SELECT DISTINCT project FROM session WHERE project<>''", s => r.Add(Text(s, 0)));
+        return r;
+    }
+
+    static bool Same(string a, string b) => a.Equals(b, StringComparison.OrdinalIgnoreCase);
+
+    // --- Tokens de Claude Code ---
+
+    public Dictionary<string, long> TokenFiles()
+    {
+        var r = new Dictionary<string, long>();
+        Query("SELECT path,offset FROM token_file", s => r[Text(s, 0)] = Int(s, 1));
+        return r;
+    }
+
+    /// <summary>Un mensaje puede venir varias veces, en el mismo archivo o en otro; cuenta una y con sus cifras finales.</summary>
+    public void AddTokens(string file, long offset, List<TokenRow> rows)
+    {
+        Run("BEGIN IMMEDIATE");
+        try
+        {
+            foreach (var t in rows)
+                Run("INSERT INTO token VALUES(?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET fresh=MAX(fresh,excluded.fresh),output=MAX(output,excluded.output),cached=MAX(cached,excluded.cached)",
+                    t.Id, t.Day, t.Model, t.Folder, t.Fresh, t.Output, t.Cached);
+            Run("INSERT INTO token_file VALUES(?,?) ON CONFLICT(path) DO UPDATE SET offset=excluded.offset", file, offset);
+            Run("COMMIT");
+        }
+        catch { Run("ROLLBACK"); throw; }
+    }
+
+    /// <summary>Totales por día, modelo y carpeta.</summary>
+    public List<TokenRow> Tokens(int fromDay)
+    {
+        var r = new List<TokenRow>();
+        Query("SELECT day,model,folder,SUM(fresh),SUM(output),SUM(cached) FROM token WHERE day>=? GROUP BY day,model,folder ORDER BY day",
+            s => r.Add(new(0, (int)Int(s, 0), Text(s, 1), Text(s, 2), Int(s, 3), Int(s, 4), Int(s, 5))), fromDay);
+        return r;
+    }
+
+    // --- Tareas ---
+
+    public void AddTask(string text) => Run("INSERT INTO task(text) VALUES(?)", text);
+    /// <summary>session: en cuál se completó, o 0.</summary>
+    public void FinishTask(long id, long at, long session) => Run("UPDATE task SET done_utc=?,session_id=? WHERE id=? AND done_utc=0", at, session, id);
+    public void ReopenTask(long id) => Run("UPDATE task SET done_utc=0,session_id=0 WHERE id=?", id);
+    /// <summary>Solo borra pendientes: las completadas cuentan para retos y logros.</summary>
+    public void DeleteTask(long id) => Run("DELETE FROM task WHERE id=? AND done_utc=0", id);
+
+    /// <summary>Las pendientes y las completadas en esa sesión o desde esa hora.</summary>
+    public List<TaskRow> Tasks(long session, long since = long.MaxValue)
+    {
+        var r = new List<TaskRow>();
+        Query("SELECT id,text,done_utc FROM task WHERE done_utc=0 OR (session_id<>0 AND session_id=?) OR done_utc>=? ORDER BY id", s => r.Add(new(Int(s, 0), Text(s, 1), Int(s, 2))), session, since);
+        return r;
+    }
+
+    public List<(long at, long session)> TasksDone()
+    {
+        var r = new List<(long, long)>();
+        Query("SELECT done_utc,session_id FROM task WHERE done_utc<>0", s => r.Add((Int(s, 0), Int(s, 1))));
+        return r;
+    }
+
+    // --- Ajustes ---
+
+    public string? Get(string key)
+    {
+        string? v = null;
+        Query("SELECT value FROM setting WHERE key=?", s => v = Text(s, 0), key);
+        return v;
+    }
+
+    public void Set(string key, string value) => Run("INSERT INTO setting VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value", key, value);
+
+    /// <summary>Cambia cuando otro proceso escribe en la base.</summary>
+    public long Version()
+    {
+        long v = 0;
+        Query("PRAGMA data_version", s => v = Int(s, 0));
+        return v;
+    }
+
+    long AppRow(AppId a)
+    {
+        if (apps.TryGetValue(a.Key, out long id)) return id;
+        Run("INSERT INTO app(key,name,path) VALUES(?,?,?) ON CONFLICT(key) DO UPDATE SET name=excluded.name,path=excluded.path", a.Key, a.Name, a.Path);
+        Query("SELECT id FROM app WHERE key=?", s => id = Int(s, 0), a.Key);
+        return apps[a.Key] = id;
+    }
+
+    long TitleRow(string t)
+    {
+        long id = 0;
+        Query("SELECT id FROM title WHERE text=?", s => id = Int(s, 0), t);
+        if (id != 0) return id;
+        Run("INSERT INTO title(text) VALUES(?)", t);
+        return Native.sqlite3_last_insert_rowid(db);
+    }
+
+    void Run(string sql, params object[] args) => Query(sql, null, args);
+
+    void Query(string sql, Action<nint>? row, params object[] args)
+    {
+        nint st;
+        if (Native.sqlite3_prepare_v2(db, sql, -1, &st, 0) != 0) throw Error(sql);
+        try
+        {
+            for (int i = 0; i < args.Length; i++)
+            {
+                int rc = args[i] is string s
+                    ? Native.sqlite3_bind_text16(st, i + 1, s, s.Length * 2, -1 /* que SQLite copie el texto */)
+                    : Native.sqlite3_bind_int64(st, i + 1, Convert.ToInt64(args[i]));
+                if (rc != 0) throw Error(sql);
+            }
+            int step;
+            while ((step = Native.sqlite3_step(st)) == Row) row?.Invoke(st);
+            if (step != Done) throw Error(sql);
+        }
+        finally { Native.sqlite3_finalize(st); }
+    }
+
+    static long Int(nint s, int i) => Native.sqlite3_column_int64(s, i);
+    static string Text(nint s, int i) => new(Native.sqlite3_column_text16(s, i));
+    Exception Error(string what) => new InvalidOperationException($"SQLite: {new string(Native.sqlite3_errmsg16(db))} ({what})");
+
+    public void Dispose()
+    {
+        if (db != 0) Native.sqlite3_close_v2(db);
+        db = 0;
+    }
+}

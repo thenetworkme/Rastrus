@@ -1,0 +1,29 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <RootNamespace>Rastro</RootNamespace>
+    <AssemblyName>Rastro</AssemblyName>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>rastro.ico</ApplicationIcon>
+    <ConcurrentGarbageCollection>false</ConcurrentGarbageCollection>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <UseSystemResourceKeys>true</UseSystemResourceKeys>
+    <TieredPGO>false</TieredPGO>
+    <TieredCompilation>false</TieredCompilation>
+    <DebugType>none</DebugType>
+  </PropertyGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="report.html" LogicalName="report.html" />
+    <EmbeddedResource Include="blanco.ico" LogicalName="blanco.ico" />
+    <EmbeddedResource Include="pausa.ico" LogicalName="pausa.ico" />
+    <EmbeddedResource Include="pausa-blanco.ico" LogicalName="pausa-blanco.ico" />
+    <EmbeddedResource Include="ventana.html" LogicalName="ventana.html" />
+    <EmbeddedResource Include="letra/DMSans.woff2" LogicalName="DMSans.woff2" />
+    <EmbeddedResource Include="letra/DMSans-Regular.ttf" LogicalName="DMSans-Regular.ttf" />
+    <EmbeddedResource Include="letra/DMSans-Medium.ttf" LogicalName="DMSans-Medium.ttf" />
+  </ItemGroup>
+</Project>

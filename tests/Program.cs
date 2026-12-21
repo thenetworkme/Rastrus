@@ -1,0 +1,355 @@
+using System.Text.Json;
+using Rastro;
+
+Console.OutputEncoding = System.Text.Encoding.UTF8;
+int failed = 0, total = 0;
+AppId A = new("a", "App A"), B = new("b", "App B");
+const long T = 1_800_000_000_000, S = 1000, M = 60_000;
+
+void Test(string name, Action body)
+{
+    total++;
+    try { body(); Console.WriteLine($"ok    {name}"); }
+    catch (Exception e) { failed++; Console.WriteLine($"FALLA {name}: {e.Message}"); }
+}
+void Eq(object? want, object? got) { if (!Equals(want, got)) throw new Exception($"esperado {want}, obtenido {got}"); }
+
+// Ticks cada 15 s entre dos instantes, como la app real.
+void Ticks(Tracker t, long from, long to, Func<long, long> input, bool display = false)
+{
+    for (long n = from; n <= to; n += 15 * S) t.Tick(n, input(n), display);
+}
+
+Test("cambio de app no solapa ni deja huecos", () =>
+{
+    var f = new Fake(); var t = new Tracker(f);
+    t.Focus(A, "x", T, T); t.Focus(B, "y", T + 10 * S, T + 10 * S); t.Stop(T + 30 * S);
+    Eq("a:x 0-10|b:y 10-30", f.Show(T));
+});
+Test("tramo menor de 1 s se descarta", () =>
+{
+    var f = new Fake(); var t = new Tracker(f);
+    t.Focus(A, "x", T, T); t.Focus(B, "y", T + 500, T + 500); t.Stop(T + 5 * S);
+    Eq("b:y 0.5-5", f.Show(T));
+});
+Test("título estable parte el tramo donde empezó", () =>
+{
+    var f = new Fake(); var t = new Tracker(f);
+    t.Focus(A, "x", T, T); t.Focus(A, "z", T + 10 * S, T); Eq(true, t.TitlePending);
+    t.Focus(A, "z", T + 12 * S, T); Eq(false, t.TitlePending); t.Stop(T + 20 * S);
+    Eq("a:x 0-10|a:z 10-20", f.Show(T));
+});
+Test("título inestable no crea tramos", () =>
+{
+    var f = new Fake(); var t = new Tracker(f);
+    t.Focus(A, "x", T, T);
+    for (int i = 1; i <= 20; i++) t.Focus(A, "giro" + i, T + i * 2 * S, T);
+    t.Stop(T + 50 * S);
+    Eq("a:x 0-50", f.Show(T));
+});
+Test("ausencia se descuenta desde la última actividad", () =>
+{
+    var f = new Fake(); var t = new Tracker(f);
+    t.Focus(A, "x", T, T);
+    Ticks(t, T, T + 10 * M, n => Math.Min(n, T + 60 * S));
+    Eq(true, t.Idle);
+    t.Tick(T + 10 * M + 15 * S, T + 10 * M + 5 * S, false); t.Stop(T + 11 * M);
+    Eq("a:x 0-60|a:x 605-660", f.Show(T));
+});
+Test("variación de milisegundos no termina la ausencia", () =>
+{
+    var f = new Fake(); var t = new Tracker(f);
+    t.Focus(A, "x", T, T);
+    Ticks(t, T, T + 10 * M, n => T + 60 * S + n / 15000 % 2 * 16);
+    Eq(true, t.Idle); Eq(1, f.Segs.Count);
+});
+Test("cambio de ventana durante la ausencia no cuenta", () =>
+{
+    var f = new Fake(); var t = new Tracker(f);
+    t.Focus(A, "x", T, T); Ticks(t, T, T + 5 * M, _ => T + 30 * S);
+    foreach (var (title, s) in new[] { ("y", 1), ("z", 2), ("z", 5) }) t.Focus(B, title, T + 5 * M + s * S, T + 30 * S);
+    Eq("a:x 0-30", f.Show(T));
+    t.Tick(T + 5 * M + 15 * S, T + 5 * M + 10 * S, false); t.Stop(T + 5 * M + 20 * S);
+    Eq("a:x 0-30|b:z 310-320", f.Show(T));
+});
+Test("video evita la ausencia y al terminar corre el plazo", () =>
+{
+    var f = new Fake(); var t = new Tracker(f);
+    t.Focus(A, "x", T, T);
+    Ticks(t, T, T + 20 * M, _ => T, display: true); Eq(false, t.Idle);
+    Ticks(t, T + 20 * M + 15 * S, T + 24 * M, _ => T); Eq(true, t.Idle);
+    Eq("a:x 0-1200", f.Show(T));
+});
+Test("bloqueo y suspensión combinados", () =>
+{
+    var f = new Fake(); var t = new Tracker(f);
+    t.Focus(A, "x", T, T);
+    t.SetHold(Hold.Locked, true, T + 10 * S); t.SetHold(Hold.Asleep, true, T + 20 * S);
+    t.SetHold(Hold.Asleep, false, T + 30 * S); t.Focus(B, "y", T + 40 * S, T + 40 * S);
+    Eq("a:x 0-10", f.Show(T));
+    t.SetHold(Hold.Locked, false, T + 50 * S); t.Stop(T + 60 * S);
+    Eq("a:x 0-10|b:y 50-60", f.Show(T));
+});
+Test("pausa con cambio de título no registra", () =>
+{
+    var f = new Fake(); var t = new Tracker(f);
+    t.Focus(A, "x", T, T); t.SetHold(Hold.Paused, true, T + 10 * S);
+    t.Focus(A, "z", T + 12 * S, T); t.Focus(A, "z", T + 15 * S, T);
+    t.SetHold(Hold.Paused, false, T + 20 * S); t.Stop(T + 30 * S);
+    Eq("a:x 0-10|a:z 20-30", f.Show(T));
+});
+Test("hueco sin aviso (suspensión moderna) no es uso", () =>
+{
+    var f = new Fake(); var t = new Tracker(f);
+    t.Focus(A, "x", T, T); t.Tick(T + 15 * S, T + 15 * S, false);
+    t.Tick(T + 60 * M, T + 60 * M, false); t.Stop(T + 60 * M + 20 * S);
+    Eq("a:x 0-15|a:x 3600-3620", f.Show(T));
+});
+Test("reloj hacia atrás no da tiempos negativos", () =>
+{
+    var f = new Fake(); var t = new Tracker(f);
+    t.Focus(A, "x", T, T); t.Tick(T + 30 * S, T + 30 * S, false);
+    t.Tick(T - 60 * M, T - 60 * M, false); t.Stop(T - 60 * M + 10 * S);
+    Eq("a:x 0-30|a:x -3600--3590", f.Show(T));
+});
+Test("app excluida no se registra", () =>
+{
+    var f = new Fake(); var t = new Tracker(f);
+    t.Focus(A, "x", T, T); t.Focus(null, "", T + 5 * S, T); t.Focus(B, "y", T + 9 * S, T); t.Stop(T + 12 * S);
+    Eq("a:x 0-5|b:y 9-12", f.Show(T));
+});
+Test("limpieza de títulos", () =>
+{
+    Eq("Compilar", Titles.Clean("⠂ Compilar")); Eq("Compilar", Titles.Clean("✳ Compilar"));
+    Eq("Correo", Titles.Clean("(3) Correo - Brave")); Eq("(borrador) Correo", Titles.Clean("(borrador) Correo"));
+    Eq("Docs", Titles.Clean("Docs and 4 more pages - Personal - Microsoft\u200B Edge"));
+    Eq("Docs", Titles.Clean("Docs y 1 página más - Personal - Microsoft Edge"));
+    Eq("Docs - Trabajo", Titles.Clean("Docs - Trabajo: Microsoft\u200B Edge"));
+    Eq("Tom and 3 cats", Titles.Clean("Tom and 3 cats - Brave")); Eq("✳", Titles.Clean("✳")); Eq("", Titles.Clean(""));
+});
+Test("privacidad de config", () =>
+{
+    var c = Config.Parse(Config.Default); Eq("", c.Title(A, "Banco - [InPrivate] - Microsoft Edge")); Eq("Doc", c.Title(A, "Doc")); Eq("", c.Title(new("brave", "Brave"), "Doc"));
+    c = Config.Parse("""{"excluirApps":["A.exe"],"sinTitulo":["b"]}"""); Eq(true, c.Excludes(A)); Eq(false, c.Excludes(B)); Eq("", c.Title(B, "secreto"));
+    string f = Path.GetTempFileName();
+    foreach (var bad in new[] { "{roto", "[]", """{"sinTitulo":"b"}""" }) { File.WriteAllText(f, bad); c = Config.Load(f); Eq(true, c.Broken); Eq("", c.Title(A, "secreto")); }
+    File.Delete(f);
+});
+
+string dir = Directory.CreateTempSubdirectory("rastro-test").FullName, db = Path.Combine(dir, "ñ.db");
+Test("cierre inesperado conserva el último guardado", () =>
+{
+    var s = new Store(db); var t = new Tracker(s); // nunca se cierra: simula que el proceso muere
+    t.Focus(A, "título ñ 🎉", T, T); t.Tick(T + 50 * S, T + 50 * S, false); t.Checkpoint(T + 60 * S);
+    using var other = new Store(db); var g = other.Segments(0);
+    Eq(1, g.Count); Eq("título ñ 🎉", g[0].title); Eq(T + 60 * S, g[0].end);
+});
+Test("minutos abiertos se acumulan por día", () =>
+{
+    using var s = new Store(db); s.AddOpenMinute(20270115, [A, B]); s.AddOpenMinute(20270115, [A]); s.AddOpenMinute(20270116, [A]);
+    Eq(4L, s.OpenMinutes(0).Sum(x => x.minutes)); Eq(2L, s.OpenMinutes(0).Where(x => x.day == 20270115).Max(x => x.minutes));
+});
+Test("la medianoche parte el tramo entre dos días", () =>
+{
+    var today = new DateTime(2026, 12, 21); long mid = new DateTimeOffset(today).ToUnixTimeMilliseconds();
+    var d = Report.Split([(1, "x", mid - 5 * M, mid + 3 * M)], today, 2);
+    Eq(5 * M, d[0].Used[1]); Eq(3 * M, d[1].Used[1]);
+});
+Test("el reporte no deja pasar HTML de un título", () =>
+{
+    using var s = new Store(Path.Combine(dir, "x.db")); var now = DateTime.Now; long n = new DateTimeOffset(now).ToUnixTimeMilliseconds();
+    const string evil = "</script><script>alert(1)</script>";
+    s.SetEnd(s.Open(A, evil, n - 60 * S), n);
+    string html = Report.Build(s, new(now.Year, now.Month, 1), now, new Rules()).ReplaceLineEndings("\n"); Eq(false, html.Contains(evil));
+    int i = html.IndexOf("const DATA = ") + 13;
+    using var doc = JsonDocument.Parse(html[i..html.IndexOf(";\n", i)]);
+    Eq(true, doc.RootElement.GetProperty("days").EnumerateArray().Any(x => x.GetProperty("titles").EnumerateObject().Any(p => p.Value[0][0].GetString() == evil)));
+});
+
+Test("un archivo por mes: se actualiza y los pasados se completan una vez", () =>
+{
+    string d = Path.Combine(dir, "meses"); Directory.CreateDirectory(d);
+    using var s = new Store(Path.Combine(d, "m.db"));
+    void Add(string title, DateTime at) { long t = new DateTimeOffset(at).ToUnixTimeMilliseconds(); s.SetEnd(s.Open(A, title, t), t + 60 * S); }
+    Add("octubre-31", new(2026, 10, 31, 12, 0, 0)); Add("diciembre-1", new(2026, 12, 1, 9, 0, 0));
+    string cur = Report.Write(s, d, new(2026, 12, 2, 10, 0, 0));
+    Eq("reporte-2026-12.html", Path.GetFileName(cur));
+    Eq("reporte-2026-10.html,reporte-2026-11.html,reporte-2026-12.html", string.Join(",", Directory.GetFiles(d, "*.html").Select(Path.GetFileName).Order()));
+    string oct = Path.Combine(d, "reporte-2026-10.html"), nov = Path.Combine(d, "reporte-2026-11.html");
+    Eq(true, File.ReadAllText(oct).Contains("octubre-31")); Eq(false, File.ReadAllText(oct).Contains("diciembre-1"));
+    File.WriteAllText(oct, "completo"); File.SetLastWriteTime(oct, new(2026, 11, 3)); File.WriteAllText(nov, "a medias"); File.SetLastWriteTime(nov, new(2026, 11, 20));
+    Add("diciembre-2", new(2026, 12, 2, 11, 0, 0)); Report.Write(s, d, new(2026, 12, 2, 12, 0, 0));
+    Eq("completo", File.ReadAllText(oct)); Eq(false, File.ReadAllText(nov) == "a medias"); Eq(true, File.ReadAllText(cur).Contains("diciembre-2"));
+    Eq(3, Directory.GetFiles(d, "*.html").Length);
+});
+
+Test("categorías: gana la primera y app + título exigen ambos", () =>
+{
+    var r = Rules.Parse("""{"categorias":[{"nombre":"P","titulos":["payroll"]},{"nombre":"E","apps":["msedge.exe"],"titulos":["docs"]},{"nombre":"C","apps":["discord"],"enfoque":false},{"nombre":"Vacía"}]}""");
+    Eq(0, r.Find("discord", "PayrollVerification")); Eq(1, r.Find("msedge", "Mis Docs")); Eq(-1, r.Find("msedge", "Otra")); Eq(-1, r.Find("code", "docs")); Eq(2, r.Find("discord", "")); Eq(false, r.List[2].Focus);
+    Eq(0, Rules.Parse(Config.Default).List.Count(c => c.Focus)); // los proyectos los crea el usuario
+    Eq(0, Rules.Parse("{}").List.Count);
+    string f = Path.Combine(dir, "reglas.json");
+    foreach (var bad in new[] { "{roto", """{"categorias":[{"apps":["x"]}]}""", """{"categorias":{}}""" }) { File.WriteAllText(f, bad); Eq(true, Rules.Load(f).Broken); }
+});
+Test("bloques de enfoque", () =>
+{
+    string Show(params (string?, long, long)[] s) => string.Join("|", Focus.Blocks(s.Select(x => (x.Item1, x.Item2 * M, x.Item3 * M))).Select(b => $"{b.Label} {b.Start / M}-{b.End / M} {b.Active / M}"));
+    Eq("a 0-25 25", Show(("a", 0, 25))); Eq("", Show(("a", 0, 24)));
+    Eq("a 0-31 30", Show(("a", 0, 15), ("b", 15, 16), ("a", 16, 31)));      // interrupción corta
+    Eq("", Show(("a", 0, 15), ("b", 15, 18), ("a", 18, 33)));               // interrupción larga
+    Eq("", Show([.. Enumerable.Range(0, 60).Select(i => ((string?)(i % 2 == 0 ? "a" : "b"), (long)i, (long)i + 1))])); // alternar no es enfoque
+    Eq("", Show((null, 0, 60)));
+    Eq(2, Report.Switches([1, 1, 2, 1])); Eq(0, Report.Switches([]));
+});
+Test("comparación: misma hora, y solo con periodo anterior completo", () =>
+{
+    using var s = new Store(Path.Combine(dir, "comp.db"));
+    void Add(AppId a, DateTime at, int min) { long t = new DateTimeOffset(at).ToUnixTimeMilliseconds(); s.SetEnd(s.Open(a, "x", t), t + min * M); }
+    Add(A, new(2026, 12, 14, 20, 0, 0), 5);
+    Add(A, new(2026, 12, 20, 9, 0, 0), 30); Add(B, new(2026, 12, 20, 11, 50, 0), 20); Add(A, new(2026, 12, 20, 18, 0, 0), 60); Add(A, new(2026, 12, 21, 9, 0, 0), 10);
+    string html = Report.Build(s, new(2026, 12, 1), new(2026, 12, 21, 12, 0, 0), new Rules()).ReplaceLineEndings("\n");
+    int i = html.IndexOf("const DATA = ") + 13;
+    using var doc = JsonDocument.Parse(html[i..html.IndexOf(";\n", i)]);
+    var p = doc.RootElement.GetProperty("previous");
+    Eq(40 * M, p[0].GetProperty("used").EnumerateObject().Sum(x => x.Value.GetInt64())); // ayer hasta las 12:00
+    Eq(0L, p[1].GetProperty("used").EnumerateObject().Sum(x => x.Value.GetInt64()));
+    Eq(JsonValueKind.Null, p[2].ValueKind); Eq(JsonValueKind.Null, p[3].ValueKind);
+});
+Test("cambiar las reglas actualiza los meses pasados", () =>
+{
+    string d = Path.Combine(dir, "reglas"); Directory.CreateDirectory(d); string cfg = Path.Combine(d, "config.json"), oct = Path.Combine(d, "reporte-2026-10.html");
+    using var s = new Store(Path.Combine(d, "m.db")); long t = new DateTimeOffset(new DateTime(2026, 10, 5, 12, 0, 0)).ToUnixTimeMilliseconds(); s.SetEnd(s.Open(A, "x", t), t + M);
+    File.WriteAllText(oct, "viejo"); File.SetLastWriteTime(oct, new(2026, 11, 2)); File.WriteAllText(cfg, "{}"); File.SetLastWriteTime(cfg, new(2026, 11, 1));
+    Report.Write(s, d, new(2026, 12, 2)); Eq("viejo", File.ReadAllText(oct));
+    File.SetLastWriteTime(cfg, new(2026, 11, 3)); Report.Write(s, d, new(2026, 12, 2)); Eq(false, File.ReadAllText(oct) == "viejo");
+});
+
+Test("sesión: pausa, ausencia y regreso", () =>
+{
+    using var s = new Store(Path.Combine(dir, "s1.db")); var x = new Session(s);
+    x.Start("P", T); for (long n = T; n <= T + 10 * M; n += 15 * S) x.Tick(n);
+    x.Pause(T + 10 * M); x.Back(T + 11 * M); Eq(SessionState.Paused, x.State);   // estar presente no quita una pausa manual
+    x.Resume(T + 20 * M); for (long n = T + 20 * M; n <= T + 28 * M; n += 15 * S) x.Tick(n);
+    x.Away(T + 25 * M); Eq(15 * M, x.Elapsed(T + 28 * M)); x.Back(T + 40 * M); x.Tick(T + 41 * M); Eq(16 * M, x.Elapsed(T + 41 * M));
+    Eq(true, x.Stop(T + 41 * M)); var r = s.Sessions(0); Eq(1, r.Count); Eq(3, r[0].Parts.Count); Eq(16 * M, r[0].Parts.Sum(p => p.end - p.start)); Eq(SessionState.Ended, r[0].State);
+});
+Test("sesión: ausencia larga la cierra donde quedó", () =>
+{
+    using var s = new Store(Path.Combine(dir, "s2.db")); var x = new Session(s);
+    x.Start("P", T); for (long n = T; n <= T + 5 * M; n += 15 * S) x.Tick(n);
+    x.Away(T + 5 * M); x.Back(T + 70 * M); Eq(false, x.Active); Eq(5 * M, s.Sessions(0)[0].Parts.Sum(p => p.end - p.start));
+});
+Test("sesión: suspensión sin aviso no cuenta; menos de 1 min se descarta", () =>
+{
+    using var s = new Store(Path.Combine(dir, "s3.db")); var x = new Session(s);
+    x.Start("", T); x.Tick(T + 60 * S); x.Tick(T + 30 * M); x.Tick(T + 30 * M + 60 * S); Eq(2 * M, x.Elapsed(T + 30 * M + 60 * S));
+    x.Tick(T + 30 * M + 75 * S); x.Tick(T + 200 * M); Eq(false, x.Active); Eq(135 * S, s.Sessions(0)[0].Parts.Sum(p => p.end - p.start));
+    x.Start("corta", T + 300 * M); Eq(false, x.Stop(T + 300 * M + 59 * S)); Eq(1, s.Sessions(0).Count);
+});
+Test("sesión: tras un cierre inesperado queda lo guardado", () =>
+{
+    string f = Path.Combine(dir, "s4.db"); var s = new Store(f); var x = new Session(s); x.Start("P", T); x.Tick(T + 50 * S); x.Checkpoint(T + 60 * S);
+    using var o = new Store(f); o.CloseSessions(); Eq(SessionState.Ended, o.Sessions(0)[0].State); Eq(60 * S, o.Sessions(0)[0].Parts[0].end - T);
+});
+Test("apps de la sesión: solo lo que cae dentro de sus partes", () =>
+{
+    using var s = new Store(Path.Combine(dir, "s5.db")); void Seg(AppId a, long f, long t) => s.SetEnd(s.Open(a, "x", T + f * M), T + t * M);
+    Seg(A, 0, 10); Seg(B, 10, 20); long id = s.Begin("P", T + 5 * M); s.EndPart(s.OpenPart(id, T + 5 * M), T + 12 * M); s.EndPart(s.OpenPart(id, T + 18 * M), T + 30 * M);
+    var r = s.SessionApps(id); Eq("App A 5,App B 4", string.Join(",", r.Select(a => $"{a.name} {a.ms / M}")));
+});
+Test("resumen de la ventana: días, medianoche y parte abierta", () =>
+{
+    using var s = new Store(Path.Combine(dir, "s6.db")); var now = new DateTime(2026, 12, 21, 12, 0, 0); long n = new DateTimeOffset(now).ToUnixTimeMilliseconds();
+    s.SetEnd(s.Open(A, "x", n - 13 * 60 * M), n - 11 * 60 * M); long id = s.Begin("<b>", n - 10 * M); s.OpenPart(id, n - 10 * M);
+    using var doc = JsonDocument.Parse(Summary.Build(s, now)); var d = doc.RootElement.GetProperty("days");
+    Eq(60 * M, d.GetProperty("2026-12-20").EnumerateObject().First().Value.GetInt64()); Eq(60 * M, d.GetProperty("2026-12-21").EnumerateObject().First().Value.GetInt64());
+    var p = doc.RootElement.GetProperty("sessions")[0].GetProperty("parts")[0]; Eq(10 * M, p[1].GetInt64() - p[0].GetInt64()); Eq(40, doc.RootElement.GetProperty("goal").GetInt32());
+});
+
+Test("proyectos: crear, renombrar, quitar y recuperar", () =>
+{
+    using var s = new Store(Path.Combine(dir, "p1.db")); string All() => string.Join(",", s.Projects().Select(p => p.name)); string Used() => string.Join(",", s.Sessions(0).Select(x => x.Project));
+    void Use(string p, long at) => s.EndPart(s.OpenPart(s.Begin(p, at), at), at + M);
+    Eq(("Ágil", true), s.AddProject("Ágil", T)); Eq(("Ágil", false), s.AddProject("ÁGIL", T)); s.AddProject("B", T + 1); Use("Ágil", T); Use("B", T + M); Use("", T + 2 * M);
+    Eq(null, s.RenameProject(1, "b")); Eq(null, s.RenameProject(99, "X")); Eq("Ágil", s.RenameProject(1, "ágil")); Eq("ágil", s.RenameProject(1, "Nuevo")); Eq("Nuevo,B", All()); Eq("Nuevo,B,", Used());
+    s.RemoveProject(2); Eq("Nuevo", All()); Eq("Nuevo,B,", Used());                  // sus horas se conservan
+    Eq(null, s.RenameProject(1, "B"));                                                 // no mezcla horas con uno quitado
+    Eq(("B", true), s.AddProject("b", T)); Eq("Nuevo,B", All());
+    for (int i = 0; i < 9; i++) s.AddProject("p" + i, T - 1000 + i); Use("p0", T + 9 * M);
+    Eq("Nuevo,B,p0,p8", string.Join(",", s.RecentProjects(4)));
+});
+Test("tokens: sin duplicados, por partes y solo líneas completas", () =>
+{
+    string root = Path.Combine(dir, "claude"), d = Path.Combine(root, "C--x-Mi-App"), f = Path.Combine(d, "a.jsonl"); Directory.CreateDirectory(Path.Combine(d, "sub"));
+    string Line(string id, int input, int output, string model = "claude-x", string extra = "") => JsonSerializer.Serialize(new { type = "assistant", cwd = @"C:\x\Mi App\src", timestamp = "2026-12-21T16:00:00.000Z", message = new { id, model, content = extra, usage = new { input_tokens = input, output_tokens = output, cache_creation_input_tokens = 100, cache_read_input_tokens = 1000 } } }) + "\n";
+    using var s = new Store(Path.Combine(dir, "k1.db")); string Show() { ClaudeUsage.Update(s, root); return string.Join("|", s.Tokens(0).Select(t => $"{t.Day} {t.Model} {t.Folder} {t.Fresh} {t.Output} {t.Cached}")); }
+    Eq("", Show());
+    string half = Line("m2", 5, 7);
+    File.WriteAllText(f, Line("m1", 1, 2) + Line("m1", 1, 9) + Line("s", 50, 50, "<synthetic>") + "{roto \"usage\":{ \"type\":\"assistant\"\n" + JsonSerializer.Serialize(new { type = "user", text = Line("no", 9, 9) }) + "\n" + half[..40]);
+    Eq("20261221 claude-x Mi App 101 9 1000", Show());
+    File.AppendAllText(f, half[40..]); Eq("20261221 claude-x Mi App 206 16 2000", Show());
+    File.WriteAllText(Path.Combine(d, "sub", "b.jsonl"), Line("m1", 1, 9) + Line("m3", 0, 1, extra: new string('x', 600_000))); // sesión continuada y línea más larga que el búfer
+    Eq("20261221 claude-x Mi App 306 17 3000", Show()); Eq("20261221 claude-x Mi App 306 17 3000", Show());
+    File.WriteAllText(f, Line("m4", 0, 1)); Eq("20261221 claude-x Mi App 406 18 4000", Show());     // archivo reescrito: lo anterior se conserva
+    File.Delete(f); Eq("20261221 claude-x Mi App 406 18 4000", Show());
+    Eq("otra", ClaudeUsage.Folder("", "C--x-otra")); Eq("claude-mem", ClaudeUsage.Folder("", "C--Users-Y--claude-mem-observer-sessions"));
+});
+Test("tareas: completar, reabrir y borrar", () =>
+{
+    using var s = new Store(Path.Combine(dir, "t1.db")); string Show(long id, long since = long.MaxValue) => string.Join(",", s.Tasks(id, since).Select(t => t.Text + (t.Done != 0 ? "*" : "")));
+    s.AddTask("a"); s.AddTask("b"); s.AddTask("c"); long id = s.Begin("P", T);
+    s.FinishTask(1, T, id); s.FinishTask(2, T, 0); Eq("a*,c", Show(id)); Eq("c", Show(0)); Eq("a*,b*,c", Show(0, T)); Eq("c", Show(0, T + 1));
+    s.DeleteTask(1); Eq(2, s.TasksDone().Count);           // una completada no se borra
+    s.Discard(id); Eq("c", Show(id)); Eq(2, s.TasksDone().Count); // otra sesión puede recibir el mismo número
+    s.ReopenTask(1); s.DeleteTask(3); Eq("a", Show(0));
+});
+long At(int d, double h) => new DateTimeOffset(new DateTime(2026, 12, d).AddHours(h)).ToUnixTimeMilliseconds();
+SessionRow Ses(int d, double from, double hours, string project = "") => new(0, project, At(d, from), SessionState.Ended, [(At(d, from), At(d, from + hours))]);
+Test("progreso: XP, extra por sesión larga y niveles", () =>
+{
+    Eq("0,100,300,600,1000", string.Join(",", Enumerable.Range(1, 5).Select(Progress.Floor)));
+    var now = new DateTime(2026, 12, 21, 23, 0, 0); var p = Progress.Build([], [], now); Eq(1, p.Level); Eq(0, p.Xp); Eq(3, p.Challenges.Count); Eq(true, p.Badges.All(b => b.Day == null));
+    p = Progress.Build([Ses(21, 9, 1)], [], now); Eq(60, p.Xp); Eq(1, p.Level);
+    p = Progress.Build([Ses(21, 9, 1), Ses(21, 11, 1.5)], [], now); Eq(60 + 108, p.Xp); Eq(2, p.Level); Eq(168, p.WeekXp);
+    p = Progress.Build([Ses(14, 9, 1)], [], now); Eq(60, p.Xp); Eq(0, p.WeekXp);
+});
+Test("progreso: retos de la semana y su premio", () =>
+{
+    foreach (int monday in new[] { 7, 14, 21 }) // los tres turnos: todo cumplido da 300 XP y el logro
+    {
+        SessionRow[] s = [.. Enumerable.Range(monday, 5).Select(d => Ses(d, 8, 2))]; var tasks = Enumerable.Range(0, 10).Select(i => At(monday, 9) + i);
+        var p = Progress.Build(s, tasks, new(2026, 12, monday + 4, 23, 0, 0)); Eq(3, p.Challenges.Count(c => c.Done)); Eq(5 * 144 + 300, p.Xp); Eq(new DateTime(2026, 12, monday), p.Badges.Single(b => b.Name == "Pleno").Day);
+    }
+    Eq(false, Progress.Build([Ses(21, 8, 2)], [], new(2026, 12, 21, 23, 0, 0)).Challenges.All(c => c.Done));
+});
+Test("progreso: racha, medianoche y fecha de los logros", () =>
+{
+    var now = new DateTime(2026, 12, 21, 23, 0, 0); Badge Get(string n, params SessionRow[] s) => Progress.Build(s, [], now).Badges.Single(b => b.Name == n);
+    Eq(new DateTime(2026, 12, 10), Get("Arranque", Ses(8, 9, 1), Ses(9, 9, 1), Ses(10, 9, 1), Ses(11, 9, 1)).Day);
+    var broken = Get("Arranque", Ses(8, 9, 1), Ses(9, 9, 1), Ses(11, 9, 1)); Eq(null, broken.Day); Eq(2.0, broken.Value);
+    Eq(null, Get("Arranque", Ses(8, 9, 1), Ses(9, 9, .1), Ses(10, 9, 1)).Day);        // 6 min no mantienen la racha
+    Eq(2.0, Get("Arranque", Ses(8, 23, 2)).Value);                                    // cruza la medianoche: cuenta en los dos días
+    Eq(4.0, Get("Gran día", Ses(8, 20, 8)).Value);
+    Eq(5.0, Get("Especialista", Ses(8, 9, 2, "P"), Ses(9, 9, 3, "P"), Ses(9, 13, 4, "Q"), Ses(10, 9, 9)).Value); // sin proyecto no cuenta
+});
+Test("resumen de la ventana: tareas y progreso", () =>
+{
+    using var s = new Store(Path.Combine(dir, "t2.db")); var now = new DateTime(2026, 12, 21, 12, 0, 0); long n = new DateTimeOffset(now).ToUnixTimeMilliseconds();
+    long id = s.Begin("P", n - 70 * M); s.OpenPart(id, n - 70 * M); s.AddTask("<b>"); s.AddTask("vieja"); s.FinishTask(1, n, id); s.FinishTask(2, n - 30L * 24 * 60 * M, 0);
+    using var doc = JsonDocument.Parse(Summary.Build(s, now)); var r = doc.RootElement;
+    Eq(1, r.GetProperty("tasks").GetArrayLength()); Eq("<b>", r.GetProperty("tasks")[0].GetProperty("text").GetString()); Eq(1, r.GetProperty("sessions")[0].GetProperty("tasks").GetInt32()); Eq(70, r.GetProperty("progress").GetProperty("xp").GetInt32());
+});
+
+Console.WriteLine($"{total - failed}/{total} correctas");
+return failed == 0 ? 0 : 1;
+
+sealed class Fake : ISink
+{
+    public SortedDictionary<long, (string what, long start, long end)> Segs = [];
+    long next;
+    public long Open(AppId a, string t, long s) { Segs[++next] = ($"{a.Key}:{t}", s, s); return next; }
+    public void SetEnd(long id, long e) => Segs[id] = Segs[id] with { end = e };
+    public void Delete(long id) => Segs.Remove(id);
+    public string Show(long t0) => string.Join("|", Segs.Values.Select(x => FormattableString.Invariant($"{x.what} {(x.start - t0) / 1000.0}-{(x.end - t0) / 1000.0}")));
+}
