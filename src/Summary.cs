@@ -104,11 +104,13 @@ public static class Summary
             }
             w.WriteEndObject();
             w.WriteStartArray("projects");
+            var goals = store.Goals();
             foreach (var (id, name) in store.Projects())
             {
                 w.WriteStartObject();
                 w.WriteNumber("id", id);
                 w.WriteString("name", name);
+                w.WriteNumber("goal", goals[id]);
                 w.WriteEndObject();
             }
             w.WriteEndArray();

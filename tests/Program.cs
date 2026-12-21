@@ -339,11 +339,11 @@ Test("resumen de la ventana: tareas y progreso", () =>
     using var doc = JsonDocument.Parse(Summary.Build(s, now)); var r = doc.RootElement;
     Eq(1, r.GetProperty("tasks").GetArrayLength()); Eq("<b>", r.GetProperty("tasks")[0].GetProperty("text").GetString()); Eq(1, r.GetProperty("sessions")[0].GetProperty("tasks").GetInt32()); Eq(70, r.GetProperty("progress").GetProperty("xp").GetInt32());
 });
-Test("tareas por proyecto", () =>
+Test("tareas y metas por proyecto", () =>
 {
     using var s = new Store(Path.Combine(dir, "g1.db")); s.AddProject("P", T); s.AddTask("a", "P"); s.AddTask("b"); string Show() => string.Join(",", s.Tasks(0).Select(t => t.Text + ":" + t.Project));
     Eq("a:P,b:", Show()); s.SetTaskProject(2, "P"); Eq("P", s.RenameProject(1, "Q")); Eq("a:Q,b:Q", Show());
-    s.RemoveProject(1); Eq("a:Q,b:Q", Show()); Eq(("Q", true), s.AddProject("q", T)); // las tareas también conservan el nombre
+    Eq(0, s.Goals()[1]); s.SetGoal(1, 8); Eq(8, s.Goals()[1]); s.RemoveProject(1); Eq("a:Q,b:Q", Show()); Eq(("Q", true), s.AddProject("q", T)); // las tareas también conservan el nombre
 });
 Test("tipo de app: por defecto y elegido; una base anterior se actualiza", () =>
 {

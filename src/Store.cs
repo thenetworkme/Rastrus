@@ -37,6 +37,7 @@ public sealed unsafe class Store : ISink, ISessionSink, IDisposable
         Column("app", "path", "TEXT NOT NULL DEFAULT ''");
         Column("app", "kind", "INTEGER NOT NULL DEFAULT -1"); // -1: sin elegir
         Column("task", "project", "TEXT NOT NULL DEFAULT ''");
+        Column("project", "goal", "INTEGER NOT NULL DEFAULT 0"); // horas por semana
     }
 
     /// <summary>Añade una columna a una base creada por una versión anterior.</summary>
@@ -213,6 +214,16 @@ public sealed unsafe class Store : ISink, ISessionSink, IDisposable
     }
 
     public void RemoveProject(long id) => Run("DELETE FROM project WHERE id=?", id);
+
+    /// <summary>Meta de horas por semana de cada proyecto; 0 si no tiene.</summary>
+    public Dictionary<long, int> Goals()
+    {
+        var r = new Dictionary<long, int>();
+        Query("SELECT id,goal FROM project", s => r[Int(s, 0)] = (int)Int(s, 1));
+        return r;
+    }
+
+    public void SetGoal(long id, int hours) => Run("UPDATE project SET goal=? WHERE id=?", hours, id);
 
     List<string> UsedProjects()
     {
