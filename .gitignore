@@ -1,6 +1,7 @@
 bin/
 obj/
 publish/
+dist/
 
 # Datos personales de Rastro, por si se usa --data dentro del proyecto
 *.db
