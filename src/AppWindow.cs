@@ -31,6 +31,8 @@ static class AppWindow
         }
 
         store = new Store(Path.Combine(dir, "rastro.db"));
+        try { Purge(); }
+        catch (IOException e) { Program.Log(e); }
         var listener = new TcpListener(IPAddress.Loopback, 0);
         listener.Start();
         token = Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(16));
@@ -103,7 +105,19 @@ static class AppWindow
                 if (first.Length < 2 || Header("Host") != host || !first[1].StartsWith($"/{token}/", StringComparison.Ordinal)) { await Reply(s, 404, "text/plain", []); return; }
                 string path = first[1][(token.Length + 2)..];
 
-                if (first[0] == "POST")
+                if (first[0] == "POST" && path.StartsWith("photo/"))
+                {
+                    if (!IsPhoto(path[6..]) || !int.TryParse(Header("Content-Length"), out int size) || size is < 4 or > MaxPhoto) { await Reply(s, 400, "text/plain", []); return; }
+                    var photo = new byte[size];
+                    int got = Math.Min(n - head - 4, size);
+                    buf.AsSpan(head + 4, got).CopyTo(photo);
+                    await s.ReadExactlyAsync(photo.AsMemory(got));
+                    if (photo[0] != 0xFF || photo[1] != 0xD8) { await Reply(s, 400, "text/plain", []); return; } // la página siempre envía JPEG
+                    Directory.CreateDirectory(Path.Combine(dir, "fotos"));
+                    await File.WriteAllBytesAsync(PhotoFile(path[6..]), photo);
+                    await Reply(s, 200, "text/plain", []);
+                }
+                else if (first[0] == "POST")
                 {
                     if (!int.TryParse(Header("Content-Length"), out int size) || size < 0 || head + 4 + size > buf.Length) { await Reply(s, 400, "text/plain", []); return; }
                     while (n < head + 4 + size)
@@ -124,6 +138,7 @@ static class AppWindow
                     lock (gate) png = Icons.File(dir, app, store.AppPath(app));
                     await Reply(s, png == null ? 404 : 200, "image/png", png == null ? [] : await File.ReadAllBytesAsync(png), "max-age=86400");
                 }
+                else if (path.StartsWith("photo/") && IsPhoto(path[6..]) && File.Exists(PhotoFile(path[6..]))) await Reply(s, 200, "image/jpeg", await File.ReadAllBytesAsync(PhotoFile(path[6..])), "max-age=86400");
                 else await Reply(s, 404, "text/plain", []);
             }
             catch (Exception e) when (e is IOException or SocketException or ObjectDisposedException) { } // el navegador cerró la conexión
@@ -172,6 +187,24 @@ static class AppWindow
                 Host.SetTheme(body == "dark");
                 return 200;
             // Lo que no toca la sesión en curso se guarda directamente.
+            case "postadd" when body.Length <= MaxPost + 40 && body.Split('|', 2) is [var photo, var post] && (photo.Length == 0 || IsPhoto(photo)) && (photo.Length > 0 || post.Trim().Length > 0):
+                lock (gate) store.AddPost(Program.Now, post.Trim(), photo);
+                return 200;
+            case "posttext" or "postimage" or "postlike" or "posthide" or "comment" when body.Length <= MaxPost + 40 && body.Split('|', 2) is [var target, var value]:
+                lock (gate) return ChangePost(path, target, value.Trim());
+            case "commentdel" when long.TryParse(body, out long comment):
+                lock (gate) if (store.Post(comment) is { Parent: not 0 }) store.DeletePost(comment);
+                return 200;
+            case "name" when body.Trim().Length is > 0 and <= 40:
+                lock (gate) store.Set("name", body.Trim());
+                return 200;
+            case "photo" when body.Length == 0 || IsPhoto(body):
+                lock (gate)
+                {
+                    DeletePhoto(store.Get("photo") ?? "");
+                    store.Set("photo", body);
+                }
+                return 200;
             case "appkind" when body.Split('|') is [var a, var k] && long.TryParse(a, out long app) && int.TryParse(k, out int kind) && kind is >= 0 and <= 2:
                 lock (gate) store.SetKind(app, (AppKind)kind);
                 return 200;
@@ -192,6 +225,48 @@ static class AppWindow
                 }
         }
         return 400;
+    }
+
+    // --- Feed: las fotos se guardan reducidas en la carpeta "fotos" ---
+
+    const int MaxPost = 4000, MaxPhoto = 8 << 20;
+
+    static bool IsPhoto(string name) => name.Length == 32 && name.All(char.IsAsciiHexDigitLower);
+    static string PhotoFile(string name) => Path.Combine(dir, "fotos", name + ".jpg");
+    static void DeletePhoto(string name) { if (IsPhoto(name)) File.Delete(PhotoFile(name)); }
+
+    /// <summary>target: "s" y el número de una sesión, o "p" y el de una publicación libre.</summary>
+    static int ChangePost(string what, string target, string value)
+    {
+        if (target.Length < 2 || !long.TryParse(target[1..], out long id)) return 400;
+        if (target[0] == 's') id = store.SessionPost(id, Program.Now);
+        if (store.Post(id) is not { Parent: 0 } post) return 400;
+        switch (what)
+        {
+            case "posttext":
+                if (value.Length == 0 && post is { Session: 0, Image: "" }) return 400; // quedaría vacía
+                store.SetPostText(id, value);
+                break;
+            case "postimage" when value.Length == 0 || IsPhoto(value):
+                store.SetPostImage(id, value);
+                if (post.Image != value) DeletePhoto(post.Image);
+                break;
+            case "postlike": store.SetPostLiked(id, value == "1"); break;
+            case "posthide": store.SetPostHidden(id, value == "1"); break;
+            case "comment" when value.Length > 0: store.AddPost(Program.Now, value, parent: id); break;
+            default: return 400;
+        }
+        return 200;
+    }
+
+    /// <summary>Las publicaciones borradas se conservan mientras la ventana está abierta, para poder deshacer.</summary>
+    static void Purge()
+    {
+        foreach (var p in store.Posts().Where(p => p is { Hidden: true, Session: 0 }))
+        {
+            DeletePhoto(p.Image);
+            store.DeletePost(p.Id);
+        }
     }
 
     static byte[] Page()

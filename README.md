@@ -17,6 +17,13 @@ Rastro registra todo el día. Una sesión marca además el rato en que trabajas 
 - Desde la ventana empieza con el proyecto elegido junto a **Iniciar sesión**; desde la píldora o el menú, en **Sin proyecto**. Se cambia cuando quieras.
 - **Sonido de enfoque:** ruido marrón generado por Rastro. Solo suena con la sesión en marcha y se apaga al salir de la app.
 
+## Feed
+Lo primero que ves al abrir la ventana, al estilo de una red social pero solo para ti: nada sale de tu PC.
+- **Sesiones:** cada una se publica sola al terminar, con su tiempo, XP, tareas y apps. En **···** le pones texto o foto, o la ocultas; sus horas se conservan.
+- **Publicaciones:** escribe arriba, con foto si quieres (también se puede pegar), y guarda con Ctrl+Enter. Se pueden editar, celebrar y comentar.
+- **Tu perfil:** pulsa tu foto o el lápiz de la columna derecha para cambiar la foto y el nombre. Al principio es el usuario de Windows.
+- Las fotos se guardan reducidas. Lo que borres se puede deshacer al momento y se elimina del todo la próxima vez que abras la ventana.
+
 ## Tipos de app y metas
 - **Tipos:** cada app es de enfoque (verde), neutral (gris) o distracción (rojo). Rastro marca las evidentes; el resto se cambia en Análisis > **Apps**, pulsando su cuadro de color. No afectan al XP.
 - **Metas:** la fila **Metas** de la vista Semana reúne tu meta de horas, la de cada proyecto y los retos. Las horas van «al día» repartidas de lunes a viernes; los retos, en los siete días.
@@ -65,7 +72,7 @@ Agrupan el tiempo del reporte por app o título y no dependen de los proyectos d
 - **Ausencia:** tras 3 min sin teclado ni mouse se descuenta desde tu última actividad, salvo que algo mantenga la pantalla encendida (video, llamada). Esa señal es de todo el sistema: un video de fondo también evita la pausa.
 
 ## Datos y privacidad
-Todo está en `%LOCALAPPDATA%\Rastro`, sin cifrar: `rastro.db`, `iconos`, `reporte-AAAA-MM.html`, `config.json`, `ventana` (archivos internos de WebView2) y `errores.log` si hubo fallos. Para borrar todo, sal de la app y elimina la carpeta.
+Todo está en `%LOCALAPPDATA%\Rastro`, sin cifrar: `rastro.db`, `iconos`, `fotos` (las del feed), `reporte-AAAA-MM.html`, `config.json`, `ventana` (archivos internos de WebView2) y `errores.log` si hubo fallos. Para borrar todo, sal de la app y elimina la carpeta.
 
 En `config.json` puedes excluir apps u ocultar títulos; se aplica en un minuto. Si el archivo tiene un error, no se guarda ningún título hasta que lo corrijas.
 

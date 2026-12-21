@@ -337,13 +337,27 @@ Test("resumen de la ventana: tareas y progreso", () =>
     using var s = new Store(Path.Combine(dir, "t2.db")); var now = new DateTime(2026, 12, 21, 12, 0, 0); long n = new DateTimeOffset(now).ToUnixTimeMilliseconds();
     long id = s.Begin("P", n - 70 * M); s.OpenPart(id, n - 70 * M); s.AddTask("<b>"); s.AddTask("vieja"); s.FinishTask(1, n, id); s.FinishTask(2, n - 30L * 24 * 60 * M, 0);
     using var doc = JsonDocument.Parse(Summary.Build(s, now)); var r = doc.RootElement;
-    Eq(1, r.GetProperty("tasks").GetArrayLength()); Eq("<b>", r.GetProperty("tasks")[0].GetProperty("text").GetString()); Eq(1, r.GetProperty("sessions")[0].GetProperty("tasks").GetInt32()); Eq(70 + 30, r.GetProperty("progress").GetProperty("xp").GetInt32());
+    Eq(2, r.GetProperty("tasks").GetArrayLength()); Eq("<b>", r.GetProperty("tasks")[0].GetProperty("text").GetString()); Eq(1, r.GetProperty("sessions")[0].GetProperty("tasks").GetInt32()); Eq(70 + 30, r.GetProperty("progress").GetProperty("xp").GetInt32());
 });
 Test("tareas y metas por proyecto", () =>
 {
     using var s = new Store(Path.Combine(dir, "g1.db")); s.AddProject("P", T); s.AddTask("a", "P"); s.AddTask("b"); string Show() => string.Join(",", s.Tasks(0).Select(t => t.Text + ":" + t.Project));
     Eq("a:P,b:", Show()); s.SetTaskProject(2, "P"); Eq("P", s.RenameProject(1, "Q")); Eq("a:Q,b:Q", Show());
     Eq(0, s.Goals()[1]); s.SetGoal(1, 8); Eq(8, s.Goals()[1]); s.RemoveProject(1); Eq("a:Q,b:Q", Show()); Eq(("Q", true), s.AddProject("q", T)); // las tareas también conservan el nombre
+});
+Test("feed: publicaciones, comentarios y sesiones", () =>
+{
+    using var s = new Store(Path.Combine(dir, "n1.db")); long a = s.AddPost(T, "hola"), b = s.SessionPost(7, T + 1); Eq(b, s.SessionPost(7, T + 9));
+    s.AddPost(T + 2, "c", parent: a); s.SetPostText(b, "x"); s.SetPostImage(b, "f"); s.SetPostLiked(b, true); s.SetPostHidden(a, true);
+    Eq(new PostRow(b, 7, 0, T + 1, "x", "f", true, false), s.Post(b)); Eq(true, s.Post(a)!.Hidden); s.DeletePost(a); Eq("x", string.Join(",", s.Posts().Select(p => p.Text))); // se lleva sus comentarios
+});
+Test("feed: apps y XP de cada sesión", () =>
+{
+    using var s = new Store(Path.Combine(dir, "n2.db")); var now = new DateTime(2026, 12, 21, 12, 0, 0); long n = new DateTimeOffset(now).ToUnixTimeMilliseconds(), t = n - 100 * M; void Seg(AppId a, long f, long e) => s.SetEnd(s.Open(a, "x", t + f * M), t + e * M);
+    Seg(A, 0, 10); Seg(B, 10, 40); Seg(A, 40, 50); long id = s.Begin("P", t + 5 * M); s.EndPart(s.OpenPart(id, t + 5 * M), t + 12 * M); s.EndPart(s.OpenPart(id, t + 35 * M), t + 60 * M); s.SetState(id, SessionState.Ended);
+    long two = s.Begin("Q", t + 70 * M); s.EndPart(s.OpenPart(two, t + 70 * M), t + 80 * M); s.SetState(two, SessionState.Ended);
+    using var doc = JsonDocument.Parse(Summary.Build(s, now)); var r = doc.RootElement.GetProperty("sessions");
+    Eq("1,2", string.Join(",", r[0].GetProperty("apps").EnumerateArray().Select(x => x.GetInt64()))); Eq(32 + 10, r[0].GetProperty("xp").GetInt32()); Eq(0, r[1].GetProperty("apps").GetArrayLength()); // A: 15 min, B: 7
 });
 Test("tipo de app: por defecto y elegido; una base anterior se actualiza", () =>
 {

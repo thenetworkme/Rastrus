@@ -3,6 +3,9 @@ namespace Rastro;
 /// <summary>Done: cuándo se completó, o 0.</summary>
 public sealed record TaskRow(long Id, string Text, long Done, string Project);
 
+/// <summary>Publicación del feed. Session: la sesión que acompaña, o 0 si es libre. Parent: la publicación que comenta, o 0.</summary>
+public sealed record PostRow(long Id, long Session, long Parent, long At, string Text, string Image, bool Liked, bool Hidden);
+
 public sealed record SessionRow(long Id, string Project, long Start, SessionState State, List<(long start, long end)> Parts);
 
 public sealed unsafe class Store : ISink, ISessionSink, IDisposable
@@ -34,6 +37,7 @@ public sealed unsafe class Store : ISink, ISessionSink, IDisposable
         Run("CREATE TABLE IF NOT EXISTS token(id INTEGER PRIMARY KEY, day INTEGER NOT NULL, model TEXT NOT NULL, folder TEXT NOT NULL, fresh INTEGER NOT NULL, output INTEGER NOT NULL, cached INTEGER NOT NULL)");
         Run("CREATE TABLE IF NOT EXISTS token_file(path TEXT PRIMARY KEY, offset INTEGER NOT NULL) WITHOUT ROWID");
         Run("CREATE TABLE IF NOT EXISTS setting(key TEXT PRIMARY KEY, value TEXT NOT NULL) WITHOUT ROWID");
+        Run("CREATE TABLE IF NOT EXISTS post(id INTEGER PRIMARY KEY, session_id INTEGER NOT NULL DEFAULT 0, parent INTEGER NOT NULL DEFAULT 0, at_utc INTEGER NOT NULL, text TEXT NOT NULL DEFAULT '', image TEXT NOT NULL DEFAULT '', liked INTEGER NOT NULL DEFAULT 0, hidden INTEGER NOT NULL DEFAULT 0)");
         Column("app", "path", "TEXT NOT NULL DEFAULT ''");
         Column("app", "kind", "INTEGER NOT NULL DEFAULT -1"); // -1: sin elegir
         Column("task", "project", "TEXT NOT NULL DEFAULT ''");
@@ -282,6 +286,41 @@ public sealed unsafe class Store : ISink, ISessionSink, IDisposable
     {
         var r = new List<TaskRow>();
         Query("SELECT id,text,done_utc,project FROM task WHERE done_utc=0 OR (session_id<>0 AND session_id=?) OR done_utc>=? ORDER BY id", s => r.Add(new(Int(s, 0), Text(s, 1), Int(s, 2), Text(s, 3))), session, since);
+        return r;
+    }
+
+    // --- Feed ---
+    // Cada sesión terminada es una publicación; solo tiene fila aquí si se le añadió algo.
+
+    public long AddPost(long at, string text, string image = "", long parent = 0)
+    {
+        Run("INSERT INTO post(parent,at_utc,text,image) VALUES(?,?,?,?)", parent, at, text, image);
+        return Native.sqlite3_last_insert_rowid(db);
+    }
+
+    /// <summary>La publicación de una sesión, creada la primera vez que hace falta.</summary>
+    public long SessionPost(long session, long now)
+    {
+        long id = 0;
+        Query("SELECT id FROM post WHERE session_id=?", s => id = Int(s, 0), session);
+        if (id != 0) return id;
+        Run("INSERT INTO post(session_id,at_utc) VALUES(?,?)", session, now);
+        return Native.sqlite3_last_insert_rowid(db);
+    }
+
+    public PostRow? Post(long id) => Posts("id=?", id).FirstOrDefault();
+    public List<PostRow> Posts() => Posts("1");
+    public void SetPostText(long id, string text) => Run("UPDATE post SET text=? WHERE id=?", text, id);
+    public void SetPostImage(long id, string image) => Run("UPDATE post SET image=? WHERE id=?", image, id);
+    public void SetPostLiked(long id, bool on) => Run("UPDATE post SET liked=? WHERE id=?", on ? 1 : 0, id);
+    public void SetPostHidden(long id, bool on) => Run("UPDATE post SET hidden=? WHERE id=?", on ? 1 : 0, id);
+    public void DeletePost(long id) => Run("DELETE FROM post WHERE id=? OR parent=?", id, id);
+
+    List<PostRow> Posts(string where, params object[] args)
+    {
+        var r = new List<PostRow>();
+        Query($"SELECT id,session_id,parent,at_utc,text,image,liked,hidden FROM post WHERE {where} ORDER BY at_utc,id",
+            s => r.Add(new(Int(s, 0), Int(s, 1), Int(s, 2), Int(s, 3), Text(s, 4), Text(s, 5), Int(s, 6) != 0, Int(s, 7) != 0)), args);
         return r;
     }
 

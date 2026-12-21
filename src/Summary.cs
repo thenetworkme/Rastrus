@@ -14,8 +14,18 @@ public static class Summary
         var days = new Dictionary<DateTime, Dictionary<long, long>>();
         DateTime day = first;
         long start = from, end = Utc(first.AddDays(1));
+        var sessions = store.Sessions(from);
+        var parts = sessions.SelectMany(s => s.Parts.Select(p => (p.start, end: s.State == SessionState.Running && p == s.Parts[^1] ? Math.Max(p.end, clock) : p.end, s.Id))).OrderBy(p => p.start).ToList();
+        var inside = sessions.ToDictionary(s => s.Id, _ => new Dictionary<long, long>()); // tiempo por app dentro de cada sesión
+        int at = 0;
         store.EachSegment(from, (app, s, e) =>
         {
+            while (at < parts.Count && parts[at].end <= s) at++; // los tramos y las partes llegan en orden y no se solapan
+            for (int i = at; i < parts.Count && parts[i].start < e; i++)
+            {
+                var apps = inside[parts[i].Id];
+                apps[app] = apps.GetValueOrDefault(app) + Math.Max(0, Math.Min(e, parts[i].end) - Math.Max(s, parts[i].start));
+            }
             for (s = Math.Max(s, from); s < e;)
             {
                 if (s < start || s >= end)
@@ -54,7 +64,7 @@ public static class Summary
             var done = store.TasksDone();
             var perSession = done.CountBy(t => t.session).ToDictionary();
             w.WriteStartArray("sessions");
-            foreach (var s in store.Sessions(from))
+            foreach (var s in sessions)
             {
                 Extend(s, clock);
                 w.WriteStartObject();
@@ -63,6 +73,10 @@ public static class Summary
                 w.WriteNumber("start", s.Start);
                 w.WriteNumber("state", (int)s.State);
                 w.WriteNumber("tasks", perSession.GetValueOrDefault(s.Id));
+                w.WriteNumber("xp", Progress.SessionXp(s.Parts.Sum(p => p.end - p.start) / 60_000d));
+                w.WriteStartArray("apps");
+                foreach (var (app, _) in inside[s.Id].Where(a => a.Value >= 30_000).OrderByDescending(a => a.Value).Take(5)) w.WriteNumberValue(app);
+                w.WriteEndArray();
                 w.WriteStartArray("parts");
                 foreach (var (a, b) in s.Parts)
                 {
@@ -76,7 +90,7 @@ public static class Summary
             }
             w.WriteEndArray();
             w.WriteStartArray("tasks");
-            foreach (var t in store.Tasks(0, Utc(now.Date.AddDays(-6))))
+            foreach (var t in store.Tasks(0, from))
             {
                 w.WriteStartObject();
                 w.WriteNumber("id", t.Id);
@@ -86,6 +100,36 @@ public static class Summary
                 w.WriteEndObject();
             }
             w.WriteEndArray();
+            w.WriteStartArray("posts");
+            var posts = store.Posts();
+            var comments = posts.Where(p => p.Parent != 0).ToLookup(p => p.Parent);
+            foreach (var p in posts.Where(p => p.Parent == 0))
+            {
+                w.WriteStartObject();
+                w.WriteNumber("id", p.Id);
+                w.WriteNumber("session", p.Session);
+                w.WriteNumber("at", p.At);
+                w.WriteString("text", p.Text);
+                w.WriteString("image", p.Image);
+                w.WriteBoolean("liked", p.Liked);
+                w.WriteBoolean("hidden", p.Hidden);
+                w.WriteStartArray("comments");
+                foreach (var c in comments[p.Id])
+                {
+                    w.WriteStartObject();
+                    w.WriteNumber("id", c.Id);
+                    w.WriteNumber("at", c.At);
+                    w.WriteString("text", c.Text);
+                    w.WriteEndObject();
+                }
+                w.WriteEndArray();
+                w.WriteEndObject();
+            }
+            w.WriteEndArray();
+            w.WriteStartObject("me");
+            w.WriteString("name", store.Get("name") ?? Environment.UserName);
+            w.WriteString("photo", store.Get("photo") ?? "");
+            w.WriteEndObject();
             w.WriteStartObject("claude");
             foreach (var date in store.Tokens(first.Year * 10000 + first.Month * 100 + first.Day).GroupBy(t => t.Day))
             {

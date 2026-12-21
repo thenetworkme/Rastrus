@@ -35,8 +35,10 @@ public sealed class Progress
 
     sealed record Item(DateTime Start, double Minutes, string Project)
     {
-        public int Xp => (int)(Minutes * (Minutes >= LongSession ? 1.2 : 1)) + Steps.Where(s => Minutes >= s.minutes).Sum(s => s.xp);
+        public int Xp => SessionXp(Minutes);
     }
+
+    public static int SessionXp(double minutes) => (int)(minutes * (minutes >= LongSession ? 1.2 : 1)) + Steps.Where(s => minutes >= s.minutes).Sum(s => s.xp);
 
     public static Progress Build(IEnumerable<SessionRow> rows, IEnumerable<long> tasksDone, DateTime now)
     {
