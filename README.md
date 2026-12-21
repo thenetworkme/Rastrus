@@ -11,7 +11,7 @@ Registra cuánto tiempo usas cada app y con qué ventana, sin grabar la pantalla
 Rastro registra todo el día. Una sesión marca además el rato en que trabajas a propósito, y es lo que cuenta para la meta, los récords y la racha.
 
 - Se inicia desde la píldora, la ventana o el menú. La píldora, siempre visible arriba al centro, pasa a mostrar el reloj; la flecha abre un panel con dos pestañas: **Sesión** (tiempo en sesión y apps de hoy, siguiente tarea, proyecto y sonido) y **Tareas**. Se arrastra a los lados y no aparece con apps a pantalla completa.
-- Tras 6 s sin el mouse encima se esconde y deja una minibarra en el borde superior. Con sesión muestra el ícono de la app al frente y el tiempo en minutos, con un punto azul en marcha y gris en pausa; sin sesión es solo una línea oscura. Detén el mouse sobre ella y la píldora vuelve.
+- Tras 6 s sin el mouse encima se esconde y deja una minibarra en el borde superior. Con sesión muestra el ícono de la app al frente y el tiempo en minutos, con un punto azul en marcha y gris en pausa; sin sesión es solo una línea oscura. Detén el mouse sobre ella y la píldora vuelve. La chincheta del panel lo deja fijo.
 - Se pausa sola si te ausentas 3 min, bloqueas o suspendes la PC, descontando desde tu última actividad, y sigue al volver. Tras más de 1 h de ausencia se cierra donde quedó. Una pausa manual solo la quitas tú.
 - Las de menos de 1 min no se guardan. Una sesión **larga** dura 90 min o más. La **racha** son días seguidos con al menos 10 min.
 - Desde la ventana empieza con el proyecto elegido junto a **Iniciar sesión**; desde la píldora o el menú, en **Sin proyecto**. Se cambia cuando quieras.

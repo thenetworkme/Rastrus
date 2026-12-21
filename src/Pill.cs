@@ -31,7 +31,7 @@ sealed unsafe class Pill
     double focus; // parte del tiempo de hoy que fue en sesión
     int tab;
     string? filter; // proyecto cuyas tareas se ven; null: todas
-    bool choosing, showDone; // proyectos y completadas desplegados
+    bool choosing, showDone, pinned; // proyectos y completadas desplegados; fijada: no se esconde
     List<AppShare> shares = [];
     List<TaskRow> tasks = [];
     string[] chips = [];
@@ -149,7 +149,7 @@ sealed unsafe class Pill
 
     void Conceal()
     {
-        if (typing) return;
+        if (typing || pinned) return;
         Native.POINT m;
         Native.RECT r;
         Native.GetCursorPos(&m);
@@ -334,7 +334,13 @@ sealed unsafe class Pill
         {
             c.Round(.5f, 50 * s, w * s - 1, (h - 50) * s - 1, 26 * s, Panel, Border);
             string since = $"a las {DateTimeOffset.FromUnixTimeMilliseconds(session.Started).LocalDateTime:H:mm}";
-            Text(session.State switch { SessionState.Away => $"En pausa por ausencia. Empezó {since}", SessionState.Paused => $"En pausa. Empezó {since}", _ => $"Empezó {since}" }, 22, 69, 310, 14, Ink2);
+            Text(session.State switch { SessionState.Away => $"En pausa por ausencia. Empezó {since}", SessionState.Paused => $"En pausa. Empezó {since}", _ => $"Empezó {since}" }, 22, 69, 272, 14, Ink2);
+            Hit(306, 62, 34, 34, "pin");
+            Box(306, 62, 34, 34, 17, pinned ? Ink : Over() ? SoftHover : Soft);
+            uint pin = pinned ? Dark : Ink; // chincheta
+            Stroke(pin, 1.6f, 318.5f, 72, 327.5f, 72);
+            Stroke(pin, 1.6f, 320.5f, 72, 320.5f, 78, 317.5f, 81, 328.5f, 81, 325.5f, 78, 325.5f, 72);
+            Stroke(pin, 1.6f, 323, 81, 323, 87);
             Hit(348, 62, 34, 34, "window");
             Box(348, 62, 34, 34, 17, Over() ? SoftHover : Soft);
             Stroke(Ink, 1.7f, 360, 84, 370.5f, 73.5f); // flecha: abre la ventana
@@ -606,6 +612,7 @@ sealed unsafe class Pill
                     if (i < 0) return 0;
                     var (_, _, _, _, cmd, arg) = p.hits[i];
                     if (cmd == "open") { p.open = !p.open; p.tab = SessionTab; p.choosing = p.showDone = false; p.filter = null; p.hover = -1; p.Refresh(); }
+                    else if (cmd == "pin") { p.pinned = !p.pinned; if (!p.pinned) Native.SetTimer(h, Hide, HideAfter, 0); p.Update(); }
                     else if (cmd == "filter") { p.filter = arg == All ? null : arg; p.Update(); }
                     else if (cmd == "showdone") { p.showDone = !p.showDone; p.Update(); }
                     else if (cmd == "tab") { p.StopTyping(); p.tab = int.Parse(arg); p.hover = -1; p.Update(); }
