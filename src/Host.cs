@@ -169,7 +169,11 @@ static class WebPage
             var o = web.Settings;
             o.AreDefaultContextMenusEnabled = o.AreBrowserAcceleratorKeysEnabled = o.AreDevToolsEnabled = o.IsStatusBarEnabled = false;
             o.IsZoomControlEnabled = o.IsPinchZoomEnabled = o.IsSwipeNavigationEnabled = o.IsGeneralAutofillEnabled = false;
-            web.NewWindowRequested += (_, e) => e.Handled = true;
+            web.NewWindowRequested += (_, e) => // los enlaces del perfil se abren en el navegador
+            {
+                e.Handled = true;
+                if (e.IsUserInitiated && Uri.TryCreate(e.Uri, UriKind.Absolute, out var link) && link.Scheme == "https") Native.ShellExecuteW(0, "open", link.AbsoluteUri, null, null, 1);
+            };
             web.NavigationStarting += (_, e) => e.Cancel = e.Uri != url;
             web.ProcessFailed += (_, e) =>
             {
