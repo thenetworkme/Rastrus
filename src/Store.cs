@@ -35,6 +35,7 @@ public sealed unsafe class Store : ISink, ISessionSink, IDisposable
         Run("CREATE TABLE IF NOT EXISTS token_file(path TEXT PRIMARY KEY, offset INTEGER NOT NULL) WITHOUT ROWID");
         Run("CREATE TABLE IF NOT EXISTS setting(key TEXT PRIMARY KEY, value TEXT NOT NULL) WITHOUT ROWID");
         Column("app", "path", "TEXT NOT NULL DEFAULT ''");
+        Column("app", "kind", "INTEGER NOT NULL DEFAULT -1"); // -1: sin elegir
         Column("task", "project", "TEXT NOT NULL DEFAULT ''");
     }
 
@@ -112,6 +113,16 @@ public sealed unsafe class Store : ISink, ISessionSink, IDisposable
     }
 
     public long IdOf(AppId a) => AppRow(a);
+
+    /// <summary>Tipo de cada app: el elegido por el usuario o, si no eligió, el que le toca por defecto.</summary>
+    public Dictionary<long, AppKind> Kinds()
+    {
+        var r = new Dictionary<long, AppKind>();
+        Query("SELECT id,key,kind FROM app", s => r[Int(s, 0)] = Int(s, 2) is >= 0 and var k ? (AppKind)k : Kind.Default(Text(s, 1)));
+        return r;
+    }
+
+    public void SetKind(long app, AppKind kind) => Run("UPDATE app SET kind=? WHERE id=?", (long)kind, app);
 
     // --- Sesiones ---
 

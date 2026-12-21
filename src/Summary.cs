@@ -40,6 +40,9 @@ public static class Summary
             w.WriteStartObject("apps");
             foreach (var (id, _, name) in store.Apps()) w.WriteString(id.ToString(), name);
             w.WriteEndObject();
+            w.WriteStartObject("kinds");
+            foreach (var (id, kind) in store.Kinds()) w.WriteNumber(id.ToString(), (int)kind);
+            w.WriteEndObject();
             w.WriteStartObject("days");
             foreach (var (d, used) in days)
             {

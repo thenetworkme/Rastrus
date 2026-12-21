@@ -108,6 +108,7 @@ summary .chev { width: 16px; color: var(--ink3); transition: transform .2s; } de
 .gap { height: 18px; }
 .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; } .chips button { height: 34px; padding: 0 14px; border-radius: 99px; background: var(--card); color: var(--ink2); } .chips button:hover { background: var(--raise); color: var(--ink); } .chips button[aria-pressed=true] { background: var(--ink); color: var(--page); }
 .add .pick { height: 52px; border-radius: 16px; background: var(--card); padding: 0 12px 0 16px; margin: 0; color: var(--ink2); flex: none; } .task .pick { color: var(--ink2); font-size: 14px; flex: none; margin-left: 10px; }
+.kind { width: 14px; height: 14px; flex: none; padding: 0; border-radius: 4px; background: var(--d2); } .kind:hover { outline: 2px solid var(--ink3); outline-offset: 2px; } .kind.k1 { background: #3dd17a; } .kind.k2 { background: #e5484d; } .hint { color: var(--ink2); font-size: 13px; margin: 10px 0 0; }
 .xp { height: 10px; margin: 22px 0 12px; } .note { color: var(--ink2); margin: 0 0 30px; } .goals .line { grid-template-columns: minmax(0, 1.5fr) 1fr 92px; padding: 14px 0; } .goals .line + .line { border-top: 1px solid var(--line); } .goals .who span { white-space: normal; }
 .badges { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; } .badge { background: var(--card); border-radius: 20px; padding: 20px; color: var(--ink2); font-size: 14px; } .badge b { display: block; color: var(--ink2); font-size: 18px; font-weight: 500; letter-spacing: -.02em; } .badge .track { margin: 18px 0 8px; } .badge.won { background: var(--ink); color: var(--d1); } .badge.won b { color: var(--page); } .badge.won p { margin: 18px 0 0; } .badge.won { color: light-dark(#c3c4be, #4c4d4c); }
 .sample { max-width: 940px; margin: 26px auto 0; color: var(--ink3); font-size: 13px; }
@@ -246,14 +247,15 @@ function draw() {
   const longest = all.reduce((a, s) => !a || s.len > a.len ? s : a, null), best = past.reduce((a, d) => focus(d) > focus(a) ? d : a, past[0]), top = apps(past), last = all.at(-1), max = 6, none = "Aún sin sesiones", empty = `<div style="color:var(--ink2)">Inicia una sesión para ver esto.</div>`, flat = mini(""), has = all.length > 0;
   const prevName = { day: "Día anterior", week: "Semana anterior", month: "Mes anterior" }[mode], m = Math.max(total, prev, 1);
   const ai = past.flatMap(claude), aiNew = sum(ai.map(fresh)), aiFolders = group(ai, t => t[1], fresh), aiModels = group(ai, t => modelName(t[0]), fresh);
+  const kinds = [0, 0, 0]; for (const [a, m] of top) kinds[D.kinds[a] || 0] += m;
   const rows = !has && !tracked && !ai.length ? [] : [
     [prevName, !has ? none : diff === null ? `${plural(all.length, "sesión", "sesiones")}, sin datos para comparar` : `<b>${diff > 0 ? "+" : diff < 0 ? "−" : ""}${Math.abs(diff)}% de enfoque</b>, ${plural(all.length, "sesión", "sesiones")}, ${plural(long, "larga", "largas")}`, has ? mini(hbar(5, prev / m * 92, "d1") + hbar(18, total / m * 92, "d4")) : flat,
       has ? track(`<span>${current ? "Ahora" : "Este periodo"}</span>`, total, m, dur(total)) + track(`<span>${prevName}${current ? ", a esta altura" : ""}</span>`, prev, m, dur(prev), true) : empty],
     ["Proyectos", has ? `<b>${named(byProject[0][0])}</b>, ${Math.round(byProject[0][1] / total * 100)}% del enfoque` : none, has ? mini((() => { let x = 0; return byProject.map((p, i) => { const w = p[1] / total * 92, r = `<rect x="${x}" y="11" width="${Math.max(1, w - 2)}" height="8" rx="3" fill="var(--d${Math.max(1, 4 - i)})"/>`; x += w; return r; }).join(""); })()) : flat,
       has ? byProject.map(p => track(`<span>${named(p[0])}</span>`, p[1], byProject[0][1], dur(p[1]))).join("") : empty],
-    ["Tiempo", `<b>${Math.round(total / Math.max(1, tracked) * 100)}% en sesión</b> de ${dur(tracked)} en la PC`, mini(hbar(11, 92, "d1") + (total ? hbar(11, total / tracked * 92, "d4") : "")), track("<span>En sesión</span>", total, tracked, dur(total)) + track("<span>Fuera de sesión</span>", tracked - total, tracked, dur(tracked - total), true)],
+    ["Tiempo", `<b>${Math.round(total / Math.max(1, tracked) * 100)}% en sesión</b> de ${dur(tracked)} en la PC`, mini(hbar(11, 92, "d1") + (total ? hbar(11, total / tracked * 92, "d4") : "")), track("<span>En sesión</span>", total, tracked, dur(total)) + track("<span>Fuera de sesión</span>", tracked - total, tracked, dur(tracked - total), true) + (top.length ? `<div class="gap"></div>` + [1, 0, 2].map(k => track(`<i class="kind k${k}"></i><span>${KINDS[k]}</span>`, kinds[k], tracked, dur(kinds[k]), true)).join("") : "")],
     ["Horas", has ? `Tu pico es <b>de ${peak}:00 a ${peak + 2}:00</b>` : none, has ? bars(hh.slice(6), i => i + 6 === peak || i + 6 === peak + 1) : flat, has ? [[0, 6, "Madrugada"], [6, 12, "Mañana"], [12, 18, "Tarde"], [18, 24, "Noche"]].map(([a, b, n]) => [n, sum(hh.slice(a, b))]).filter(x => x[1]).map(([n, v]) => track(`<span>${n}</span>`, v, total, dur(v))).join("") : empty],
-    ["Apps", top.length ? `<b>${esc(D.apps[top[0][0]])}</b>, ${Math.round(top[0][1] / tracked * 100)}% del tiempo` : "Sin actividad", top.length ? bars(top.slice(0, max).map(a => a[1]), i => i === 0) : flat, top.slice(0, 8).map(a => track(`${icon(a[0])}<span>${esc(D.apps[a[0]])}</span>`, a[1], top[0][1], a[1] < 1 ? "<1m" : dur(a[1]))).join("")],
+    ["Apps", top.length ? `<b>${esc(D.apps[top[0][0]])}</b>, ${Math.round(top[0][1] / tracked * 100)}% del tiempo` : "Sin actividad", top.length ? bars(top.slice(0, max).map(a => a[1]), i => i === 0) : flat, top.slice(0, 8).map(a => track(`<button class="kind k${D.kinds[a[0]] || 0}" data-kind="${a[0]}" title="${KINDS[D.kinds[a[0]] || 0]}. Clic para cambiarlo" aria-label="Tipo de ${esc(D.apps[a[0]])}: ${KINDS[D.kinds[a[0]] || 0]}"></button>${icon(a[0])}<span>${esc(D.apps[a[0]])}</span>`, a[1], top[0][1], a[1] < 1 ? "<1m" : dur(a[1]))).join("") + (top.length ? `<p class="hint">Verde es enfoque, gris neutral y rojo distracción. Pulsa el cuadro de una app para cambiarlo.</p>` : "")],
     ...(Object.keys(D.claude).length ? [["Claude Code", ai.length ? `<b>${tok(aiNew)} tokens</b>, sobre todo en <b>${esc(aiFolders[0][0])}</b>` : "Sin uso", ai.length ? bars(byHour ? aiFolders.slice(0, max).map(f => f[1]) : past.map(d => sum(claude(d).map(fresh))), i => byHour ? i === 0 : i === past.length - 1) : flat,
       !ai.length ? `<div style="color:var(--ink2)">No usaste Claude Code en este periodo.</div>` : aiFolders.slice(0, 6).map(f => track(`<span>${esc(f[0])}</span>`, f[1], aiFolders[0][1], tok(f[1]))).join("") + `<div class="gap"></div>` + aiModels.slice(0, 5).map(m => track(`<span>${esc(m[0])}</span>`, m[1], aiModels[0][1], tok(m[1]), true)).join("")
       + `<div class="gap"></div><div class="line plain"><div>Escritos por Claude</div><span>${tok(sum(ai.map(t => t[3])))}</span></div><div class="line plain"><div>Leídos por primera vez</div><span>${tok(sum(ai.map(t => t[2])))}</span></div><div class="line plain"><div>Releídos de caché <small>no se suman al total</small></div><span>${tok(sum(ai.map(t => t[4])))}</span></div>`]] : []),
@@ -267,6 +269,12 @@ function draw() {
   year();
 }
 
+/* ---------- Tipos de app ---------- */
+const KINDS = ["Neutral", "Enfoque", "Distracción"];
+$("rows").addEventListener("click", async e => {
+  const k = e.target.closest("[data-kind]");
+  if (k) { const id = k.dataset.kind; if (await send("appkind", `${id}|${((D.kinds[id] || 0) + 1) % 3}`) !== 200) return toast(LOST); await load(); $("rows").querySelector(`[data-kind="${id}"]`)?.focus({ preventScroll: true }); return; }
+});
 function year() {
   const v = days.map(d => focus(d)), every = D.sessions.map(s => sum(s.parts.map(([a, b]) => b - a)) / 60000);
   let run = 0, bestRun = 0; v.forEach(x => { run = x >= 10 ? run + 1 : 0; bestRun = Math.max(bestRun, run); });
@@ -343,6 +351,7 @@ $("menu").onclick = async e => {
 document.addEventListener("click", e => { const b = e.target.closest?.(".pick"); if (b) openMenu(b); else if (menu && e.target.isConnected && !$("menu").contains(e.target)) closeMenu(); });
 document.addEventListener("keydown", e => { if (e.key === "Escape") closeMenu(); });
 addEventListener("resize", closeMenu); addEventListener("scroll", closeMenu);
+const LOST = "Rastro no responde. Ciérrala desde su ícono y ábrela otra vez.";
 let level = 0, medals = 0;
 function progress() {
   const p = D.progress, won = p.badges.filter(b => b.day), rest = p.badges.filter(b => !b.day);

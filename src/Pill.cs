@@ -5,10 +5,13 @@ namespace Rastro;
 /// <summary>Píldora flotante, visible siempre; sin sesión es un botón para iniciarla. No toma el foco y solo se redibuja cuando algo cambia o avanza el segundo.</summary>
 sealed unsafe class Pill
 {
-    public sealed record AppShare(long Id, string Name, string? Icon, double Share, long Ms = 0);
+    public sealed record AppShare(long Id, string Name, string? Icon, double Share, long Ms = 0)
+    {
+        public AppKind Kind { get; init; }
+    }
 
     const string Class = "RastroPildora";
-    const uint Glass = 0xF2282929, Panel = 0xF82A2B2B, Card = 0xFF1B1C1C, Border = 0x24FFFFFF, Ink = 0xFFF7F7F5, Ink2 = 0xFFA6A7A3, Ink3 = 0xFF747571, Soft = 0x18FFFFFF, SoftHover = 0x30FFFFFF, Dark = 0xFF161717, Live = 0xFF58A6F7, Track = 0x22FFFFFF;
+    const uint Glass = 0xF2282929, Panel = 0xF82A2B2B, Card = 0xFF1B1C1C, Border = 0x24FFFFFF, Ink = 0xFFF7F7F5, Ink2 = 0xFFA6A7A3, Ink3 = 0xFF747571, Soft = 0x18FFFFFF, SoftHover = 0x30FFFFFF, Dark = 0xFF161717, Live = 0xFF58A6F7, Track = 0x22FFFFFF, Green = 0xFF3DD17A, Red = 0xFFE5484D;
     const float Wide = 400, Short = 226, Idle = 158, High = 42, Margin = 8;
     const int HideAfter = 6_000, Clock = 1, Hide = 2, Slide = 3, MaxTasks = 5;
     const int SessionTab = 0, TasksTab = 1;
@@ -394,8 +397,9 @@ sealed unsafe class Pill
                 if (shares.Count == 0) Text("Todavía no hay suficiente actividad.", Pad, ry + 2, 330, 14, Ink3);
                 foreach (var a in shares)
                 {
-                    Icon(c, a, Pad, ry + 4, 20, s);
-                    Text(a.Name, Pad + 31, ry + 3, 194, 14.5f, Ink);
+                    Box(Pad, ry + 9, 10, 10, 3, a.Kind switch { AppKind.Focus => Green, AppKind.Distraction => Red, _ => Ink2 });
+                    Icon(c, a, Pad + 20, ry + 4, 20, s);
+                    Text(a.Name, Pad + 50, ry + 3, 175, 14.5f, Ink);
                     Text(Minutes(a.Ms), 250, ry + 3, 74, 14, Ink2, 2);
                     Text($"{a.Share * 100:0}%", 326, ry + 3, 46, 14, Ink2, 2);
                     ry += 30;

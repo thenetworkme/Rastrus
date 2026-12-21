@@ -312,7 +312,8 @@ static unsafe class Program
         store.EachSegment(from, (app, s, e) => used[app] = used.GetValueOrDefault(app) + e - Math.Max(s, from));
         long inside = store.Sessions(from).Sum(s => s.Parts.Sum(p => Math.Max(0, p.end - Math.Max(p.start, from)))), total = Math.Max(1, Math.Max(inside, used.Values.Sum()));
         var names = store.Apps().ToDictionary(a => a.id, a => a.name);
-        return ((double)inside / total, [.. used.Where(u => u.Value >= 60_000).OrderByDescending(u => u.Value).Take(3).Select(u => Share(u.Key, names[u.Key], store.AppPath(u.Key), (double)u.Value / total, u.Value))]);
+        var kinds = store.Kinds();
+        return ((double)inside / total, [.. used.Where(u => u.Value >= 60_000).OrderByDescending(u => u.Value).Take(3).Select(u => Share(u.Key, names[u.Key], store.AppPath(u.Key), (double)u.Value / total, u.Value) with { Kind = kinds[u.Key] })]);
     }
 
     static Pill.AppShare Share(long id, string name, string path, double share, long ms = 0) => new(id, name, Icons.File(dir, id, path), share, ms);

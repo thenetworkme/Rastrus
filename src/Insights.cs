@@ -46,6 +46,18 @@ public sealed class Rules
     }
 }
 
+public enum AppKind { Neutral = 0, Focus = 1, Distraction = 2 }
+
+/// <summary>Qué tipo de app es mientras el usuario no elija otra cosa en la ventana. Solo se marca lo evidente.</summary>
+public static class Kind
+{
+    static readonly HashSet<string> focus = ["code", "cursor", "devenv", "rider64", "idea64", "pycharm64", "webstorm64", "antigravity", "unity", "windowsterminal", "claude",
+        "winword", "excel", "powerpnt", "onenote", "obsidian", "notion", "figma", "photoshop", "illustrator", "blender", "capcut", "mstsc", "msrdc", "windows365"];
+    static readonly HashSet<string> distraction = ["discord", "telegram", "whatsapp", "whatsapp.root", "steam", "steamwebhelper", "epicgameslauncher", "netflix", "dofus"];
+
+    public static AppKind Default(string key) => focus.Contains(key) ? AppKind.Focus : distraction.Contains(key) ? AppKind.Distraction : AppKind.Neutral;
+}
+
 public sealed record Block(string Label, long Start, long End, long Active);
 
 public static class Focus

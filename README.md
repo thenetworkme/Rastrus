@@ -17,6 +17,9 @@ Rastro registra todo el día. Una sesión marca además el rato en que trabajas 
 - Desde la ventana empieza con el proyecto elegido junto a **Iniciar sesión**; desde la píldora o el menú, en **Sin proyecto**. Se cambia cuando quieras.
 - **Sonido de enfoque:** ruido marrón generado por Rastro. Solo suena con la sesión en marcha y se apaga al salir de la app.
 
+## Tipos de app
+- **Tipos:** cada app es de enfoque (verde), neutral (gris) o distracción (rojo). Rastro marca las evidentes; el resto se cambia en Análisis > **Apps**, pulsando su cuadro de color. No afectan al XP.
+
 ## Proyectos
 No tienen página propia: el proyecto es un dato de cada sesión.
 - **En la píldora:** pulsa **Proyecto** en el panel. **+ Nuevo** crea uno y lo pone en la sesión en curso. Muestra los 8 más recientes.

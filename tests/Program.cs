@@ -345,6 +345,11 @@ Test("tareas por proyecto", () =>
     Eq("a:P,b:", Show()); s.SetTaskProject(2, "P"); Eq("P", s.RenameProject(1, "Q")); Eq("a:Q,b:Q", Show());
     s.RemoveProject(1); Eq("a:Q,b:Q", Show()); Eq(("Q", true), s.AddProject("q", T)); // las tareas también conservan el nombre
 });
+Test("tipo de app: por defecto y elegido; una base anterior se actualiza", () =>
+{
+    string f = Path.Combine(dir, "a1.db"); using (var s = new Store(f)) { long d = s.IdOf(new("discord", "Discord")), x = s.IdOf(new("x", "X")); Eq(AppKind.Distraction, s.Kinds()[d]); Eq(AppKind.Neutral, s.Kinds()[x]); s.SetKind(d, AppKind.Neutral); s.SetKind(x, AppKind.Focus); }
+    using (var s = new Store(f)) { Eq("Neutral,Focus", string.Join(",", s.Kinds().Values)); s.IdOf(new("discord", "Discord 2")); Eq(AppKind.Neutral, s.Kinds()[1]); }
+});
 
 Console.WriteLine($"{total - failed}/{total} correctas");
 return failed == 0 ? 0 : 1;

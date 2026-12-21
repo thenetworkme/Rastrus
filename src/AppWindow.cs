@@ -171,6 +171,10 @@ static class AppWindow
                 lock (gate) store.Set("theme", body);
                 Host.SetTheme(body == "dark");
                 return 200;
+            // Lo que no toca la sesión en curso se guarda directamente.
+            case "appkind" when body.Split('|') is [var a, var k] && long.TryParse(a, out long app) && int.TryParse(k, out int kind) && kind is >= 0 and <= 2:
+                lock (gate) store.SetKind(app, (AppKind)kind);
+                return 200;
             case "start" or "assign" or "taskproject" or "taskadd" or "taskdone" or "taskundo" or "taskdel" or "projectadd" or "projectname" or "projectdel" when body.Length > 400: return 400;
             case "start" or "stop" or "pause" or "resume" or "taskadd" or "taskdone" or "taskundo" or "taskdel" or "taskproject" or "assign" or "projectadd" or "projectname" or "projectdel":
                 nint main = Native.FindWindowW(Program.Class, dir.ToLowerInvariant());
