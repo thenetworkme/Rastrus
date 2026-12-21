@@ -241,14 +241,14 @@ sealed unsafe class Pill
         var shown = tasks.Where(t => t.Done == 0 && (filter == null || t.Project == filter)).ToList();
         var listed = shown.Take(MaxTasks).ToList();
         var done = tasks.Where(t => t.Done != 0).OrderBy(t => t.Done).ToList();
-        int pending = tasks.Count(t => t.Done == 0), more = shown.Count - listed.Count;
+        int pending = tasks.Count(t => t.Done == 0), more = shown.Count - listed.Count, reached = Array.FindLastIndex(Progress.Steps, x => ms >= x.minutes * 60_000L);
         if (done.Count == 0) showDone = false;
         float High2(TaskRow t) => filter == null && t.Project.Length > 0 ? 48 : Row; // con el proyecto debajo
         string? next = tasks.Find(t => t.Done == 0)?.Text;
         float useHigh = 70 + Math.Max(1, shares.Count) * 30 + 8, taskHigh = (next == null ? 44 : 70) + 8 + Input + 6, projectHigh = 60 + chipsHigh, soundHigh = 60;
         float listHigh = 8 + (listed.Count == 0 ? 36 : listed.Sum(High2)) + 4 + Input + 8 + (more > 0 ? 28 : 0);
-        float doneHigh = 44 + (showDone ? done.TakeLast(MaxTasks).Sum(High2) + 8 : 0);
-        float h = !open ? High : Top0 + 12 + (tab == TasksTab ? chipsHigh + listHigh + doneHigh + Gap : useHigh + taskHigh + projectHigh + soundHigh + Gap * 3);
+        float stepHigh = 4 + 50 * ((reached >= 0 ? 1 : 0) + (reached + 1 < Progress.Steps.Length ? 1 : 0)), doneHigh = 44 + (showDone ? done.TakeLast(MaxTasks).Sum(High2) + 8 : 0);
+        float h = !open ? High : Top0 + 12 + (tab == TasksTab ? chipsHigh + listHigh + stepHigh + doneHigh + Gap * 2 : useHigh + taskHigh + projectHigh + soundHigh + Gap * 3);
         float w = open ? Wide : Short;
 
         hits.Clear();
@@ -377,6 +377,25 @@ sealed unsafe class Pill
                 if (more > 0) { Text($"y {more} más en la ventana", Pad + 30, ty + 2, 300, 14, Ink3); ty += 28; }
                 Field("taskadd", Left + 6, ty + 4, Inner - 12, 12, filter is { Length: > 0 } ? $"Añadir a {filter}" : "Añadir tarea", "Escribe y pulsa Enter", true);
                 y += listHigh + Gap;
+
+                float StepLine(int minutes, int xp, bool earned, float top)
+                {
+                    double at = ms / 60_000d;
+                    string chip = $"+{xp} XP";
+                    float cw = c.Measure(chip, 12.5f * s) / s + 18;
+                    Box(Pad, top + 11, cw, 24, 12, Soft);
+                    Text(chip, Pad, top + 12, cw, 12.5f, Ink, 1);
+                    Text(earned ? $"{minutes} minutos en la sesión" : $"Quédate {Math.Ceiling(minutes - at):0} min más", Pad + cw + 10, top + 12, 190, 14.5f, Ink);
+                    Text(earned ? "Ganado" : $"{Math.Floor(at):0} de {minutes}", 272, top + 12, 100, 13.5f, earned ? Ink : Ink2, 2);
+                    Box(Pad, top + 42, Wide - Pad * 2, 3, 1.5f, Track);
+                    Box(Pad, top + 42, (float)Math.Max(3, (Wide - Pad * 2) * Math.Min(1, at / minutes)), 3, 1.5f, earned ? Ink : Live);
+                    return 50;
+                }
+                Box(Left, y, Inner, stepHigh, 18, Card);
+                float sy = y;
+                if (reached >= 0) sy += StepLine(Progress.Steps[reached].minutes, Progress.Steps[reached].xp, true, sy);
+                if (reached + 1 < Progress.Steps.Length) StepLine(Progress.Steps[reached + 1].minutes, Progress.Steps[reached + 1].xp, false, sy);
+                y += stepHigh + Gap;
 
                 Box(Left, y, Inner, doneHigh, 18, Card);
                 if (done.Count > 0) Hit(Left, y, Inner, 44, "showdone");

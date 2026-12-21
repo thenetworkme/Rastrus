@@ -14,7 +14,15 @@ public sealed class Progress
 {
     public const int LongSession = 90, Reward = 100, StreakMinutes = 10;
 
+    /// <summary>Hitos dentro de una sesión: a los tantos minutos, tanto XP extra.</summary>
+    public static readonly (int minutes, int xp)[] Steps = [(25, 10), (50, 20), (90, 30), (120, 40), (180, 50), (240, 60)];
+
+    /// <summary>Liga según las horas en sesión de los últimos 7 días.</summary>
+    public static readonly (string name, int hours)[] Leagues = [("Bronce", 0), ("Plata", 10), ("Oro", 20), ("Platino", 30), ("Diamante", 40), ("Leyenda", 50)];
+
     public int Xp { get; private init; }
+    /// <summary>Horas en sesión de los últimos 7 días, contando hoy.</summary>
+    public double Recent { get; private init; }
     public int WeekXp { get; private init; }
     public int Level { get; private init; }
     public List<Challenge> Challenges { get; private init; } = [];
@@ -27,7 +35,7 @@ public sealed class Progress
 
     sealed record Item(DateTime Start, double Minutes, string Project)
     {
-        public int Xp => (int)(Minutes * (Minutes >= LongSession ? 1.2 : 1));
+        public int Xp => (int)(Minutes * (Minutes >= LongSession ? 1.2 : 1)) + Steps.Where(s => Minutes >= s.minutes).Sum(s => s.xp);
     }
 
     public static Progress Build(IEnumerable<SessionRow> rows, IEnumerable<long> tasksDone, DateTime now)
@@ -70,6 +78,7 @@ public sealed class Progress
         {
             Xp = xp,
             Level = level,
+            Recent = days.Where(d => d.Key > now.Date.AddDays(-7) && d.Key <= now.Date).Sum(d => d.Value) / 60,
             WeekXp = byWeek[current].Sum(s => s.Xp) + weeks.Where(w => w.day == current).Sum(w => w.done) * Reward,
             Challenges = Week(current),
             Badges = Earned(sessions, days, tasks, weeks),

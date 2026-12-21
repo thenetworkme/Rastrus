@@ -136,6 +136,16 @@ public static class Summary
         w.WriteNumber("level", p.Level);
         w.WriteNumber("from", Progress.Floor(p.Level));
         w.WriteNumber("to", Progress.Floor(p.Level + 1));
+        w.WriteNumber("recent", p.Recent);
+        w.WriteStartArray("leagues");
+        foreach (var (name, hours) in Progress.Leagues)
+        {
+            w.WriteStartObject();
+            w.WriteString("name", name);
+            w.WriteNumber("hours", hours);
+            w.WriteEndObject();
+        }
+        w.WriteEndArray();
         w.WriteStartArray("challenges");
         foreach (var c in p.Challenges)
         {

@@ -33,7 +33,8 @@ No tienen página propia: el proyecto es un dato de cada sesión.
 - **En la ventana:** en **Tareas** están todas, más las completadas de los últimos 7 días. Solo se borran las pendientes, porque las completadas cuentan para retos y logros.
 
 ## Progreso
-- **XP:** 1 por minuto en sesión, 20% más si la sesión dura 90 min o más, y 100 por cada reto cumplido.
+- **XP:** 1 por minuto en sesión, 20% más si la sesión dura 90 min o más, y 100 por cada reto cumplido. Cada sesión suma además hitos: 10 XP a los 25 min, 20 a los 50, 30 a los 90, 40 a las 2 h, 50 a las 3 h y 60 a las 4 h.
+- **Ligas:** según tus horas en sesión de los últimos 7 días: Bronce, Plata (10), Oro (20), Platino (30), Diamante (40) y Leyenda (50).
 - **Niveles:** pasar del nivel N al siguiente cuesta N × 100 XP.
 - **Retos:** tres por semana, de lunes a domingo, que rotan cada tres semanas.
 - **Logros:** hitos permanentes de duración, racha, horas y tareas.

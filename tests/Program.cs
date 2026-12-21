@@ -309,16 +309,16 @@ Test("progreso: XP, extra por sesión larga y niveles", () =>
 {
     Eq("0,100,300,600,1000", string.Join(",", Enumerable.Range(1, 5).Select(Progress.Floor)));
     var now = new DateTime(2026, 12, 21, 23, 0, 0); var p = Progress.Build([], [], now); Eq(1, p.Level); Eq(0, p.Xp); Eq(3, p.Challenges.Count); Eq(true, p.Badges.All(b => b.Day == null));
-    p = Progress.Build([Ses(21, 9, 1)], [], now); Eq(60, p.Xp); Eq(1, p.Level);
-    p = Progress.Build([Ses(21, 9, 1), Ses(21, 11, 1.5)], [], now); Eq(60 + 108, p.Xp); Eq(2, p.Level); Eq(168, p.WeekXp);
-    p = Progress.Build([Ses(14, 9, 1)], [], now); Eq(60, p.Xp); Eq(0, p.WeekXp);
+    p = Progress.Build([Ses(21, 9, 1)], [], now); Eq(60 + 30, p.Xp); Eq(1, p.Level);        // hitos de 25 y 50 min
+    p = Progress.Build([Ses(21, 9, 1), Ses(21, 11, 1.5)], [], now); Eq(90 + 108 + 60, p.Xp); Eq(2, p.Level); Eq(258, p.WeekXp); Eq(2.5, p.Recent);
+    p = Progress.Build([Ses(14, 9, 1), Ses(15, 9, 2)], [], now); Eq(90 + 244, p.Xp); Eq(0, p.WeekXp); Eq(2.0, p.Recent); // hace 7 días ya no cuenta para la liga
 });
 Test("progreso: retos de la semana y su premio", () =>
 {
     foreach (int monday in new[] { 7, 14, 21 }) // los tres turnos: todo cumplido da 300 XP y el logro
     {
         SessionRow[] s = [.. Enumerable.Range(monday, 5).Select(d => Ses(d, 8, 2))]; var tasks = Enumerable.Range(0, 10).Select(i => At(monday, 9) + i);
-        var p = Progress.Build(s, tasks, new(2026, 12, monday + 4, 23, 0, 0)); Eq(3, p.Challenges.Count(c => c.Done)); Eq(5 * 144 + 300, p.Xp); Eq(new DateTime(2026, 12, monday), p.Badges.Single(b => b.Name == "Pleno").Day);
+        var p = Progress.Build(s, tasks, new(2026, 12, monday + 4, 23, 0, 0)); Eq(3, p.Challenges.Count(c => c.Done)); Eq(5 * (144 + 100) + 300, p.Xp); Eq(new DateTime(2026, 12, monday), p.Badges.Single(b => b.Name == "Pleno").Day);
     }
     Eq(false, Progress.Build([Ses(21, 8, 2)], [], new(2026, 12, 21, 23, 0, 0)).Challenges.All(c => c.Done));
 });
@@ -337,7 +337,7 @@ Test("resumen de la ventana: tareas y progreso", () =>
     using var s = new Store(Path.Combine(dir, "t2.db")); var now = new DateTime(2026, 12, 21, 12, 0, 0); long n = new DateTimeOffset(now).ToUnixTimeMilliseconds();
     long id = s.Begin("P", n - 70 * M); s.OpenPart(id, n - 70 * M); s.AddTask("<b>"); s.AddTask("vieja"); s.FinishTask(1, n, id); s.FinishTask(2, n - 30L * 24 * 60 * M, 0);
     using var doc = JsonDocument.Parse(Summary.Build(s, now)); var r = doc.RootElement;
-    Eq(1, r.GetProperty("tasks").GetArrayLength()); Eq("<b>", r.GetProperty("tasks")[0].GetProperty("text").GetString()); Eq(1, r.GetProperty("sessions")[0].GetProperty("tasks").GetInt32()); Eq(70, r.GetProperty("progress").GetProperty("xp").GetInt32());
+    Eq(1, r.GetProperty("tasks").GetArrayLength()); Eq("<b>", r.GetProperty("tasks")[0].GetProperty("text").GetString()); Eq(1, r.GetProperty("sessions")[0].GetProperty("tasks").GetInt32()); Eq(70 + 30, r.GetProperty("progress").GetProperty("xp").GetInt32());
 });
 Test("tareas y metas por proyecto", () =>
 {

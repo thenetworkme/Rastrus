@@ -110,13 +110,15 @@ summary .chev { width: 16px; color: var(--ink3); transition: transform .2s; } de
 .add .pick { height: 52px; border-radius: 16px; background: var(--card); padding: 0 12px 0 16px; margin: 0; color: var(--ink2); flex: none; } .task .pick { color: var(--ink2); font-size: 14px; flex: none; margin-left: 10px; }
 .kind { width: 14px; height: 14px; flex: none; padding: 0; border-radius: 4px; background: var(--d2); } .kind:hover { outline: 2px solid var(--ink3); outline-offset: 2px; } .kind.k1 { background: #3dd17a; } .kind.k2 { background: #e5484d; } .hint { color: var(--ink2); font-size: 13px; margin: 10px 0 0; }
 .wide .line { grid-template-columns: minmax(0, 230px) 1fr 140px; } .wide .who span { white-space: normal; } .set { color: var(--ink2); padding: 2px 6px; margin-right: -6px; border-radius: 6px; } .set:hover { background: var(--raise); color: var(--ink); } .set .ico { display: inline; width: 14px; height: 14px; vertical-align: -2px; } .wide input { width: 64px; background: var(--page); border: 1px solid var(--line); border-radius: 7px; padding: 1px 6px; }
+.profile { display: grid; grid-template-columns: repeat(4, 1fr); padding: 20px 0; } .profile > div { padding: 0 22px; min-width: 0; } .profile > div + div { border-left: 1px solid var(--line); } .profile span, .profile small { display: block; color: var(--ink2); font-size: 14px; } .profile b { display: block; font-size: 24px; font-weight: 500; letter-spacing: -.03em; margin: 2px 0; } .profile .track { margin: 9px 0 7px; }
+.leagues { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; } .league { background: var(--card); border-radius: 14px; padding: 14px; color: var(--ink2); font-size: 14px; } .league b { display: block; font-weight: 500; } .league svg { width: 30px; height: 30px; margin-bottom: 10px; opacity: .35; } .league.got svg { opacity: 1; } .league.is { background: var(--ink); color: light-dark(#c3c4be, #4c4d4c); } .league.is b { color: var(--page); } .league.is svg { color: var(--page); }
 .xp { height: 10px; margin: 22px 0 12px; } .note { color: var(--ink2); margin: 0 0 30px; } .goals .line { grid-template-columns: minmax(0, 1.5fr) 1fr 92px; padding: 14px 0; } .goals .line + .line { border-top: 1px solid var(--line); } .goals .who span { white-space: normal; }
 .badges { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; } .badge { background: var(--card); border-radius: 20px; padding: 20px; color: var(--ink2); font-size: 14px; } .badge b { display: block; color: var(--ink2); font-size: 18px; font-weight: 500; letter-spacing: -.02em; } .badge .track { margin: 18px 0 8px; } .badge.won { background: var(--ink); color: var(--d1); } .badge.won b { color: var(--page); } .badge.won p { margin: 18px 0 0; } .badge.won { color: light-dark(#c3c4be, #4c4d4c); }
 .sample { max-width: 940px; margin: 26px auto 0; color: var(--ink3); font-size: 13px; }
 
 @media (max-width: 940px) { .rail { width: 56px; } .rail button { padding: 0 10px; font-size: 0; gap: 0; } main { margin-left: 56px; padding-inline: 24px; } }
 @media (max-width: 720px) {
-  main { padding-inline: 16px; } summary { grid-template-columns: 1fr 16px; gap: 2px 12px; padding: 12px 0; } summary > :nth-child(2) { grid-row: 2; } summary > svg:not(.chev) { display: none; } summary .chev { grid-column: 2; grid-row: 1 / 3; }
+  main { padding-inline: 16px; } .profile { grid-template-columns: 1fr 1fr; row-gap: 20px; } .profile > :nth-child(3) { border: 0; } .leagues { grid-template-columns: repeat(3, 1fr); } .wide .line { grid-template-columns: minmax(0, 120px) 1fr 130px; } summary { grid-template-columns: 1fr 16px; gap: 2px 12px; padding: 12px 0; } summary > :nth-child(2) { grid-row: 2; } summary > svg:not(.chev) { display: none; } summary .chev { grid-column: 2; grid-row: 1 / 3; }
   .more { padding-left: 0; } .card { padding-inline: 18px; } .stats { grid-template-columns: 1fr 1fr; } .apps { grid-template-columns: 1fr; } .apps .first { border: 0; } .yearbox { overflow-x: auto; } .year { min-width: 720px; } .labels small { display: none; } .line { grid-template-columns: minmax(0, 130px) 1fr 66px; }
 }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
@@ -149,8 +151,9 @@ summary .chev { width: 16px; color: var(--ink3); transition: transform .2s; } de
   </div>
   <div class="view" id="progress" hidden>
     <div class="top"><h1>Progreso</h1></div>
-    <div class="hero"><div class="total" id="level"></div><div class="goal" id="xp"></div></div>
-    <div class="track xp"><i id="xpbar"></i></div><p class="note" id="xpnote"></p>
+    <div class="card profile" id="profile"></div><p class="note" id="xpnote"></p>
+    <div id="showcase"></div>
+    <h2 class="sub">Ligas, según tus horas en sesión de los últimos 7 días</h2><div class="leagues" id="leagues"></div>
     <h2 class="sub">Retos de esta semana, 100 XP cada uno</h2><div class="card goals" id="goals"></div>
     <h2 class="sub" id="won"></h2><div class="badges" id="badges"></div>
   </div>
@@ -273,7 +276,7 @@ function draw() {
   year();
 }
 
-/* ---------- Metas de la semana y tipos de app ---------- */
+/* ---------- Metas de la semana, tipos de app y racha ---------- */
 const KINDS = ["Neutral", "Enfoque", "Distracción"];
 const goalButton = (p, text) => `<button class="set" data-goal="${p.id}" title="Horas por semana">${text} ${P('<path d="m14.5 6 3.5 3.5L8.5 19H5v-3.5z"/>')}</button>`;
 function goalList(past, total, current) {
@@ -291,10 +294,15 @@ $("rows").addEventListener("click", async e => {
   const save = async keep => { if (end) return; end = true; const v = Math.round(+i.value); i.blur(); if (keep && v !== p.goal && v >= 0 && v <= 100 && await send("projectgoal", `${p.id}|${v}`) !== 200) toast(LOST); await load(); };
   i.onblur = () => save(true); i.onkeydown = e => { if (e.key === "Enter") save(true); if (e.key === "Escape") save(false); };
 });
+function streaks() {
+  const v = days.map(d => focus(d)); let run = 0, best = 0, now = 0; v.forEach(x => { run = x >= 10 ? run + 1 : 0; best = Math.max(best, run); });
+  for (let i = v.length - (v.at(-1) >= 10 ? 1 : 2); i >= 0 && v[i] >= 10; i--) now++; // hoy aún puede completarse
+  return { now, best };
+}
+
 function year() {
   const v = days.map(d => focus(d)), every = D.sessions.map(s => sum(s.parts.map(([a, b]) => b - a)) / 60000);
-  let run = 0, bestRun = 0; v.forEach(x => { run = x >= 10 ? run + 1 : 0; bestRun = Math.max(bestRun, run); });
-  let now = 0; for (let i = v.length - (v.at(-1) >= 10 ? 1 : 2); i >= 0 && v[i] >= 10; i--) now++; // hoy aún puede completarse
+  const { now, best: bestRun } = streaks();
   $("stats").innerHTML = [[dur(sum(v) < 600 ? sum(v) : Math.round(sum(v) / 60) * 60), "en sesión"], [dur(Math.max(0, ...every)), "sesión más larga"], [plural(now, "día", "días"), "racha actual"], [plural(bestRun, "día", "días"), "mejor racha"]].map(([a, b]) => `<div><b>${a}</b><span>${b}</span></div>`).join("");
   const lead = (days[0].date.getDay() + 6) % 7, level = x => x < 10 ? 0 : x < 120 ? 1 : x < 240 ? 2 : x < 360 ? 3 : 4; let month = -1, s = "";
   days.forEach((d, i) => { const c = Math.floor((i + lead) / 7), r = (i + lead) % 7, x = 30 + c * 16, y = 26 + r * 16; if (d.date.getMonth() !== month && r === 0) { month = d.date.getMonth(); s += `<text x="${x - 6}" y="10">${fmt(d.date, { month: "short" })}</text>`; } s += `<circle cx="${x}" cy="${y}" r="6" fill="var(--d${level(v[i])})" data-tip="${fmt(d.date, { weekday: "short", day: "numeric", month: "short" })} · ${v[i] ? dur(v[i]) : "sin sesiones"}"/>`; });
@@ -371,8 +379,13 @@ const LOST = "Rastro no responde. Ciérrala desde su ícono y ábrela otra vez."
 let level = 0, medals = 0;
 function progress() {
   const p = D.progress, won = p.badges.filter(b => b.day), rest = p.badges.filter(b => !b.day);
-  $("level").textContent = `Nivel ${p.level}`; $("xp").textContent = `${num(p.xp)} XP`; $("xpbar").style.width = (p.xp - p.from) / (p.to - p.from) * 100 + "%";
-  $("xpnote").textContent = `Faltan ${num(p.to - p.xp)} XP para el nivel ${p.level + 1}. Esta semana ganaste ${num(p.week)}. Cada minuto en sesión da 1 XP, y las sesiones de 90 min o más dan un 20% extra.`;
+  const at = p.leagues.findLastIndex(l => p.recent >= l.hours), next = p.leagues[at + 1], { now, best } = streaks(), first = days.findIndex(d => d.sessions.length), weeks = first < 0 ? 1 : Math.max(1, (days.length - first) / 7), mean = sum(days.map(d => focus(d))) / weeks, change = mean ? Math.round((p.recent * 60 - mean) / mean * 100) : 0;
+  put("profile", `<div><span>Liga</span><b>${p.leagues[at].name}</b><small>${next ? `${dur((next.hours - p.recent) * 60)} más para ${next.name}` : "La más alta"}</small></div><div><span>Nivel</span><b>${p.level}</b><div class="track"><i style="width:${(p.xp - p.from) / (p.to - p.from) * 100}%"></i></div><small>Faltan ${num(p.to - p.xp)} XP</small></div><div><span>Promedio por semana</span><b>${dur(mean)}</b><small>${weeks > 1 && change ? `Últimos 7 días: ${change > 0 ? "+" : "−"}${Math.abs(change)}%` : "Últimos 7 días: igual"}</small></div><div><span>Racha</span><b>${plural(now, "día", "días")}</b><small>Mejor: ${best}</small></div>`);
+  $("xpnote").textContent = `Tienes ${num(p.xp)} XP y esta semana ganaste ${num(p.week)}. Cada minuto en sesión da 1 XP. Quedarte más tiempo suma hitos, y desde 90 min hay un 20% extra.`;
+  const star = `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 1.500l2.300 8.200L22.500 12l-8.200 2.300L12 22.500l-2.300-8.200L1.500 12l8.200-2.300z"/></svg>`;
+  put("leagues", p.leagues.map((l, i) => `<div class="league ${i === at ? "is" : ""} ${i <= at ? "got" : ""}">${star}<b>${l.name}</b>${l.hours ? `${l.hours} h` : "Inicio"}</div>`).join(""));
+  const top = [...won].sort((a, b) => b.day.localeCompare(a.day) || p.badges.indexOf(b) - p.badges.indexOf(a)).slice(0, 3);
+  put("showcase", top.length ? `<h2 class="sub">Tus logros más recientes</h2><div class="badges">${top.map(b => `<div class="badge won"><b>${b.name}</b>${b.text}<p>${fmt(new Date(b.day + "T00:00"), { day: "numeric", month: "short", year: "numeric" })}</p></div>`).join("")}</div>` : "");
   put("goals", p.challenges.map(c => track(`<span>${esc(c.text)}</span>`, Math.min(c.value, c.target), c.target, c.value >= c.target ? "Cumplido" : `${c.value} de ${c.target}`)).join(""));
   $("won").textContent = `Logros, ${won.length} de ${p.badges.length}`;
   put("badges", won.map(b => `<div class="badge won"><b>${b.name}</b>${b.text}<p>${fmt(new Date(b.day + "T00:00"), { day: "numeric", month: "short", year: "numeric" })}</p></div>`).join("") + rest.map(b => `<div class="badge"><b>${b.name}</b>${b.text}<div class="track"><i class="dim" style="width:${b.value / b.target * 100}%"></i></div>${num(Math.floor(b.value * 10) / 10)} de ${b.target} ${b.unit}</div>`).join(""));
