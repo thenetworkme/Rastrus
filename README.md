@@ -2,8 +2,19 @@
 
 Registra cuánto tiempo usas cada app y con qué ventana, sin grabar la pantalla ni el teclado. No envía nada fuera de tu PC: la ventana usa una dirección local (127.0.0.1) con una clave que cambia cada vez y que se cierra con ella.
 
+## Instalar
+Necesitas Windows 11 o Windows 10 (1809 o posterior) de 64 bits. No hace falta instalar .NET ni ser administrador.
+
+1. Entra en [la última versión](https://github.com/thenetworkme/Rastrus/releases/latest) y descarga `Rastro-<versión>-instalador.exe`. Mientras el repositorio sea privado, solo lo ven las cuentas con acceso.
+2. Ábrelo. Como el instalador no está firmado, Windows puede mostrar «Windows protegió su PC»: pulsa **Más información > Ejecutar de todas formas**.
+3. Elige si Rastro empieza con Windows y termina. Se abre la ventana, y desde entonces lo tienes en el menú Inicio y junto al reloj.
+
+- **Actualizar:** descarga el instalador nuevo y ábrelo encima. Cierra Rastro por ti (si hay una sesión en marcha, la termina y la guarda) y conserva tus datos.
+- **Desinstalar:** Configuración > Aplicaciones > Rastro. Tus datos se quedan en `%LOCALAPPDATA%\Rastro`; borra esa carpeta si no los quieres.
+- La versión instalada aparece al final de tu perfil.
+
 ## Uso
-- Abre `publish\Rastro.exe`. Aparece un ícono en blanco y negro junto al reloj (puede estar en la flecha `^`).
+- Abre **Rastro** desde el menú Inicio. Aparece un ícono en blanco y negro junto al reloj (puede estar en la flecha `^`).
 - **Clic izquierdo:** abre la ventana de Rastro. **Clic derecho:** iniciar o terminar sesión, reporte del mes, pausar el registro, iniciar con Windows, carpeta de datos y salir.
 - **Reporte del mes:** el detalle por títulos y categorías, en un archivo por mes (`reporte-2026-12.html`) que se actualiza cada vez.
 
@@ -84,11 +95,57 @@ En `config.json` puedes excluir apps u ocultar títulos; se aplica en un minuto.
 Brave viene sin títulos porque sus ventanas privadas no se distinguen de las normales. Para guardarlos, quita `"brave"` de `sinTitulo`. Las ventanas InPrivate de Edge sí se detectan.
 
 ## Desarrollo
-Requiere el SDK de .NET 10. La ventana usa WebView2, que ya viene en Windows 11; si falta, se abre en el navegador. Sal de Rastro antes de publicar.
+### Empezar
+Necesitas Windows, [Git](https://git-scm.com) y el [SDK de .NET 10](https://dotnet.microsoft.com/download/dotnet/10.0). Sirve cualquier editor. En PowerShell:
 
+    git clone https://github.com/thenetworkme/Rastrus
+    cd Rastrus
     dotnet run --project tests
-    dotnet publish src -c Release -o publish
+    dotnet run --project src -- --data "$env:TEMP\rastro-dev" --open
 
-`Rastro.exe --data <carpeta>` usa otra carpeta de datos, útil para pruebas.
+Con `--data` trabajas en una carpeta de datos aparte: no toca tus datos reales y puede estar abierta a la vez que tu Rastro instalado. Para ver un cambio, sal de esa copia desde su ícono junto al reloj y vuelve a ejecutar el último comando.
 
+La ventana usa WebView2, que ya viene en Windows 11; si falta, la página se abre en el navegador.
+
+### Cómo está hecho
+C# sin WinForms ni WPF: API de Windows directa, SQLite del propio sistema y una sola página web. Son dos procesos: el principal registra el tiempo y muestra la píldora; el de la ventana se abre solo cuando la usas y le envía las órdenes.
+
+| Archivo | Qué hace |
+| --- | --- |
+| `src/Program.cs` | Arranque, opciones, ícono junto al reloj y órdenes |
+| `src/Tracker.cs`, `src/WindowInfo.cs` | Qué app y ventana está al frente |
+| `src/Session.cs` | Sesiones: pausa, ausencia y cierre |
+| `src/Pill.cs`, `src/Canvas.cs` | La píldora y su panel, y cómo se dibujan |
+| `src/Store.cs` | Base de datos, y las columnas nuevas al actualizar |
+| `src/Progress.cs` | Reglas de XP, niveles, ligas, retos y logros |
+| `src/Summary.cs` | Los datos que recibe la ventana |
+| `src/AppWindow.cs`, `src/Host.cs` | Servidor local de la ventana, y la ventana misma |
+| `src/ventana.html` | Toda la interfaz de la ventana: estilos, marcado y código |
+| `src/Report.cs`, `src/report.html` | Reporte del mes |
+| `tests/Program.cs` | Las pruebas, sin librerías: cada una es un `Test("nombre", …)` |
+
+Un dato nuevo en la ventana suele pasar por `Store.cs` (guardarlo), `Summary.cs` (enviarlo), `ventana.html` (mostrarlo) y `AppWindow.cs` (recibir los cambios).
+
+### Opciones de `Rastro.exe`
+| Opción | Efecto |
+| --- | --- |
+| `--data <carpeta>` | Usa otra carpeta de datos |
+| `--open` | Abre también la ventana |
+| `--report` | Crea el reporte del mes y termina; con `--no-open`, sin mostrarlo |
+| `--quit` | Cierra esta misma copia de Rastro (la usa el instalador) |
+
+### Publicar una versión
+Las versiones siguen `MAYOR.MENOR.PARCHE`: parche para arreglos y menor para funciones nuevas. Mientras empiece por 0, la app está en desarrollo.
+
+1. Cambia `<Version>` en `src/Rastro.csproj` y haz commit.
+2. Crea el instalador desde PowerShell. El script pasa las pruebas, publica la app con .NET incluido y deja `dist\Rastro-<versión>-instalador.exe`. La primera vez descarga Inno Setup dentro de `obj`, sin instalarlo.
+
+       .\instalador\crear.ps1
+
+3. Súbelo con la [CLI de GitHub](https://cli.github.com):
+
+       git push
+       gh release create v0.0.2 dist\Rastro-0.0.2-instalador.exe --title "Rastro 0.0.2" --generate-notes
+
+### Ícono y letra
 El ícono se genera con `maqueta/hacer-iconos.html`: `src/rastro.ico` llega a 256×256, el máximo de Windows, y `maqueta/rastro-1080.png` y `maqueta/rastro.svg` son las versiones grandes. La letra es DM Sans (licencia OFL, en `src/letra/OFL.txt`).
