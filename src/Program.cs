@@ -1,5 +1,7 @@
 using System.Diagnostics;
 using System.Runtime.InteropServices;
+using System.Security.AccessControl;
+using System.Security.Principal;
 using Microsoft.Win32;
 
 namespace Rastro;
@@ -43,7 +45,9 @@ static unsafe class Program
         int d = Array.IndexOf(args, "--data");
         dir = Path.TrimEndingDirectorySeparator(Path.GetFullPath(d >= 0 && d + 1 < args.Length ? args[d + 1]
             : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Rastro")));
+        bool own = d < 0 || !Directory.Exists(dir); // una carpeta ajena que ya existía conserva sus permisos
         Directory.CreateDirectory(dir);
+        if (own) Lock();
 
         if (args.Contains("--report")) // proceso aparte: su memoria se libera al terminar
         {
@@ -95,6 +99,22 @@ static unsafe class Program
         while (Native.GetMessageW(&m, 0, 0, 0) > 0) { Native.TranslateMessage(&m); Native.DispatchMessageW(&m); }
         store.Dispose();
         return 0;
+    }
+
+    /// <summary>Deja la carpeta de datos solo para este usuario (y Windows y los administradores), sin heredar otros permisos.</summary>
+    static void Lock()
+    {
+        try
+        {
+            var folder = new DirectoryInfo(dir);
+            if (folder.GetAccessControl().AreAccessRulesProtected) return;
+            var rules = new DirectorySecurity();
+            rules.SetAccessRuleProtection(true, false);
+            foreach (var who in (SecurityIdentifier[])[WindowsIdentity.GetCurrent().User!, new(WellKnownSidType.LocalSystemSid, null), new(WellKnownSidType.BuiltinAdministratorsSid, null)])
+                rules.AddAccessRule(new(who, FileSystemRights.FullControl, InheritanceFlags.ContainerInherit | InheritanceFlags.ObjectInherit, PropagationFlags.None, AccessControlType.Allow));
+            folder.SetAccessControl(rules);
+        }
+        catch (Exception e) { Log(e); }
     }
 
     /// <summary>Cierra con normalidad los procesos de esta misma copia de Rastro. Devuelve 1 si alguno sigue abierto.</summary>

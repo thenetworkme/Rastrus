@@ -145,9 +145,12 @@ static class AppWindow
             catch (Exception e) { Program.Log(e); }
     }
 
+    /// <summary>La página no puede cargar ni enviar nada fuera de esta dirección local.</summary>
+    const string Policy = "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data: blob:; font-src data:; connect-src 'self'; form-action 'none'; base-uri 'none'; frame-ancestors 'none'";
+
     static async Task Reply(NetworkStream s, int code, string type, byte[] body, string cache = "no-store")
     {
-        await s.WriteAsync(Encoding.ASCII.GetBytes($"HTTP/1.1 {code} X\r\nContent-Type: {type}\r\nContent-Length: {body.Length}\r\nCache-Control: {cache}\r\nX-Content-Type-Options: nosniff\r\nReferrer-Policy: no-referrer\r\nConnection: close\r\n\r\n"));
+        await s.WriteAsync(Encoding.ASCII.GetBytes($"HTTP/1.1 {code} X\r\nContent-Type: {type}\r\nContent-Length: {body.Length}\r\nCache-Control: {cache}\r\nX-Content-Type-Options: nosniff\r\nContent-Security-Policy: {Policy}\r\nReferrer-Policy: no-referrer\r\nConnection: close\r\n\r\n"));
         await s.WriteAsync(body);
     }
 

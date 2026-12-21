@@ -160,7 +160,9 @@ static class WebPage
     {
         try
         {
-            var environment = await CoreWebView2Environment.CreateAsync(null, data);
+            // Sin salida a internet: solo se resuelve la dirección local, y los fallos no se envían a Microsoft.
+            var options = new CoreWebView2EnvironmentOptions("--host-resolver-rules=\"MAP * ~NOTFOUND , EXCLUDE 127.0.0.1\" --disable-background-networking --disable-component-update") { IsCustomCrashReportingEnabled = true };
+            var environment = await CoreWebView2Environment.CreateAsync(null, data, options);
             var made = await environment.CreateCoreWebView2ControllerAsync(window);
             View = made;
             made.DefaultBackgroundColor = System.Drawing.Color.Transparent; // deja ver el fondo Mica
@@ -168,7 +170,7 @@ static class WebPage
             var web = made.CoreWebView2;
             var o = web.Settings;
             o.AreDefaultContextMenusEnabled = o.AreBrowserAcceleratorKeysEnabled = o.AreDevToolsEnabled = o.IsStatusBarEnabled = false;
-            o.IsZoomControlEnabled = o.IsPinchZoomEnabled = o.IsSwipeNavigationEnabled = o.IsGeneralAutofillEnabled = false;
+            o.IsZoomControlEnabled = o.IsPinchZoomEnabled = o.IsSwipeNavigationEnabled = o.IsGeneralAutofillEnabled = o.IsPasswordAutosaveEnabled = o.IsReputationCheckingRequired = false;
             web.NewWindowRequested += (_, e) => // los enlaces del perfil se abren en el navegador
             {
                 e.Handled = true;

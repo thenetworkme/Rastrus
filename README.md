@@ -88,6 +88,11 @@ Agrupan el tiempo del reporte por app o título y no dependen de los proyectos d
 - **Ausencia:** tras 3 min sin teclado ni mouse se descuenta desde tu última actividad, salvo que algo mantenga la pantalla encendida (video, llamada). Esa señal es de todo el sistema: un video de fondo también evita la pausa.
 
 ## Datos y privacidad
+Rastro no tiene servidor, cuentas ni telemetría. Cada PC guarda lo suyo, cada usuario de Windows tiene sus propios datos y nada se sincroniza ni se comparte.
+- **Carpeta cerrada:** solo entran tu usuario, Windows y los administradores del PC.
+- **Ventana sin internet:** solo puede hablar con Rastro, en tu propio PC. Si pulsas un enlace de tu perfil, se abre en tu navegador.
+- **Instalador:** no contiene datos de nadie; cada instalación empieza vacía.
+
 Todo está en `%LOCALAPPDATA%\Rastro`, sin cifrar: `rastro.db`, `iconos`, `fotos` (las del feed), `reporte-AAAA-MM.html`, `config.json`, `ventana` (archivos internos de WebView2) y `errores.log` si hubo fallos. Para borrar todo, sal de la app y elimina la carpeta.
 
 En `config.json` puedes excluir apps u ocultar títulos; se aplica en un minuto. Si el archivo tiene un error, no se guarda ningún título hasta que lo corrijas.
@@ -145,7 +150,7 @@ Las versiones siguen `MAYOR.MENOR.PARCHE`: parche para arreglos y menor para fun
 3. Súbelo con la [CLI de GitHub](https://cli.github.com):
 
        git push
-       gh release create v0.0.2 dist\Rastro-0.0.2-instalador.exe --title "Rastro 0.0.2" --generate-notes
+       gh release create v<versión> dist\Rastro-<versión>-instalador.exe --title "Rastro <versión>" --generate-notes
 
 ### Ícono y letra
 El ícono se genera con `maqueta/hacer-iconos.html`: `src/rastro.ico` llega a 256×256, el máximo de Windows, y `maqueta/rastro-1080.png` y `maqueta/rastro.svg` son las versiones grandes. La letra es DM Sans (licencia OFL, en `src/letra/OFL.txt`).
