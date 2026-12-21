@@ -23,8 +23,9 @@ No tienen página propia: el proyecto es un dato de cada sesión.
 - **En la ventana:** pulsa el nombre del proyecto junto al botón de la sesión, o en cualquier sesión de Análisis > **Sesiones** para corregir una pasada. El menú busca, crea, renombra y quita. Renombrar también cambia las sesiones pasadas. Quitar solo lo saca de la lista: sus horas se conservan y puedes recuperarlo escribiendo su nombre.
 
 ## Tareas
-- Hay una sola lista: lo que no completes sigue pendiente en la siguiente sesión.
-- **En la píldora:** con una sesión en marcha, abre la flecha y anótala en **Sesión** o en **Tareas**. Enter guarda y deja escribir otra; Esc termina. Solo mientras escribes la píldora toma el teclado; después lo devuelve a tu app. Muestra hasta 10.
+- Lo que no completes sigue pendiente en la siguiente sesión. Cada tarea puede tener un proyecto, y los filtros de arriba muestran solo los de uno.
+- Una tarea anotada en la píldora va al proyecto del filtro o, si ves todas, al de la sesión.
+- **En la píldora:** con una sesión en marcha, abre la flecha y anótala en **Sesión** o en **Tareas**. Enter guarda y deja escribir otra; Esc termina. Solo mientras escribes la píldora toma el teclado; después lo devuelve a tu app. Muestra hasta 5, y aparte las hechas en la sesión.
 - **En la ventana:** en **Tareas** están todas, más las completadas de los últimos 7 días. Solo se borran las pendientes, porque las completadas cuentan para retos y logros.
 
 ## Progreso

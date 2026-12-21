@@ -79,6 +79,7 @@ public static class Summary
                 w.WriteNumber("id", t.Id);
                 w.WriteString("text", t.Text);
                 w.WriteNumber("done", t.Done);
+                w.WriteString("project", t.Project);
                 w.WriteEndObject();
             }
             w.WriteEndArray();

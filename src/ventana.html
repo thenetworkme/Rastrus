@@ -106,6 +106,8 @@ summary .chev { width: 16px; color: var(--ink3); transition: transform .2s; } de
 .item .choose { flex: 1; min-width: 0; height: 36px; display: flex; align-items: center; gap: 9px; padding: 0 9px; text-align: left; } .item .choose span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .item small { color: var(--ink2); font-size: 13px; } .item .ico { width: 16px; height: 16px; flex: none; } .item .choose .ico { stroke-width: 2.2; } .item .off { visibility: hidden; }
 .item .drop { display: none; padding: 8px 7px; } .item:hover .drop, .item:focus-within .drop { display: block; } .item:hover small, .item:focus-within small { display: none; }
 .gap { height: 18px; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; } .chips button { height: 34px; padding: 0 14px; border-radius: 99px; background: var(--card); color: var(--ink2); } .chips button:hover { background: var(--raise); color: var(--ink); } .chips button[aria-pressed=true] { background: var(--ink); color: var(--page); }
+.add .pick { height: 52px; border-radius: 16px; background: var(--card); padding: 0 12px 0 16px; margin: 0; color: var(--ink2); flex: none; } .task .pick { color: var(--ink2); font-size: 14px; flex: none; margin-left: 10px; }
 .xp { height: 10px; margin: 22px 0 12px; } .note { color: var(--ink2); margin: 0 0 30px; } .goals .line { grid-template-columns: minmax(0, 1.5fr) 1fr 92px; padding: 14px 0; } .goals .line + .line { border-top: 1px solid var(--line); } .goals .who span { white-space: normal; }
 .badges { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; } .badge { background: var(--card); border-radius: 20px; padding: 20px; color: var(--ink2); font-size: 14px; } .badge b { display: block; color: var(--ink2); font-size: 18px; font-weight: 500; letter-spacing: -.02em; } .badge .track { margin: 18px 0 8px; } .badge.won { background: var(--ink); color: var(--d1); } .badge.won b { color: var(--page); } .badge.won p { margin: 18px 0 0; } .badge.won { color: light-dark(#c3c4be, #4c4d4c); }
 .sample { max-width: 940px; margin: 26px auto 0; color: var(--ink3); font-size: 13px; }
@@ -140,8 +142,8 @@ summary .chev { width: 16px; color: var(--ink3); transition: transform .2s; } de
   </div>
   <div class="view" id="tasks" hidden>
     <div class="top"><h1>Tareas</h1></div>
-    <form class="add" id="add"><input id="task" maxlength="120" autocomplete="off" placeholder="¿Qué vas a hacer?" aria-label="Nueva tarea"><button class="go">Añadir</button></form>
-    <div id="tasklist"></div>
+    <form class="add" id="add"><input id="task" maxlength="120" autocomplete="off" placeholder="¿Qué vas a hacer?" aria-label="Nueva tarea"><span id="addpick" style="display:contents"></span><button class="go">Añadir</button></form>
+    <div class="chips" id="filters"></div><div id="tasklist"></div>
   </div>
   <div class="view" id="progress" hidden>
     <div class="top"><h1>Progreso</h1></div>
@@ -280,21 +282,27 @@ function year() {
 /* ---------- Tareas y progreso ---------- */
 const CHECK = P('<path d="m5 12.5 4.5 4.5L19 7.5"/>'), num = x => x.toLocaleString("es", { maximumFractionDigits: 1, useGrouping: "always" });
 const put = (id, html) => { if ($(id).was !== html) $(id).innerHTML = $(id).was = html; }; // sin cambios no se toca, para no perder el foco
+let filter = null, taskProject = ""; // filter: proyecto que se ve; null: todas
 function taskList() {
-  const todo = D.tasks.filter(t => !t.done), did = D.tasks.filter(t => t.done).sort((a, b) => b.done - a.done);
+  const recent = new Date(today); recent.setDate(recent.getDate() - 6);
+  const all = D.tasks.filter(t => !t.done || t.done >= +recent), names = [...new Set([...D.projects.map(p => p.name), ...all.map(t => t.project)])].filter(Boolean);
+  if (filter && !names.includes(filter)) filter = null; if (taskProject && !names.includes(taskProject)) taskProject = "";
+  const count = p => all.filter(t => !t.done && (p === null || t.project === p)).length, chip = (p, label) => `<button data-filter="${p === null ? "" : esc("=" + p)}" aria-pressed="${filter === p}">${label}${count(p) ? " " + count(p) : ""}</button>`;
+  put("filters", names.length ? chip(null, "Todas") + chip("", "Sin proyecto") + names.map(n => chip(n, esc(n))).join("") : ""); put("addpick", picker(0, taskProject, "new"));
+  const seen = all.filter(t => filter === null || t.project === filter), todo = seen.filter(t => !t.done), did = seen.filter(t => t.done).sort((a, b) => b.done - a.done);
   const when = t => { const d = new Date(t); return d >= today ? hm(d.getHours() * 60 + d.getMinutes()) : fmt(d, { weekday: "short", day: "numeric" }); };
-  const row = t => `<div class="task ${t.done ? "did" : ""}"><button class="check" data-task="${t.done ? "taskundo" : "taskdone"}" data-id="${t.id}" aria-label="${t.done ? "Reabrir" : "Completar"}: ${esc(t.text)}"><i>${CHECK}</i><span>${esc(t.text)}</span></button>${t.done ? `<time>${when(t.done)}</time>` : `<button class="drop" data-task="taskdel" data-id="${t.id}" aria-label="Borrar: ${esc(t.text)}" title="Borrar">${P('<path d="M7 7l10 10M17 7 7 17"/>')}</button>`}</div>`;
-  put("tasklist", `<div class="card">${todo.map(row).join("") || `<p style="color:var(--ink2)">No tienes tareas pendientes. Lo que anotes aquí también aparece en la píldora durante la sesión.</p>`}</div>` + (did.length ? `<h2 class="sub">Completadas en los últimos 7 días</h2><div class="card">${did.map(row).join("")}</div>` : ""));
+  const row = t => `<div class="task ${t.done ? "did" : ""}"><button class="check" data-task="${t.done ? "taskundo" : "taskdone"}" data-id="${t.id}" aria-label="${t.done ? "Reabrir" : "Completar"}: ${esc(t.text)}"><i>${CHECK}</i><span>${esc(t.text)}</span></button>${picker(t.id, t.project, "task")}${t.done ? `<time>${when(t.done)}</time>` : `<button class="drop" data-task="taskdel" data-id="${t.id}" aria-label="Borrar: ${esc(t.text)}" title="Borrar">${P('<path d="M7 7l10 10M17 7 7 17"/>')}</button>`}</div>`;
+  put("tasklist", `<div class="card">${todo.map(row).join("") || `<p style="color:var(--ink2)">${filter === null ? "No tienes tareas pendientes." : "No hay tareas pendientes en este filtro."} Lo que anotes aquí también aparece en la píldora durante la sesión.</p>`}</div>` + (did.length ? `<h2 class="sub">Completadas en los últimos 7 días</h2><div class="card">${did.map(row).join("")}</div>` : ""));
 }
 /* ---------- Proyectos: un menú junto a la sesión en curso y en cada sesión pasada ---------- */
 const DOWN = P('<path d="m6 9 6 6 6-6"/>'), PEN = P('<path d="m14.5 6 3.5 3.5L8.5 19H5v-3.5z"/>'), CROSS = P('<path d="M7 7l10 10M17 7 7 17"/>');
-let nextProject = "", menu = null; // menu: { id de sesión (0: la próxima), project, x, y, editing }
-const picker = (id, project) => `<button class="pick" data-pick="${id}" data-project="${esc(project)}" aria-haspopup="true" title="Cambiar proyecto"><span>${named(project)}</span>${DOWN}</button>`;
+let nextProject = "", menu = null; // menu: { kind, id, project, editing }. kind: session (id 0: la próxima), task o new (la tarea que se va a añadir)
+const picker = (id, project, kind = "session") => `<button class="pick" data-pick="${id}" data-for="${kind}" data-project="${esc(project)}" aria-haspopup="true" title="Cambiar proyecto"><span>${named(project)}</span>${DOWN}</button>`;
 const same = (a, b) => a.localeCompare(b, "es", { sensitivity: "accent" }) === 0;
 function closeMenu() { if (!menu) return; menu = null; $("menu").hidden = true; document.querySelectorAll(".pick[aria-expanded]").forEach(b => b.removeAttribute("aria-expanded")); }
 function openMenu(b) {
   const again = b.getAttribute("aria-expanded"); closeMenu(); if (again) return;
-  const r = b.getBoundingClientRect(); menu = { id: +b.dataset.pick, project: b.dataset.project, editing: 0 }; b.setAttribute("aria-expanded", "true");
+  const r = b.getBoundingClientRect(); menu = { kind: b.dataset.for, id: +b.dataset.pick, project: b.dataset.project, editing: 0 }; b.setAttribute("aria-expanded", "true");
   const box = $("menu"); box.innerHTML = '<input maxlength="40" autocomplete="off" placeholder="Buscar o crear proyecto" aria-label="Buscar o crear proyecto"><div class="list"></div>'; box.hidden = false; items();
   box.style.left = Math.max(8, Math.min(r.left, innerWidth - 298)) + "px"; const high = box.offsetHeight; box.style.top = (r.bottom + 6 + high > innerHeight - 8 ? Math.max(8, r.top - 6 - high) : r.bottom + 6) + "px";
   const i = box.firstChild; i.focus(); i.oninput = items; i.onkeydown = e => { if (e.key === "Enter") { const q = i.value.trim(); if (q) $("menu").querySelector("[data-choose]")?.click(); else closeMenu(); } };
@@ -311,9 +319,9 @@ function items() {
 }
 async function choose(name) {
   const m = menu; closeMenu(); if (!m || name === m.project) return;
-  if (m.id) { await project("assign", m.id + "|" + name); return; }
+  if (m.id) { await project(m.kind === "task" ? "taskproject" : "assign", m.id + "|" + name); return; }
   if (name && !D.projects.some(p => p.name === name) && !await project("projectadd", name)) return;
-  nextProject = name; liveBox();
+  if (m.kind === "new") { taskProject = name; taskList(); $("task").focus(); } else { nextProject = name; liveBox(); }
 }
 async function project(cmd, body) {
   const code = await send(cmd, body); if (code === 200) { await load(); return true; }
@@ -327,7 +335,7 @@ $("menu").onclick = async e => {
   menu.editing = p.id; items(); const i = $("rename"); i.focus(); i.select(); let end = false;
   const done = async save => {
     if (end) return; end = true; const name = i.value.trim(); if (menu) menu.editing = 0;
-    if (save && name && name !== p.name && await project("projectname", p.id + "|" + name)) { if (nextProject === p.name) nextProject = name; if (menu?.project === p.name) menu.project = name; liveBox(); }
+    if (save && name && name !== p.name && await project("projectname", p.id + "|" + name)) { if (nextProject === p.name) nextProject = name; if (taskProject === p.name) taskProject = name; if (filter === p.name) filter = name; taskList(); if (menu?.project === p.name) menu.project = name; liveBox(); }
     if (menu) items();
   };
   i.onblur = () => done(true); i.onkeydown = e => { if (e.key === "Enter") done(true); if (e.key === "Escape") { e.stopPropagation(); done(false); } };
@@ -347,7 +355,8 @@ function progress() {
   level = p.level; medals = won.length;
 }
 async function task(cmd, body) { if (await send(cmd, body) !== 200) { toast("Rastro no responde. Ciérrala desde su ícono y ábrela otra vez."); return false; } await load(); return true; }
-$("add").onsubmit = async e => { e.preventDefault(); const i = $("task"), text = i.value.trim(); if (!text) return; i.value = ""; if (!await task("taskadd", text) && !i.value) i.value = text; i.focus(); };
+$("add").onsubmit = async e => { e.preventDefault(); const i = $("task"), text = i.value.trim(); if (!text) return; i.value = ""; if (!await task("taskadd", taskProject + "\n" + text) && !i.value) i.value = text; i.focus(); };
+$("filters").onclick = e => { const b = e.target.closest("[data-filter]"); if (!b) return; filter = b.dataset.filter ? b.dataset.filter.slice(1) : null; taskProject = filter || ""; taskList(); };
 $("tasklist").onclick = e => { const b = e.target.closest("[data-task]"); if (b) task(b.dataset.task, b.dataset.id); };
 
 /* ---------- Sesión en curso y conexión con Rastro ---------- */

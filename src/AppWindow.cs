@@ -171,14 +171,14 @@ static class AppWindow
                 lock (gate) store.Set("theme", body);
                 Host.SetTheme(body == "dark");
                 return 200;
-            case "start" or "assign" or "taskadd" or "taskdone" or "taskundo" or "taskdel" or "projectadd" or "projectname" or "projectdel" when body.Length > 400: return 400;
-            case "start" or "stop" or "pause" or "resume" or "taskadd" or "taskdone" or "taskundo" or "taskdel" or "assign" or "projectadd" or "projectname" or "projectdel":
+            case "start" or "assign" or "taskproject" or "taskadd" or "taskdone" or "taskundo" or "taskdel" or "projectadd" or "projectname" or "projectdel" when body.Length > 400: return 400;
+            case "start" or "stop" or "pause" or "resume" or "taskadd" or "taskdone" or "taskundo" or "taskdel" or "taskproject" or "assign" or "projectadd" or "projectname" or "projectdel":
                 nint main = Native.FindWindowW(Program.Class, dir.ToLowerInvariant());
                 if (main == 0) return 503;
                 string text = path + "|" + body;
-                fixed (char* p = text)
+                fixed (char* chars = text)
                 {
-                    var c = new Native.COPYDATASTRUCT { data = 1, size = (uint)text.Length * 2, ptr = (nint)p };
+                    var c = new Native.COPYDATASTRUCT { data = 1, size = (uint)text.Length * 2, ptr = (nint)chars };
                     nint result;
                     if (Native.SendMessageTimeoutW(main, Native.WM_COPYDATA, 0, (nint)(&c), 2, 5000, &result) == 0) return 503;
                     return result switch { 1 => 200, 2 => 202, 3 => 409, _ => 503 }; // 0: versión anterior

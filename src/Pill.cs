@@ -10,7 +10,9 @@ sealed unsafe class Pill
     const string Class = "RastroPildora";
     const uint Glass = 0xF2282929, Panel = 0xF82A2B2B, Card = 0xFF1B1C1C, Border = 0x24FFFFFF, Ink = 0xFFF7F7F5, Ink2 = 0xFFA6A7A3, Ink3 = 0xFF747571, Soft = 0x18FFFFFF, SoftHover = 0x30FFFFFF, Dark = 0xFF161717, Live = 0xFF58A6F7, Track = 0x22FFFFFF;
     const float Wide = 400, Short = 226, Idle = 158, High = 42, Margin = 8;
-    const int HideAfter = 6_000, Clock = 1, Hide = 2, Slide = 3, MaxTasks = 10;
+    const int HideAfter = 6_000, Clock = 1, Hide = 2, Slide = 3, MaxTasks = 5;
+    const int SessionTab = 0, TasksTab = 1;
+    const string All = "\n"; // filtro "Todas"; no puede ser el nombre de un proyecto
 
     static Pill self = null!;
 
@@ -24,7 +26,9 @@ sealed unsafe class Pill
     readonly Dictionary<long, nint> images = [];
     readonly List<(float x, float y, float w, float h, string cmd, string arg)> hits = [];
     double focus; // parte del tiempo de hoy que fue en sesión
-    bool onTasks, choosing; // pestaña de tareas; proyectos desplegados
+    int tab;
+    string? filter; // proyecto cuyas tareas se ven; null: todas
+    bool choosing, showDone; // proyectos y completadas desplegados
     List<AppShare> shares = [];
     List<TaskRow> tasks = [];
     string[] chips = [];
@@ -110,7 +114,8 @@ sealed unsafe class Pill
             case '\r' when draft.Trim().Length > 0:
                 string text = draft;
                 draft = "";
-                act(field, text); // las tareas siguen abiertas para anotar otra
+                // Las tareas siguen abiertas para anotar otra. Una tarea va al proyecto que se está viendo o al de la sesión.
+                act(field, field == "taskadd" ? (tab == TasksTab && filter != null ? filter : session.Project) + "\n" + text : text);
                 if (field != "taskadd") { choosing = false; StopTyping(); }
                 return;
             case '\r': StopTyping(); return;
@@ -195,9 +200,25 @@ sealed unsafe class Pill
 
         // Primero se calcula el alto: las etiquetas de proyecto y las tareas ocupan varias filas.
         bool naming = field == "projectnew" && (typing || draft.Length > 0);
-        var rows = new List<(string name, float x, float y, float w)>();
+        var rows = new List<(string? name, float x, float y, float w)>();
         float chipsHigh = 0, newX = 0, newY = 0, newW = 0;
-        if (open && !onTasks && choosing)
+        if (open && tab == TasksTab)
+        {
+            string[] with = [.. tasks.Where(t => t.Done == 0 && t.Project.Length > 0).Select(t => t.Project).Distinct()];
+            if (filter is { Length: > 0 } && !with.Contains(filter) && !(typing || draft.Length > 0)) filter = null; // ya no le queda ninguna
+            using var probe = new Canvas(1, 1);
+            float cx = Left, cy = 0;
+            foreach (string? p in (string?[])[null, "", .. with])
+            {
+                float cw = Math.Min(180, probe.Measure(p == null ? "Todas" : Label(p), 13.5f) + 26);
+                if (cx + cw > Wide - Left) { cx = Left; cy += 38; }
+                if (cy > 38) break; // dos filas como máximo
+                rows.Add((p, cx, cy, cw));
+                cx += cw + 6;
+            }
+            chipsHigh = rows[^1].y + 32 + Gap;
+        }
+        if (open && tab == SessionTab && choosing)
         {
             chips = projects();
             using var probe = new Canvas(1, 1);
@@ -214,13 +235,17 @@ sealed unsafe class Pill
             (newX, newY) = (cx, cy);
             chipsHigh = cy + Input + 16;
         }
-        // Si no caben todas, primero se quitan las completadas.
-        var listed = tasks.Count > MaxTasks ? [.. tasks.Where(t => t.Done == 0).Take(MaxTasks)] : tasks;
-        int pending = tasks.Count(t => t.Done == 0), more = pending - listed.Count(t => t.Done == 0);
+        var shown = tasks.Where(t => t.Done == 0 && (filter == null || t.Project == filter)).ToList();
+        var listed = shown.Take(MaxTasks).ToList();
+        var done = tasks.Where(t => t.Done != 0).OrderBy(t => t.Done).ToList();
+        int pending = tasks.Count(t => t.Done == 0), more = shown.Count - listed.Count;
+        if (done.Count == 0) showDone = false;
+        float High2(TaskRow t) => filter == null && t.Project.Length > 0 ? 48 : Row; // con el proyecto debajo
         string? next = tasks.Find(t => t.Done == 0)?.Text;
         float useHigh = 70 + Math.Max(1, shares.Count) * 30 + 8, taskHigh = (next == null ? 44 : 70) + 8 + Input + 6, projectHigh = 60 + chipsHigh, soundHigh = 60;
-        float listHigh = 48 + listed.Count * Row + 8 + Input + 8 + (more > 0 ? 28 : 0);
-        float h = !open ? High : Top0 + 12 + (onTasks ? listHigh : useHigh + taskHigh + projectHigh + soundHigh + Gap * 3);
+        float listHigh = 8 + (listed.Count == 0 ? 36 : listed.Sum(High2)) + 4 + Input + 8 + (more > 0 ? 28 : 0);
+        float doneHigh = 44 + (showDone ? done.TakeLast(MaxTasks).Sum(High2) + 8 : 0);
+        float h = !open ? High : Top0 + 12 + (tab == TasksTab ? chipsHigh + listHigh + doneHigh + Gap : useHigh + taskHigh + projectHigh + soundHigh + Gap * 3);
         float w = open ? Wide : Short;
 
         hits.Clear();
@@ -252,6 +277,21 @@ sealed unsafe class Pill
                 Stroke(Ink, 3 * u, m + 3.2f * u, n - 4.5f * u, m + 3.2f * u, n + 4.5f * u);
             }
             else c.Triangle(Ink, (m - 4 * u) * s, (n - 6 * u) * s, (m - 4 * u) * s, (n + 6 * u) * s, (m + 6.5f * u) * s, n * s);
+        }
+
+        float TaskLine(TaskRow t, float y)
+        {
+            const float Tx = Pad + 30, Tw = Wide - Pad - Tx;
+            bool did = t.Done != 0;
+            float high = High2(t);
+            Hit(Left + 6, y, Inner - 12, high, did ? "taskundo" : "taskdone", t.Id.ToString());
+            if (Over()) Box(Left + 6, y, Inner - 12, high, 10, Soft);
+            c.Round(Pad * s, (y + 7) * s, 18 * s, 18 * s, 9 * s, did ? Ink : 0, did ? Ink : Ink3, 1.5f * s);
+            if (did) Stroke(Dark, 1.8f, Pad + 5, y + 16.3f, Pad + 8, y + 19.3f, Pad + 13.5f, y + 13);
+            Text(t.Text, Tx, y + 5, Tw, 14.5f, did ? Ink3 : Ink);
+            if (did) Stroke(Ink3, 1.2f, Tx, y + 16.5f, Tx + Math.Min(Tw, c.Measure(t.Text, 14.5f * s) / s), y + 16.5f);
+            if (high > Row) Text(t.Project, Tx, y + 23, Tw, 12.5f, Ink3);
+            return high;
         }
 
         c.Round(x0 * s + .5f, .5f, Short * s - 1, High * s - 1, High * s / 2, Glass, Border);
@@ -308,33 +348,40 @@ sealed unsafe class Pill
             Box(Left, 172, Inner, 46, 15, Card);
             for (int i = 0; i < 2; i++)
             {
-                bool chosen = onTasks == (i == 1);
+                bool chosen = tab == i;
                 float tx = Left + 4 + i * (Inner - 8) / 2, tw = (Inner - 8) / 2;
-                Hit(tx, 176, tw, 38, "tab", i == 1 ? "tasks" : "");
+                Hit(tx, 176, tw, 38, "tab", i.ToString());
                 if (chosen) Box(tx, 176, tw, 38, 12, SoftHover);
                 Text(i == 0 ? "Sesión" : pending > 0 ? $"Tareas  {pending}" : "Tareas", tx, 184, tw, 14.5f, chosen || Over() ? Ink : Ink2, 1, chosen);
             }
 
             float y = Top0;
-            if (onTasks)
+            if (tab == TasksTab)
             {
-                Box(Left, y, Inner, listHigh, 18, Card);
-                Text(pending == 0 ? "Nada pendiente" : pending == 1 ? "1 pendiente" : $"{pending} pendientes", Pad, y + 14, 300, 16.5f, Ink);
-                float ty = y + 48;
-                foreach (var t in listed)
+                foreach (var (name, x, dy, cw) in rows)
                 {
-                    bool done = t.Done != 0;
-                    Hit(Left + 6, ty, Inner - 12, Row, done ? "taskundo" : "taskdone", t.Id.ToString());
-                    if (Over()) Box(Left + 6, ty, Inner - 12, Row, 10, Soft);
-                    c.Round(Pad * s, (ty + 7) * s, 18 * s, 18 * s, 9 * s, done ? Ink : 0, done ? Ink : Ink3, 1.5f * s);
-                    if (done) Stroke(Dark, 1.8f, Pad + 5, ty + 16.3f, Pad + 8, ty + 19.3f, Pad + 13.5f, ty + 13);
-                    const float Tx = Pad + 30, Tw = Wide - Pad - Tx;
-                    Text(t.Text, Tx, ty + 5, Tw, 14.5f, done ? Ink3 : Ink);
-                    if (done) Stroke(Ink3, 1.2f, Tx, ty + 16.5f, Tx + Math.Min(Tw, c.Measure(t.Text, 14.5f * s) / s), ty + 16.5f);
-                    ty += Row;
+                    bool chosen = name == filter;
+                    Hit(x, y + dy, cw, 32, "filter", name ?? All);
+                    Box(x, y + dy, cw, 32, 16, chosen ? Ink : Over() ? SoftHover : Card);
+                    Text(name == null ? "Todas" : Label(name), x + 8, y + dy + 5, cw - 16, 13.5f, chosen ? Dark : Ink2, 1);
                 }
-                if (more > 0) { Text($"y {more} más en la ventana", Pad, ty + 3, 300, 14, Ink3); ty += 28; }
-                Field("taskadd", Left + 6, ty + 8, Inner - 12, 12, "Añadir tarea", "Escribe y pulsa Enter", true);
+                y += chipsHigh;
+
+                Box(Left, y, Inner, listHigh, 18, Card);
+                float ty = y + 8;
+                if (listed.Count == 0) { Text("Nada pendiente aquí.", Pad, ty + 6, 300, 14.5f, Ink3); ty += 36; }
+                foreach (var t in listed) ty += TaskLine(t, ty);
+                if (more > 0) { Text($"y {more} más en la ventana", Pad + 30, ty + 2, 300, 14, Ink3); ty += 28; }
+                Field("taskadd", Left + 6, ty + 4, Inner - 12, 12, filter is { Length: > 0 } ? $"Añadir a {filter}" : "Añadir tarea", "Escribe y pulsa Enter", true);
+                y += listHigh + Gap;
+
+                Box(Left, y, Inner, doneHigh, 18, Card);
+                if (done.Count > 0) Hit(Left, y, Inner, 44, "showdone");
+                Text("Hechas en esta sesión", Pad, y + 11, 240, 14.5f, done.Count > 0 ? Ink : Ink2);
+                Text(done.Count.ToString(), 250, y + 11, 100, 14.5f, Ink2, 2);
+                if (done.Count > 0) Chevron(364, y + 22, showDone);
+                float dy2 = y + 44;
+                if (showDone) foreach (var t in done.TakeLast(MaxTasks)) dy2 += TaskLine(t, dy2);
             }
             else
             {
@@ -356,7 +403,7 @@ sealed unsafe class Pill
                 y += useHigh + Gap;
 
                 Box(Left, y, Inner, taskHigh, 18, Card);
-                Hit(Left, y, Inner, taskHigh - Input - 12, "tab", "tasks");
+                Hit(Left, y, Inner, taskHigh - Input - 12, "tab", "1");
                 Text(pending == 0 ? "Sin tareas pendientes" : pending == 1 ? "Tareas: 1 pendiente" : $"Tareas: {pending} pendientes", Pad, y + 12, 300, 16, Ink);
                 Chevron(364, y + 23, false);
                 if (next != null) Text($"Siguiente: {next}", Pad, y + 38, Wide - Pad * 2, 14, Ink2);
@@ -374,9 +421,9 @@ sealed unsafe class Pill
                 {
                     bool chosen = name == session.Project;
                     float cy = y + 60 + dy;
-                    Hit(x, cy, cw, Input, "project", name);
+                    Hit(x, cy, cw, Input, "project", name!);
                     Box(x, cy, cw, Input, 17, chosen ? Ink : Over() ? SoftHover : Soft);
-                    Text(Label(name), x + 8, cy + 6, cw - 16, 14, chosen ? Dark : Ink2, 1);
+                    Text(Label(name!), x + 8, cy + 6, cw - 16, 14, chosen ? Dark : Ink2, 1);
                 }
                 if (choosing) Field("projectnew", newX, y + 60 + newY, newW, 17, "+  Nuevo", "Nombre y Enter");
                 y += projectHigh + Gap;
@@ -535,8 +582,10 @@ sealed unsafe class Pill
                     p.pressed = -1;
                     if (i < 0) return 0;
                     var (_, _, _, _, cmd, arg) = p.hits[i];
-                    if (cmd == "open") { p.open = !p.open; p.onTasks = p.choosing = false; p.hover = -1; p.Refresh(); }
-                    else if (cmd == "tab") { p.StopTyping(); p.onTasks = arg.Length > 0; p.hover = -1; p.Update(); }
+                    if (cmd == "open") { p.open = !p.open; p.tab = SessionTab; p.choosing = p.showDone = false; p.filter = null; p.hover = -1; p.Refresh(); }
+                    else if (cmd == "filter") { p.filter = arg == All ? null : arg; p.Update(); }
+                    else if (cmd == "showdone") { p.showDone = !p.showDone; p.Update(); }
+                    else if (cmd == "tab") { p.StopTyping(); p.tab = int.Parse(arg); p.hover = -1; p.Update(); }
                     else if (cmd == "choose") { p.StopTyping(); p.choosing = !p.choosing; p.Update(); }
                     else if (cmd == "project") { p.choosing = false; p.act(cmd, arg); }
                     else if (cmd == "type") p.Type(arg);

@@ -1,7 +1,7 @@
 namespace Rastro;
 
 /// <summary>Done: cuándo se completó, o 0.</summary>
-public sealed record TaskRow(long Id, string Text, long Done);
+public sealed record TaskRow(long Id, string Text, long Done, string Project);
 
 public sealed record SessionRow(long Id, string Project, long Start, SessionState State, List<(long start, long end)> Parts);
 
@@ -34,9 +34,16 @@ public sealed unsafe class Store : ISink, ISessionSink, IDisposable
         Run("CREATE TABLE IF NOT EXISTS token(id INTEGER PRIMARY KEY, day INTEGER NOT NULL, model TEXT NOT NULL, folder TEXT NOT NULL, fresh INTEGER NOT NULL, output INTEGER NOT NULL, cached INTEGER NOT NULL)");
         Run("CREATE TABLE IF NOT EXISTS token_file(path TEXT PRIMARY KEY, offset INTEGER NOT NULL) WITHOUT ROWID");
         Run("CREATE TABLE IF NOT EXISTS setting(key TEXT PRIMARY KEY, value TEXT NOT NULL) WITHOUT ROWID");
-        long path = 0;
-        Query("SELECT count(*) FROM pragma_table_info('app') WHERE name='path'", s => path = Int(s, 0));
-        if (path == 0) Run("ALTER TABLE app ADD COLUMN path TEXT NOT NULL DEFAULT ''");
+        Column("app", "path", "TEXT NOT NULL DEFAULT ''");
+        Column("task", "project", "TEXT NOT NULL DEFAULT ''");
+    }
+
+    /// <summary>Añade una columna a una base creada por una versión anterior.</summary>
+    void Column(string table, string name, string type)
+    {
+        long found = 0;
+        Query($"SELECT count(*) FROM pragma_table_info('{table}') WHERE name='{name}'", s => found = Int(s, 0));
+        if (found == 0) Run($"ALTER TABLE {table} ADD COLUMN {name} {type}");
     }
 
     public long Open(AppId app, string title, long start)
@@ -177,7 +184,7 @@ public sealed unsafe class Store : ISink, ISessionSink, IDisposable
         return (name, true);
     }
 
-    /// <summary>También cambia sus sesiones. Devuelve el nombre anterior, o null si el nuevo ya lo usa otro o no existe el proyecto.</summary>
+    /// <summary>También cambia sus sesiones y tareas. Devuelve el nombre anterior, o null si el nuevo ya lo usa otro o no existe el proyecto.</summary>
     public string? RenameProject(long id, string name)
     {
         string? old = Projects().Where(p => p.id == id).Select(p => p.name).FirstOrDefault();
@@ -187,6 +194,7 @@ public sealed unsafe class Store : ISink, ISessionSink, IDisposable
         {
             Run("UPDATE project SET name=? WHERE id=?", name, id);
             Run("UPDATE session SET project=? WHERE project=?", name, old);
+            Run("UPDATE task SET project=? WHERE project=?", name, old);
             Run("COMMIT");
         }
         catch { Run("ROLLBACK"); throw; }
@@ -198,7 +206,7 @@ public sealed unsafe class Store : ISink, ISessionSink, IDisposable
     List<string> UsedProjects()
     {
         var r = new List<string>();
-        Query("SELECT DISTINCT project FROM session WHERE project<>''", s => r.Add(Text(s, 0)));
+        Query("SELECT project FROM session WHERE project<>'' UNION SELECT project FROM task WHERE project<>''", s => r.Add(Text(s, 0)));
         return r;
     }
 
@@ -239,7 +247,8 @@ public sealed unsafe class Store : ISink, ISessionSink, IDisposable
 
     // --- Tareas ---
 
-    public void AddTask(string text) => Run("INSERT INTO task(text) VALUES(?)", text);
+    public void AddTask(string text, string project = "") => Run("INSERT INTO task(text,project) VALUES(?,?)", text, project);
+    public void SetTaskProject(long id, string project) => Run("UPDATE task SET project=? WHERE id=?", project, id);
     /// <summary>session: en cuál se completó, o 0.</summary>
     public void FinishTask(long id, long at, long session) => Run("UPDATE task SET done_utc=?,session_id=? WHERE id=? AND done_utc=0", at, session, id);
     public void ReopenTask(long id) => Run("UPDATE task SET done_utc=0,session_id=0 WHERE id=?", id);
@@ -250,7 +259,7 @@ public sealed unsafe class Store : ISink, ISessionSink, IDisposable
     public List<TaskRow> Tasks(long session, long since = long.MaxValue)
     {
         var r = new List<TaskRow>();
-        Query("SELECT id,text,done_utc FROM task WHERE done_utc=0 OR (session_id<>0 AND session_id=?) OR done_utc>=? ORDER BY id", s => r.Add(new(Int(s, 0), Text(s, 1), Int(s, 2))), session, since);
+        Query("SELECT id,text,done_utc,project FROM task WHERE done_utc=0 OR (session_id<>0 AND session_id=?) OR done_utc>=? ORDER BY id", s => r.Add(new(Int(s, 0), Text(s, 1), Int(s, 2), Text(s, 3))), session, since);
         return r;
     }
 

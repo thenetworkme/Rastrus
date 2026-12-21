@@ -254,8 +254,14 @@ static unsafe class Program
                 else store.SetProject(target, arg);
                 break;
             case "taskadd":
-                if ((arg = OneLine(arg, MaxTask)).Length == 0) return 0;
-                store.AddTask(arg);
+                string[] line = arg.Split('\n', 2); // proyecto y texto
+                if ((arg = OneLine(line[^1], MaxTask)).Length == 0) return 0;
+                store.AddTask(arg, line.Length > 1 && OneLine(line[0], MaxProject) is { Length: > 0 } of ? store.AddProject(of, Now).name : "");
+                break;
+            case "taskproject":
+                var move = arg.Split('|', 2);
+                if (move.Length < 2 || !long.TryParse(move[0], out long moved)) return 0;
+                store.SetTaskProject(moved, OneLine(move[1], MaxProject) is { Length: > 0 } name ? store.AddProject(name, Now).name : "");
                 break;
             case "taskdone" when long.TryParse(arg, out long id): store.FinishTask(id, Now, session.Id); break;
             case "taskundo" when long.TryParse(arg, out long id): store.ReopenTask(id); break;
