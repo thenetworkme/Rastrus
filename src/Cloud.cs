@@ -15,7 +15,7 @@ public sealed class CloudException(int code, string message) : Exception(message
 /// Todo es síncrono: el Mutex que evita que dos procesos sincronicen a la vez pertenece a un hilo.</summary>
 public sealed unsafe partial class Cloud
 {
-    // Públicos por diseño: identifican el proyecto, no dan acceso. Los datos los protegen las reglas RLS de supabase/migrations.
+    // Públicos por diseño: identifican el proyecto, no dan acceso. Los datos los protegen las reglas RLS de la base.
     const string Url = "https://jprrimmvpiwxzupgkbur.supabase.co", Key = "sb_publishable_4WTFoiZyq6HCAu2kwzZVmg_mpS52zpI";
     const int Page = 1000, Batch = 200, MaxPhoto = 8 << 20;
 

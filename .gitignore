@@ -3,6 +3,9 @@ obj/
 publish/
 dist/
 
+# Base de datos en la nube: se guarda solo en local
+supabase/
+
 # Datos personales de Rastro, por si se usa --data dentro del proyecto
 *.db
 *.db-*

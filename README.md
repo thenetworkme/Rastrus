@@ -144,7 +144,6 @@ C# sin WinForms ni WPF: API de Windows directa, SQLite del propio sistema y una 
 | `src/Update.cs` | Buscar, comprobar y descargar versiones nuevas |
 | `src/Cloud.cs` | Cuenta y conexión con Supabase |
 | `src/CloudStore.cs` | Qué se sube, y cómo se une lo que llega |
-| `supabase/migrations` | Tablas, permisos y fotos en la nube |
 | `src/Progress.cs` | Reglas de XP, niveles, ligas, retos y logros |
 | `src/Summary.cs` | Los datos que recibe la ventana |
 | `src/AppWindow.cs`, `src/Host.cs` | Servidor local de la ventana, y la ventana misma |
@@ -165,7 +164,7 @@ Un dato nuevo en la ventana suele pasar por `Store.cs` (guardarlo), `Summary.cs`
 | `--quit` | Cierra esta misma copia de Rastro (la usa el instalador) |
 
 ### Nube
-La dirección y la clave de `src/Cloud.cs` son públicas por diseño: lo que protege los datos son las reglas RLS de `supabase/migrations`. La clave secreta (`service_role` o `sb_secret_…`) no debe estar nunca en este repositorio ni en la app.
+La dirección y la clave de `src/Cloud.cs` son públicas por diseño: lo que protege los datos son las reglas RLS de la base, que no se publican en este repositorio. La clave secreta (`service_role` o `sb_secret_…`) no debe estar nunca en este repositorio ni en la app.
 
 - **Cambiar la base:** añade una migración nueva; no edites las ya aplicadas. Una tabla nueva no es accesible hasta que le des permisos, y necesita RLS.
 - **Subir un dato más:** añádelo a la tabla, a `CloudTables` y a `CloudRows` y `Apply`, en `src/CloudStore.cs`. Avisa también en el diálogo de la cuenta y arriba, en este archivo.
