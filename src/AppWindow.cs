@@ -12,6 +12,9 @@ static class AppWindow
     static readonly object gate = new();
     static string dir = "", token = "", host = "";
     static Store store = null!;
+    static Cloud cloud = null!;
+    static readonly AutoResetEvent syncNow = new(false);
+    static CancellationTokenSource? entering;
     static int viewers;
     static long lastSeen;
 
@@ -31,6 +34,7 @@ static class AppWindow
         }
 
         store = new Store(Path.Combine(dir, "rastro.db"));
+        cloud = new Cloud(dir, Program.Log);
         try { Purge(); }
         catch (IOException e) { Program.Log(e); }
         var listener = new TcpListener(IPAddress.Loopback, 0);
@@ -47,6 +51,7 @@ static class AppWindow
             }
         });
         new Thread(ReadTokens) { IsBackground = true, Priority = ThreadPriority.BelowNormal }.Start();
+        new Thread(SyncCloud) { IsBackground = true, Priority = ThreadPriority.BelowNormal }.Start();
 
         if (Environment.GetEnvironmentVariable("RASTRO_URL") is { Length: > 0 } file) File.WriteAllText(file, url); // pruebas
         else
@@ -80,6 +85,46 @@ static class AppWindow
             catch (Exception e) { Program.Log(e); }
             Thread.Sleep(60_000);
         }
+    }
+
+    /// <summary>Con la ventana abierta, sincroniza al abrir, cada 5 minutos y cuando se le pide. Sin cuenta no hace nada.</summary>
+    static void SyncCloud()
+    {
+        while (true)
+        {
+            try { cloud.Sync(); }
+            catch (CloudException e) when (e.Code == 503) { } // sin internet: lo dice el diálogo
+            catch (Exception e) { Program.Log(e); }
+            syncNow.WaitOne(TimeSpan.FromMinutes(5));
+        }
+    }
+
+    /// <summary>Órdenes de la cuenta. Hablan con internet, así que no retienen la base de la ventana.</summary>
+    static int Account(string path)
+    {
+        try
+        {
+            switch (path)
+            {
+                case "cloud/enter": // espera a que el usuario termine en el navegador
+                    var mine = new CancellationTokenSource();
+                    Interlocked.Exchange(ref entering, mine)?.Cancel();
+                    cloud.SignIn(url => Native.ShellExecuteW(0, "open", url, null, null, 1), mine.Token);
+                    syncNow.Set();
+                    return 200;
+                case "cloud/cancel": Interlocked.Exchange(ref entering, null)?.Cancel(); return 200;
+                case "cloud/sync": cloud.Sync(); return 200;
+                case "cloud/exit": cloud.SignOut(); return 200;
+                case "cloud/delete": cloud.DeleteAccount(); return 200;
+            }
+            return 400;
+        }
+        catch (CloudException e)
+        {
+            if (e.Code is 502 or 503) Program.Log(e);
+            return e.Code;
+        }
+        catch (TimeoutException) { return 503; }
     }
 
     static async Task Serve(TcpClient client)
@@ -126,7 +171,8 @@ static class AppWindow
                         if (r == 0) return;
                         n += r;
                     }
-                    int code = Command(path, Encoding.UTF8.GetString(buf, head + 4, size));
+                    string body = Encoding.UTF8.GetString(buf, head + 4, size);
+                    int code = path.StartsWith("cloud/") ? Account(path) : Command(path, body);
                     await Reply(s, code, "text/plain", []);
                 }
                 else if (path == "") await Reply(s, 200, "text/html; charset=utf-8", Page());
@@ -180,6 +226,7 @@ static class AppWindow
 
     static unsafe int Command(string path, string body)
     {
+        lock (gate) if (Cloud.Needed(store)) return 403;
         switch (path)
         {
             case "goal" when int.TryParse(body, out int g) && g is >= 1 and <= 100:
@@ -235,7 +282,7 @@ static class AppWindow
 
     const int MaxPost = 4000, MaxPhoto = 8 << 20;
 
-    static bool IsPhoto(string name) => name.Length == 32 && name.All(char.IsAsciiHexDigitLower);
+    static bool IsPhoto(string name) => Store.IsPhoto(name);
     static string PhotoFile(string name) => Path.Combine(dir, "fotos", name + ".jpg");
     static void DeletePhoto(string name) { if (IsPhoto(name)) File.Delete(PhotoFile(name)); }
 

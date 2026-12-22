@@ -130,6 +130,14 @@ public static class Summary
             w.WriteString("name", store.Get("name") ?? Environment.UserName);
             foreach (var field in (string[])["photo", "banner", "bio", "instagram", "linkedin", "github", "web"]) w.WriteString(field, store.Get(field) ?? "");
             w.WriteEndObject();
+            w.WriteStartObject("cloud"); // la cuenta; nunca su clave
+            w.WriteBoolean("on", store.Get("cloud_token") is { Length: > 0 });
+            w.WriteBoolean("needed", Cloud.Needed(store));
+            w.WriteBoolean("goal", store.Get("goal") != null); // si ya eligió su meta semanal
+            w.WriteString("name", store.Get("cloud_name") ?? "");
+            w.WriteNumber("last", long.TryParse(store.Get("cloud_last"), out long synced) ? synced : 0);
+            w.WriteString("error", store.Get("cloud_error") ?? "");
+            w.WriteEndObject();
             w.WriteStartObject("claude");
             foreach (var date in store.Tokens(first.Year * 10000 + first.Month * 100 + first.Day).GroupBy(t => t.Day))
             {

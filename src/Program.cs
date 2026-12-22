@@ -61,6 +61,8 @@ static unsafe class Program
             catch (Exception e) { Log(e); return 1; }
         }
 
+        if (args.Contains("--sync")) return Sync();
+
         if (args.Contains("--window"))
         {
             try { return AppWindow.Run(dir); }
@@ -117,6 +119,31 @@ static unsafe class Program
         catch (Exception e) { Log(e); }
     }
 
+    const string QuitEvent = @"Local\RastroCerrar";
+
+    /// <summary>Sincroniza una vez, en un proceso aparte como el reporte. Se corta si Rastro se está cerrando: lo que falte se sube la próxima vez.</summary>
+    static int Sync()
+    {
+        using var quit = new EventWaitHandle(false, EventResetMode.ManualReset, QuitEvent);
+        int code = 0;
+        var work = new Thread(() =>
+        {
+            try { new Cloud(dir, Log).Sync(); }
+            catch (CloudException e) when (e.Code == 503) { } // sin internet: se intenta de nuevo más tarde
+            catch (Exception e) { Log(e); code = 1; }
+            quit.Set();
+        }) { IsBackground = true };
+        work.Start();
+        quit.WaitOne();
+        return code;
+    }
+
+    /// <summary>Solo con cuenta: sin ella, Rastro no se conecta a nada.</summary>
+    static void StartSync()
+    {
+        if (Cloud.On(store)) Native.ShellExecuteW(0, "open", Environment.ProcessPath!, $"--sync --data \"{dir}\"", null, 0);
+    }
+
     /// <summary>Cierra con normalidad los procesos de esta misma copia de Rastro. Devuelve 1 si alguno sigue abierto.</summary>
     static int Quit()
     {
@@ -125,6 +152,8 @@ static unsafe class Program
             try { return p.Id != Environment.ProcessId && string.Equals(p.MainModule?.FileName, Environment.ProcessPath, StringComparison.OrdinalIgnoreCase); }
             catch (Exception e) when (e is System.ComponentModel.Win32Exception or InvalidOperationException) { return false; } // de otro usuario, o ya cerrado
         }
+        using var quit = new EventWaitHandle(false, EventResetMode.ManualReset, QuitEvent);
+        quit.Set();
         var open = Process.GetProcessesByName("Rastro").Where(Same).ToList();
         foreach (var cls in (string[])[Host.Class, Class])
             for (nint h = 0; (h = Native.FindWindowExW(0, h, cls, null)) != 0;)
@@ -253,6 +282,7 @@ static unsafe class Program
         if (File.GetLastWriteTimeUtc(ConfigFile) != configStamp) { LoadConfig(); tray.Update(Tip(), Paused); }
         tracker.Checkpoint(Now);
         session.Checkpoint(Now);
+        if (ticks % 60 == 4) StartSync(); // al minuto de abrir y cada 15
         if (ticks % 40 == 0) GC.Collect(); // cada 10 min: .NET dejaría acumular varios MB antes de limpiar
         if (tracker.Holding == Hold.None)
         {
@@ -283,6 +313,7 @@ static unsafe class Program
         {
             case "start":
                 if (session.Active) break;
+                if (Cloud.Needed(store)) { Do(Command.Open); return 1; } // la ventana pide la cuenta
                 if (Paused) { tracker.SetHold(Hold.Paused, false, Now); tray.Update(Tip(), Paused); }
                 Refresh();
                 if ((arg = OneLine(arg, MaxProject)).Length > 0) arg = store.AddProject(arg, Now).name;
@@ -292,7 +323,9 @@ static unsafe class Program
                 break;
             case "stop":
                 tracker.Checkpoint(Now);
-                if (session.Active && !session.Stop(Now)) result = 2;
+                if (session.Active)
+                    if (session.Stop(Now)) StartSync();
+                    else result = 2;
                 break;
             case "pause": session.Pause(Now); break;
             case "resume": session.Resume(Now); break;

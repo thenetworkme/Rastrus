@@ -1,6 +1,6 @@
 # Rastro
 
-Registra cuánto tiempo usas cada app y con qué ventana, sin grabar la pantalla ni el teclado. No envía nada fuera de tu PC: la ventana usa una dirección local (127.0.0.1) con una clave que cambia cada vez y que se cierra con ella.
+Registra cuánto tiempo usas cada app y con qué ventana, sin grabar la pantalla ni el teclado. Para usarlo entras con GitHub, y tus sesiones, tareas y perfil se copian en tu cuenta; los títulos de ventana y el tiempo por app no salen de tu PC. La ventana usa una dirección local (127.0.0.1) con una clave que cambia cada vez y que se cierra con ella.
 
 ## Instalar
 Necesitas Windows 11 o Windows 10 (1809 o posterior) de 64 bits. No hace falta instalar .NET ni ser administrador.
@@ -29,7 +29,7 @@ Rastro registra todo el día. Una sesión marca además el rato en que trabajas 
 - **Sonido de enfoque:** ruido marrón generado por Rastro. Solo suena con la sesión en marcha y se apaga al salir de la app.
 
 ## Feed
-Lo primero que ves al abrir la ventana, al estilo de una red social pero solo para ti: nada sale de tu PC.
+Lo primero que ves al abrir la ventana, al estilo de una red social pero solo para ti: nadie más lo ve.
 - **Sesiones:** cada una se publica sola al terminar, con su tiempo, XP, tareas y apps. En **···** le pones texto o foto, o la ocultas; sus horas se conservan.
 - **Publicaciones:** escribe arriba, con foto si quieres (también se puede pegar), y guarda con Ctrl+Enter. Se pueden editar, celebrar y comentar.
 - Las fotos se guardan reducidas. Lo que borres se puede deshacer al momento y se elimina del todo la próxima vez que abras la ventana.
@@ -87,10 +87,21 @@ Agrupan el tiempo del reporte por app o título y no dependen de los proyectos d
 - **Abierta:** minutos con alguna ventana abierta mientras la PC está desbloqueada, aunque esté minimizada.
 - **Ausencia:** tras 3 min sin teclado ni mouse se descuenta desde tu última actividad, salvo que algo mantenga la pantalla encendida (video, llamada). Esa señal es de todo el sistema: un video de fondo también evita la pausa.
 
+## Cuenta y sincronización
+La primera vez, Rastro te pide entrar con GitHub en tu navegador y elegir tu meta semanal. Sin cuenta no se puede usar la ventana ni iniciar sesiones; el registro de apps funciona igual y se queda en tu PC. Si la sesión caduca no pierdes el acceso: vuelve a entrar desde tu perfil, en **···** > **Cuenta y sincronización**. Rastro nunca ve tu contraseña, y de GitHub solo recibe tu perfil y tu correo. Tus datos se copian en la nube (Supabase) y aparecen en tus otros PC.
+- **Se sube:** sesiones terminadas, tareas, proyectos, metas, perfil, publicaciones, comentarios y sus fotos.
+- **Se queda en tu PC:** títulos de ventana, tiempo por app, tipos de app, tokens de Claude Code y `config.json`.
+- **Cuándo:** al terminar una sesión, cada 15 min, y al abrir la ventana y cada 5 min mientras siga abierta. Una vez dentro, sin internet todo funciona igual y se sube después.
+- **Si cambias lo mismo en dos PC** antes de sincronizar, queda lo del último que sincronice.
+- **Cerrar sesión** deja de sincronizar, conserva lo de ambos lados y te devuelve a la entrada. **Borrar cuenta** elimina todo lo de la nube, no lo de tus PC.
+- Cada copia de Rastro se une a una sola cuenta. Para usar otra, borra antes la primera.
+
 ## Datos y privacidad
-Rastro no tiene servidor, cuentas ni telemetría. Cada PC guarda lo suyo, cada usuario de Windows tiene sus propios datos y nada se sincroniza ni se comparte.
+Rastro no tiene telemetría. Sin cuenta no se conecta a internet; con ella, solo a su proyecto de Supabase. Cada usuario de Windows tiene sus propios datos.
+- **En la nube:** cada cuenta solo puede leer y cambiar lo suyo, y las fotos son privadas. Viaja cifrado, pero no de extremo a extremo: quien administra el proyecto de Supabase podría leerlo.
+- **Tu sesión** se guarda cifrada con tu usuario de Windows; copiar los archivos a otro PC no sirve para entrar.
 - **Carpeta cerrada:** solo entran tu usuario, Windows y los administradores del PC.
-- **Ventana sin internet:** solo puede hablar con Rastro, en tu propio PC. Si pulsas un enlace de tu perfil, se abre en tu navegador.
+- **Ventana sin internet:** solo puede hablar con Rastro, en tu propio PC; con la nube habla el programa, no la página. Si pulsas un enlace de tu perfil, se abre en tu navegador.
 - **Instalador:** no contiene datos de nadie; cada instalación empieza vacía.
 
 Todo está en `%LOCALAPPDATA%\Rastro`, sin cifrar: `rastro.db`, `iconos`, `fotos` (las del feed), `reporte-AAAA-MM.html`, `config.json`, `ventana` (archivos internos de WebView2) y `errores.log` si hubo fallos. Para borrar todo, sal de la app y elimina la carpeta.
@@ -122,6 +133,9 @@ C# sin WinForms ni WPF: API de Windows directa, SQLite del propio sistema y una 
 | `src/Session.cs` | Sesiones: pausa, ausencia y cierre |
 | `src/Pill.cs`, `src/Canvas.cs` | La píldora y su panel, y cómo se dibujan |
 | `src/Store.cs` | Base de datos, y las columnas nuevas al actualizar |
+| `src/Cloud.cs` | Cuenta y conexión con Supabase |
+| `src/CloudStore.cs` | Qué se sube, y cómo se une lo que llega |
+| `supabase/migrations` | Tablas, permisos y fotos en la nube |
 | `src/Progress.cs` | Reglas de XP, niveles, ligas, retos y logros |
 | `src/Summary.cs` | Los datos que recibe la ventana |
 | `src/AppWindow.cs`, `src/Host.cs` | Servidor local de la ventana, y la ventana misma |
@@ -137,7 +151,15 @@ Un dato nuevo en la ventana suele pasar por `Store.cs` (guardarlo), `Summary.cs`
 | `--data <carpeta>` | Usa otra carpeta de datos |
 | `--open` | Abre también la ventana |
 | `--report` | Crea el reporte del mes y termina; con `--no-open`, sin mostrarlo |
+| `--sync` | Sincroniza una vez y termina; sin cuenta no hace nada |
 | `--quit` | Cierra esta misma copia de Rastro (la usa el instalador) |
+
+### Nube
+La dirección y la clave de `src/Cloud.cs` son públicas por diseño: lo que protege los datos son las reglas RLS de `supabase/migrations`. La clave secreta (`service_role` o `sb_secret_…`) no debe estar nunca en este repositorio ni en la app.
+
+- **Cambiar la base:** añade una migración nueva; no edites las ya aplicadas. Una tabla nueva no es accesible hasta que le des permisos, y necesita RLS.
+- **Subir un dato más:** añádelo a la tabla, a `CloudTables` y a `CloudRows` y `Apply`, en `src/CloudStore.cs`. Avisa también en el diálogo de la cuenta y arriba, en este archivo.
+- **Entrar con GitHub:** necesita una OAuth App en GitHub con la dirección de vuelta `https://jprrimmvpiwxzupgkbur.supabase.co/auth/v1/callback`, sus claves en Authentication > Sign In / Providers > GitHub, y `http://127.0.0.1:*/**` en Authentication > URL Configuration > Redirect URLs. El secreto va solo en el panel de Supabase.
 
 ### Publicar una versión
 Las versiones siguen `MAYOR.MENOR.PARCHE`: parche para arreglos y menor para funciones nuevas. Mientras empiece por 0, la app está en desarrollo.

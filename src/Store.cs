@@ -8,7 +8,7 @@ public sealed record PostRow(long Id, long Session, long Parent, long At, string
 
 public sealed record SessionRow(long Id, string Project, long Start, SessionState State, List<(long start, long end)> Parts);
 
-public sealed unsafe class Store : ISink, ISessionSink, IDisposable
+public sealed unsafe partial class Store : ISink, ISessionSink, IDisposable
 {
     const int Row = 100, Done = 101;
     nint db;
@@ -38,6 +38,7 @@ public sealed unsafe class Store : ISink, ISessionSink, IDisposable
         Run("CREATE TABLE IF NOT EXISTS token_file(path TEXT PRIMARY KEY, offset INTEGER NOT NULL) WITHOUT ROWID");
         Run("CREATE TABLE IF NOT EXISTS setting(key TEXT PRIMARY KEY, value TEXT NOT NULL) WITHOUT ROWID");
         Run("CREATE TABLE IF NOT EXISTS post(id INTEGER PRIMARY KEY, session_id INTEGER NOT NULL DEFAULT 0, parent INTEGER NOT NULL DEFAULT 0, at_utc INTEGER NOT NULL, text TEXT NOT NULL DEFAULT '', image TEXT NOT NULL DEFAULT '', liked INTEGER NOT NULL DEFAULT 0, hidden INTEGER NOT NULL DEFAULT 0)");
+        Run("CREATE TABLE IF NOT EXISTS cloud(kind TEXT NOT NULL, uid TEXT NOT NULL, id INTEGER NOT NULL, hash TEXT NOT NULL, PRIMARY KEY(kind,uid)) WITHOUT ROWID"); // ver CloudStore.cs
         Column("app", "path", "TEXT NOT NULL DEFAULT ''");
         Column("app", "kind", "INTEGER NOT NULL DEFAULT -1"); // -1: sin elegir
         Column("task", "project", "TEXT NOT NULL DEFAULT ''");

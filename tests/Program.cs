@@ -370,6 +370,100 @@ Test("tipo de app: por defecto y elegido; una base anterior se actualiza", () =>
     using (var s = new Store(f)) { Eq("Neutral,Focus", string.Join(",", s.Kinds().Values)); s.IdOf(new("discord", "Discord 2")); Eq(AppKind.Neutral, s.Kinds()[1]); }
 });
 
+// --- Nube: dos PC contra un Supabase en memoria ---
+
+var fakes = new List<(Cloud c, FakeCloud f)>(); FakeCloud Fake(Cloud c) => fakes.Single(x => x.c == c).f;
+(Cloud cloud, Store s, string folder) Pc(FakeCloud f, string name)
+{
+    string d = Path.Combine(dir, name); Directory.CreateDirectory(Path.Combine(d, "fotos"));
+    var c = new Cloud(d, e => throw new Exception("registrado", e), f); fakes.Add((c, f));
+    return (c, new Store(Path.Combine(d, "rastro.db")), d);
+}
+void Login(Cloud c, string answer = "code=123456") => c.SignIn(Fake(c).Browser(answer), default, 20);
+void Enter(params Cloud[] all) { foreach (var c in all) { Login(c); c.Sync(); } }
+int Fails(Action a) { try { a(); return 0; } catch (CloudException e) { return e.Code; } }
+long Finished(Store s, string project, long start) { long id = s.Begin(project, start); s.EndPart(s.OpenPart(id, start), start + 10 * M); s.EndPart(s.OpenPart(id, start + 20 * M), start + 30 * M); s.SetState(id, SessionState.Ended); return id; }
+string Photo(string d, char c) { string n = new(c, 32); File.WriteAllBytes(Path.Combine(d, "fotos", n + ".jpg"), [0xFF, 0xD8, (byte)c, 0]); return n; }
+bool Has(string d, string n) => File.Exists(Path.Combine(d, "fotos", n + ".jpg"));
+string Sent(FakeCloud f) => string.Join("", f.Tables.Values.SelectMany(t => t.Values).Select(r => r.ToJsonString()));
+string View(Store s) => string.Join(";", s.Sessions(0).Select(x => $"{x.Project}{x.Start - T}[{string.Join(",", x.Parts.Select(p => p.end - p.start))}]"))
+    + "|" + string.Join(";", s.Tasks(0, 0).Select(t => $"{t.Text}:{t.Project}:{t.Done}").Order())
+    + "|" + string.Join(";", s.Projects().Select(p => $"{p.name}:{s.Goals()[p.id]}").Order())
+    + "|" + string.Join(";", s.Posts().Where(p => p.Parent == 0).Select(p => $"{p.Text}:{(p.Session == 0 ? "" : s.Sessions(0).Single(x => x.Id == p.Session).Project)}:{p.Image}:{p.Liked}({string.Join(",", s.Posts().Where(c => c.Parent == p.Id).Select(c => c.Text))})").Order())
+    + "|" + s.Get("bio") + s.Get("goal");
+
+Test("nube: sin cuenta no se conecta a nada", () =>
+{
+    var f = new FakeCloud(); var (c, s, _) = Pc(f, "c0"); s.AddTask("x"); c.Sync(); Eq(0, f.Log.Count); Eq(false, Cloud.On(s));
+    s.Dispose();
+});
+Test("nube: hace falta entrar, salvo si la sesión caducó", () =>
+{
+    var f = new FakeCloud(); var (c, s, d) = Pc(f, "c14"); bool Goal() { using var doc = JsonDocument.Parse(Summary.Build(s, DateTime.Now)); var x = doc.RootElement.GetProperty("cloud"); Eq(Cloud.Needed(s), x.GetProperty("needed").GetBoolean()); return x.GetProperty("goal").GetBoolean(); }
+    Eq(true, Cloud.Needed(s)); Eq(false, Goal()); Enter(c); Eq(false, Cloud.Needed(s)); s.Set("goal", "25"); Eq(true, Goal());
+    s.Set("cloud_token", "basura"); Eq(401, Fails(new Cloud(d, _ => { }, f).Sync)); Eq(false, Cloud.On(s)); Eq(false, Cloud.Needed(s)); Goal();
+    Enter(c); c.SignOut(); Eq(true, Cloud.Needed(s)); Enter(c); c.DeleteAccount(); Eq(true, Cloud.Needed(s)); s.Dispose();
+});
+Test("nube: entrar con GitHub, y cuando no sale bien", () =>
+{
+    var f = new FakeCloud(); var (c, s, _) = Pc(f, "c13");
+    Eq(401, Fails(() => Login(c, "error=access_denied"))); Eq(401, Fails(() => Login(c, "code=otro"))); Eq(408, Fails(() => c.SignIn(_ => { }, default, 0))); Eq(410, Fails(() => c.SignIn(_ => { }, new CancellationToken(true))));
+    f.GitHub = false; Eq(403, Fails(() => Login(c))); f.GitHub = true; Eq(false, Cloud.On(s)); Login(c); Eq(true, Cloud.On(s)); Eq("@ana", s.Get("cloud_name")); s.Dispose();
+});
+Test("nube: otro PC recibe todo y los cambios van y vuelven", () =>
+{
+    var f = new FakeCloud(); var (c1, a, d1) = Pc(f, "c1"); var (c2, b, d2) = Pc(f, "c2");
+    long ses = Finished(a, "P", T); Finished(a, "", T + 60 * M); a.AddProject("P", T); a.SetGoal(1, 8); a.AddTask("uno", "P"); a.AddTask("dos \"ñ\" 🙂"); a.FinishTask(2, T + 5, ses);
+    string ph = Photo(d1, 'a'); long post = a.AddPost(T, "hola", ph); a.AddPost(T + 1, "coment", parent: post); a.SetPostText(a.SessionPost(ses, T), "de sesión"); a.Set("bio", "yo"); a.Set("goal", "30");
+    Finished(b, "Z", T - 90 * M); b.AddTask("propia"); // el segundo PC ya tenía lo suyo, con los mismos números
+    Enter(c1, c2); c1.Sync(); Eq(View(a), View(b)); Eq(3, a.Sessions(0).Count); Eq(3, b.Tasks(0, 0).Count); Eq(true, Has(d2, ph));
+    int Posted() => f.Log.Count(l => l.StartsWith("POST rest")); int before = Posted(); c1.Sync(); c2.Sync(); c1.Sync(); Eq(before, Posted()); // sin cambios no se sube nada
+    a.RenameProject(1, "Q"); a.SetPostText(post, "editado"); b.DeleteTask(b.Tasks(0).Single(t => t.Text == "propia").Id); b.AddPost(T + 2, "otro", parent: b.Posts().Single(p => p.Text == "hola").Id);
+    c1.Sync(); c2.Sync(); c1.Sync(); Eq(View(a), View(b)); Eq(true, View(b).Contains("Q:8")); Eq(false, View(b).Contains('P')); Eq(true, View(a).Contains("editado")); Eq(true, View(a).Contains("(coment,otro)")); Eq(false, View(a).Contains("propia"));
+    a.Dispose(); b.Dispose();
+});
+Test("nube: solo sale lo acordado", () =>
+{
+    var f = new FakeCloud(); var (c, s, _) = Pc(f, "c3"); s.SetEnd(s.Open(new("appsecreta", "App secreta"), "título secreto", T), T + M); s.AddTokens("ruta secreta", 1, [new(1, 20261221, "modelo secreto", "carpeta secreta", 1, 1, 1)]);
+    s.Set("window", "ventana secreta"); Finished(s, "P", T); long open = s.Begin("en curso", T + 60 * M); s.EndPart(s.OpenPart(open, T + 60 * M), T + 70 * M); s.AddTask("t"); Enter(c);
+    Eq(false, Sent(f).Contains("secret")); Eq(1, f.Tables["session"].Count); // la que sigue en marcha espera a terminar
+    string token = s.Get("cloud_token")!; Eq(true, token.Length > 100); using var doc = JsonDocument.Parse(Summary.Build(s, DateTime.Now)); Eq(false, doc.RootElement.GetRawText().Contains(token)); Eq(true, doc.RootElement.GetProperty("cloud").GetProperty("on").GetBoolean()); s.Dispose();
+});
+Test("nube: si ambos cambian lo mismo, acaban iguales", () =>
+{
+    var f = new FakeCloud(); var (c1, a, d1) = Pc(f, "c4"); var (c2, b, _) = Pc(f, "c5"); string ph = Photo(d1, 'b'); long p = a.AddPost(T, "v0", ph); a.AddTask("t"); Enter(c1, c2);
+    a.SetPostImage(p, ""); File.Delete(Path.Combine(d1, "fotos", ph + ".jpg")); b.SetPostText(b.Posts()[0].Id, "v2"); a.DeleteTask(1); b.FinishTask(1, T, 0); // quitar la foto contra editar el texto; borrar la tarea contra completarla
+    c1.Sync(); c2.Sync(); c1.Sync(); c2.Sync(); Eq(View(a), View(b)); Eq($"|t::{T}||v2::{ph}:False()|", View(a)); Eq(true, Has(d1, ph)); a.Dispose(); b.Dispose();
+});
+Test("nube: borrar se lleva el texto y la foto; deshacer los devuelve", () =>
+{
+    var f = new FakeCloud(); var (c1, a, d1) = Pc(f, "c6"); var (c2, b, d2) = Pc(f, "c7"); string ph = Photo(d1, 'c'); long p = a.AddPost(T, "secreto", ph); a.AddPost(T, "secreto 2", parent: p); Enter(c1, c2); Eq(true, Has(d2, ph));
+    a.SetPostHidden(p, true); c1.Sync(); c2.Sync(); Eq(0, b.Posts().Count); Eq(false, Has(d2, ph)); Eq(0, f.Photos.Count); Eq(false, Sent(f).Contains("secreto"));
+    c1.Sync(); a.SetPostHidden(p, false); c1.Sync(); c2.Sync(); Eq(View(a), View(b)); Eq(2, b.Posts().Count); Eq(true, Has(d2, ph)); a.Dispose(); b.Dispose();
+});
+Test("nube: un corte a medias no duplica", () =>
+{
+    var f = new FakeCloud(); var (c1, a, _) = Pc(f, "c8"); var (c2, b, _) = Pc(f, "c9"); a.AddTask("t"); Finished(a, "P", T); Login(c1); f.LoseAnswer = true; Eq(503, Fails(c1.Sync)); Eq("503", a.Get("cloud_error"));
+    f.LoseAnswer = false; f.Offline = true; Eq(503, Fails(c1.Sync)); Eq(true, Cloud.On(a)); f.Offline = false; c1.Sync(); c1.Sync(); Enter(c2); Eq(1, a.Tasks(0).Count); Eq(1, a.Sessions(0).Count); Eq(View(a), View(b)); Eq("", a.Get("cloud_error")); a.Dispose(); b.Dispose();
+});
+Test("nube: salir, volver, otra cuenta y borrar la cuenta", () =>
+{
+    var f = new FakeCloud(); var (c, s, d) = Pc(f, "c10"); s.AddTask("t"); string ph = Photo(d, 'd'); s.AddPost(T, "p", ph); Enter(c); c.SignOut(); Eq(false, Cloud.On(s)); int n = f.Log.Count; c.Sync(); Eq(n, f.Log.Count);
+    string me = f.User; f.User = "33333333-3333-3333-3333-333333333333"; f.Email = "otro@b.co"; Eq(409, Fails(() => Login(c))); Eq(false, Cloud.On(s)); (f.User, f.Email) = (me, "a@b.co"); Enter(c); Eq(1, f.Tables["task"].Count); Eq(1, s.Tasks(0).Count);
+    c.DeleteAccount(); Eq(0, f.Tables.Count); Eq(0, f.Photos.Count); Eq(false, Cloud.On(s)); Eq(null, s.Get("cloud_email")); Eq(1, s.Tasks(0).Count); Eq(true, Has(d, ph)); s.Dispose();
+});
+Test("nube: la sesión se renueva entre procesos y, si no vale, pide entrar", () =>
+{
+    var f = new FakeCloud(); var (c, s, d) = Pc(f, "c11"); Enter(c); new Cloud(d, _ => { }, f).Sync(); new Cloud(d, _ => { }, f).Sync(); Eq(true, Cloud.On(s));
+    s.Set("cloud_token", "basura"); Eq(401, Fails(new Cloud(d, _ => { }, f).Sync)); Eq(false, Cloud.On(s)); Eq("a@b.co", s.Get("cloud_email")); s.Dispose();
+});
+Test("nube: un nombre de foto manipulado no llega a una ruta", () =>
+{
+    var f = new FakeCloud(); var (c, s, _) = Pc(f, "c12"); Enter(c); string id = "22222222-2222-2222-2222-222222222222";
+    f.Tables["post"] = new() { [id] = System.Text.Json.Nodes.JsonNode.Parse($$"""{"id":"{{id}}","session_id":null,"at_utc":1,"text":"x","image":"../../rastro","liked":false,"hidden":false,"deleted":false,"rev":999}""")!.AsObject() };
+    c.Sync(); Eq("", s.Posts().Single().Image); s.Dispose();
+});
+
 Console.WriteLine($"{total - failed}/{total} correctas");
 return failed == 0 ? 0 : 1;
 
