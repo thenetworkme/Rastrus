@@ -136,7 +136,7 @@ textarea { font: inherit; letter-spacing: inherit; color: inherit; width: 100%; 
 .facts { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 9px; margin-top: 12px; color: var(--ink2); font-size: 14px; } .facts > span { display: flex; align-items: center; gap: 5px; } .facts > span + span::before { content: ""; width: 3px; height: 3px; border-radius: 50%; background: var(--ink3); margin-right: 4px; } .facts .ico { width: 16px; height: 16px; } .facts img, .facts .tile { width: 18px; height: 18px; font-size: 11px; }
 .react { display: flex; gap: 4px; margin: 8px 0 0 -10px; } .react button { height: 34px; padding: 0 10px; border-radius: 99px; display: flex; align-items: center; gap: 7px; color: var(--ink2); } .react button:hover { background: var(--raise); color: var(--ink); } .react .cheer { filter: grayscale(1); opacity: .6; } .react [aria-pressed=true] .cheer { filter: none; opacity: 1; } .react .ico { width: 18px; height: 18px; }
 .comment { display: flex; gap: 10px; padding: 7px 0; } .comment p { flex: 1; min-width: 0; margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; } .comment time { color: var(--ink2); font-size: 13px; } .comment .drop { padding: 2px; opacity: 0; align-self: start; } .comment:hover .drop, .comment .drop:focus-visible { opacity: 1; } .reply { width: 100%; height: 40px; border: 1px solid var(--line); border-radius: 99px; background: var(--card); padding: 0 16px; margin-top: 6px; }
-.side-col { position: sticky; top: 84px; display: grid; gap: 14px; } .panel { background: var(--card); border-radius: 16px; padding: 16px 18px; } .panel h2 { font-size: 15px; font-weight: 500; margin: 0 0 8px; display: flex; justify-content: space-between; } .panel h2 span { color: var(--ink2); font-weight: 400; } .panel .big { display: flex; align-items: baseline; justify-content: space-between; } .panel .big b { font-size: 27px; font-weight: 500; letter-spacing: -.035em; } .panel small, .panel .big span { color: var(--ink2); font-size: 13px; } .panel .cap2 { font-size: 13px; color: var(--ink2); }
+.side-col { position: sticky; top: 84px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; } .panel { background: var(--card); border-radius: 16px; padding: 16px 18px; } .panel h2 { font-size: 15px; font-weight: 500; margin: 0 0 8px; display: flex; justify-content: space-between; } .panel h2 span { color: var(--ink2); font-weight: 400; } .panel .big { display: flex; align-items: baseline; justify-content: space-between; } .panel .big b { font-size: 27px; font-weight: 500; letter-spacing: -.035em; } .panel small, .panel .big span { color: var(--ink2); font-size: 13px; } .panel .cap2 { font-size: 13px; color: var(--ink2); }
 .mate { display: flex; align-items: center; gap: 12px; padding: 7px 0; width: 100%; text-align: left; } .mate .grow > * { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .mate .av { width: 34px; height: 34px; font-size: 14px; } .mate .tilt { background: linear-gradient(140deg, oklch(.68 .16 var(--h)), oklch(.36 .13 var(--h))); color: #fff; } .ring { position: relative; flex: none; } .ring.on::after { content: ""; position: absolute; right: -1px; bottom: -1px; width: 10px; height: 10px; border-radius: 50%; background: #3dd17a; border: 2px solid light-dark(#fff, #232424); } .mate .round { width: 34px; height: 34px; } .mate input { width: 100%; background: var(--page); border: 1px solid var(--line); border-radius: 7px; padding: 3px 8px; }
 #totop { position: fixed; right: 24px; bottom: 24px; z-index: 4; width: 44px; height: 44px; background: var(--card); border: 1px solid var(--line); box-shadow: 0 4px 16px rgba(0,0,0,.18); } #totop[hidden] { display: none; }
 #more { position: fixed; z-index: 8; min-width: 190px; padding: 5px; border-radius: 12px; background: light-dark(#fbfbfa, #2a2b2b); border: 1px solid light-dark(rgba(0,0,0,.1), rgba(255,255,255,.1)); box-shadow: 0 12px 32px rgba(0,0,0,.28); } #more button { display: block; width: 100%; height: 36px; padding: 0 12px; border-radius: 7px; text-align: left; } #more button:hover, #more button:focus-visible { background: light-dark(rgba(0,0,0,.05), rgba(255,255,255,.07)); }
@@ -156,8 +156,30 @@ textarea { font: inherit; letter-spacing: inherit; color: inherit; width: 100%; 
 #hello input { position: fixed; inset: 0; width: 100%; height: 100%; margin: 0; background: none; appearance: none; cursor: ew-resize; outline-offset: -6px; } #hello input::-webkit-slider-runnable-track { height: 100%; background: none; } #hello input::-webkit-slider-thumb { appearance: none; width: 4px; height: 100%; border-radius: 4px; background: linear-gradient(transparent 52%, #fff 66%); }
 #hello .come { animation: come .8s cubic-bezier(.16,1,.3,1) backwards; } @keyframes rise { from { transform: translateY(110%); } } @keyframes come { from { opacity: 0; transform: translateY(18px); } } @keyframes turn { to { transform: rotate(1turn); } }
 
+#cardbox { width: fit-content; padding: 24px; overflow: visible; } #cardin { position: relative; } #cardin > .hold { width: 320px; height: 448px; margin: 0 28px; } #cardin .chips { justify-content: center; margin: 24px 0 0; } #cardin > .round { position: absolute; top: -14px; right: -14px; }
+.album { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 26px 20px; } .album > button { display: block; min-width: 0; padding: 0; text-align: center; color: var(--ink2); font-size: 14px; container-type: inline-size; transition: transform .2s; } .album > button:hover { transform: translateY(-4px); color: var(--ink); } .album .hold { display: block; height: calc(100cqw * 1.4); margin-bottom: 10px; } .album .wcard { transform-origin: 0 0; scale: calc(100cqw / 320px); }
+.hold { perspective: 1100px; text-align: left; } .wcard { position: relative; width: 320px; height: 448px; border-radius: 22px; overflow: hidden; font-size: 15px; line-height: 1.45; font-variant-numeric: tabular-nums; --mx: 50%; --my: 30%; transform: rotateX(calc(var(--ry, 0) * 1deg)) rotateY(calc(var(--rx, 0) * 1deg)); transition: transform .35s cubic-bezier(.16,1,.3,1); } .wcard.live { transition: none; }
+.wcard > svg { position: absolute; inset: 0; width: 100%; height: 100%; } .wcard p { position: absolute; margin: 0; color: inherit; line-height: 1; font-weight: 500; letter-spacing: -.05em; white-space: nowrap; } .wcard p small { letter-spacing: -.02em; } .wcard .row { position: absolute; left: 22px; right: 22px; display: flex; justify-content: space-between; gap: 14px; } .wcard b { font-weight: 500; } .wcard .row small { font-size: 12px; white-space: nowrap; } .cell { min-width: 0; flex: none; } .cell:last-child { flex: 0 1 auto; text-align: right; } .cell b, .cell small { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.orbit { background: #101111; color: #f7f7f5; } .orbit .row small { color: #a9aaa6; } .orbit::before { content: ""; position: absolute; inset: 0; z-index: 3; border-radius: inherit; padding: 5px; background: conic-gradient(from calc(var(--rx, 0) * 6deg + 40deg), var(--m1), var(--m2), var(--m3), var(--m1), var(--m2), var(--m3), var(--m1)); mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); }
+.orbit::after { content: ""; position: absolute; inset: 0; z-index: 2; pointer-events: none; opacity: .5; mix-blend-mode: color-dodge; background: radial-gradient(circle at var(--mx) var(--my), rgba(255,255,255,.34), transparent 42%), repeating-linear-gradient(115deg, transparent 0 14px, color-mix(in oklch, var(--m2) 26%, transparent) 20px, transparent 30px); background-position: 0 0, calc(var(--rx, 0) * 5px) 0; }
+.relief { color: #fff; background: linear-gradient(180deg, var(--s1), var(--s2) 62%, var(--s3)); } .relief .row small { color: rgba(255,255,255,.85); } .relief::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(circle at var(--mx) var(--my), rgba(255,255,255,.26), transparent 46%); mix-blend-mode: soft-light; }
+.stamp { border-radius: 0; background: #f3efe4; color: var(--ink); mask: radial-gradient(circle 5.500px, #0000 98%, #000) -8px -8px / 16px 16px, linear-gradient(#000 0 0) center / calc(100% - 16px) calc(100% - 16px) no-repeat; } .stamp .row { left: 30px; right: 30px; } .shade { filter: drop-shadow(0 6px 14px rgba(0,0,0,.28)); }
+#news, #cardnews { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; padding: 8px 8px 8px 18px; border-radius: 99px; background: var(--card); } #news[hidden], #cardnews[hidden] { display: none; } #news span, #cardnews span { flex: 1; min-width: 0; } #news .go, #cardnews .go { height: 36px; padding: 0 16px; }
+.startbox .quiet { height: 46px; padding: 0 14px; border-radius: 99px; color: var(--ink2); } .startbox .quiet:hover { color: var(--ink); background: var(--raise); }
+.textlink { padding: 0; color: var(--ink2); text-decoration: underline; text-underline-offset: 3px; } .textlink:hover { color: var(--ink); }
+/* Inicio de sesión en el feed, y su pomodoro. */
+#stream { min-width: 0; } .startbox .mate { flex-wrap: wrap; } .startbox { margin-bottom: 24px; padding: 14px 14px 10px; border-radius: 20px; background: var(--card); } .startbox .mate { padding: 0 0 10px; } .startbox .mate small { color: var(--ink2); font-size: 14px; } .startbox .av { width: 40px; height: 40px; font-size: 17px; } .startbox .clock { font-variant-numeric: tabular-nums; } .startbox .side { background: var(--raise); }
+.startbox .opts { display: flex; flex-wrap: wrap; gap: 6px; } .startbox .opts .pick, .chippy { display: flex; align-items: center; gap: 8px; height: 36px; margin: 0; padding: 0 12px; border-radius: 99px; color: var(--ink2); } .startbox .opts .pick:hover, .chippy:hover, .chippy[aria-expanded=true] { background: var(--raise); color: var(--ink); } .chippy.on { color: var(--ink); } .chippy .ico { width: 14px; height: 14px; color: var(--ink3); } .tomato { width: 17px; height: 17px; fill: currentColor; flex: none; }
+#pomo { position: fixed; z-index: 8; width: min(400px, calc(100vw - 16px)); padding: 20px; border-radius: 20px; background: light-dark(#fbfbfa, #1b1c1c); border: 1px solid light-dark(rgba(0,0,0,.1), rgba(255,255,255,.12)); box-shadow: 0 12px 32px rgba(0,0,0,.28); --go: light-dark(#1c9c55, #3dd17a); }
+#pomo .head { display: flex; align-items: center; gap: 10px; font-size: 17px; font-weight: 500; } #pomo .head .tomato { color: var(--ink2); } #pomo .head button { margin-left: auto; width: 46px; height: 26px; padding: 3px; border-radius: 99px; background: light-dark(rgba(0,0,0,.18), rgba(255,255,255,.18)); transition: background .15s; } #pomo .head i { display: block; width: 20px; height: 20px; border-radius: 50%; background: #fff; transition: transform .15s; } #pomo .head [aria-checked=true] { background: var(--ink); } #pomo .head [aria-checked=true] i { transform: translateX(20px); background: var(--page); }
+#pomo .seg { display: flex; margin: 18px 0; padding: 4px; border-radius: 14px; background: light-dark(rgba(0,0,0,.06), rgba(255,255,255,.1)); } #pomo .seg button { flex: 1; height: 36px; border-radius: 10px; color: var(--ink2); } #pomo .seg button:hover { color: var(--ink); } #pomo .seg [aria-pressed=true] { background: light-dark(#fff, #161717); color: var(--ink); }
+#pomo .own { display: flex; gap: 8px; margin-bottom: 18px; } #pomo .own label { flex: 1; min-width: 0; color: var(--ink2); font-size: 13px; } #pomo .own input { width: 100%; height: 38px; margin-top: 4px; padding: 0 10px; border: 1px solid var(--line); border-radius: 10px; background: none; color: var(--ink); font-size: 15px; }
+#pomo .plan { display: flex; align-items: center; gap: 8px; } #pomo .plan b { flex: 1; height: 26px; border-radius: 8px; background: light-dark(rgba(0,0,0,.07), rgba(255,255,255,.12)); display: grid; place-items: center; font-weight: 500; font-size: 14px; } #pomo .plan b.is { background: var(--live); color: var(--page); } #pomo .plan i, #pomo .key i { flex: none; width: 13px; height: 3px; background: repeating-linear-gradient(90deg, var(--go) 0 5px, transparent 5px 8px); } #pomo .plan i.long { width: 61px; mask: linear-gradient(90deg, #000 40%, rgba(0,0,0,.25)); } #pomo .plan i.is { height: 6px; }
+#pomo .key { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-top: 14px; color: var(--ink2); font-size: 13px; } #pomo .key span { display: flex; align-items: center; gap: 7px; } #pomo .key .sq { width: 12px; height: 12px; border-radius: 4px; background: light-dark(rgba(0,0,0,.12), rgba(255,255,255,.16)); }
+
 @media (max-width: 940px) { main { padding-inline: 24px; } .bar { margin-inline: -24px; padding-inline: 24px; } .banner { margin-inline: -24px; } .feed { grid-template-columns: minmax(0, 1fr) 230px; gap: 24px; } }
 @media (max-width: 720px) {
+  #cardbox { padding: 24px 16px; } #cardin > .hold { margin: 0 auto; } #cardin > .round { top: -20px; right: -12px; }
   main { padding-inline: 16px; } .bar { margin-inline: -16px; padding-inline: 16px; } .banner { margin-inline: -16px; } .feed { grid-template-columns: 1fr; } .side-col { display: none; } .card.profile { grid-template-columns: 1fr 1fr; } .profile > :nth-child(3) { border: 0; } .leagues { grid-template-columns: repeat(3, 1fr); } .wide .line { grid-template-columns: minmax(0, 120px) 1fr 130px; } summary { grid-template-columns: 1fr 16px; gap: 2px 12px; padding: 12px 0; } summary > :nth-child(2) { grid-row: 2; } summary > svg:not(.chev) { display: none; } summary .chev { grid-column: 2; grid-row: 1 / 3; }
   .more { padding-left: 0; } .card { padding-inline: 18px; } .stats { grid-template-columns: 1fr 1fr; } .apps { grid-template-columns: 1fr; } .apps .first { border: 0; } .yearbox { overflow-x: auto; } .year { min-width: 720px; } .labels small { display: none; } .line { grid-template-columns: minmax(0, 130px) 1fr 66px; }
 }
@@ -187,6 +209,7 @@ textarea { font: inherit; letter-spacing: inherit; color: inherit; width: 100%; 
   <div class="view" id="feed" hidden>
     <div class="bar" id="bar"></div>
     <div class="feed"><div id="stream">
+      <div id="news" hidden></div><div id="cardnews" hidden></div><div class="startbox" id="startbox"></div>
       <form class="compose" id="compose"><button type="button" class="av" data-avatar aria-label="Cambiar tu foto" title="Cambiar tu foto"></button><div class="grow"><textarea id="post" rows="1" maxlength="3900" placeholder="¿Qué estás haciendo?" aria-label="Nueva publicación"></textarea><div id="preview"></div><div class="tools"><button type="button" class="round" id="addphoto" aria-label="Añadir foto" title="Añadir foto"></button><button class="go">Publicar</button></div></div></form>
       <div id="posts"></div>
     </div><aside class="side-col"><div class="panel"><div class="cap2">HOY</div><div class="big"><b id="today"></b><span id="streak"></span></div></div><div class="panel" id="mine"></div><div class="panel" id="byproject"></div></aside></div>
@@ -202,9 +225,10 @@ textarea { font: inherit; letter-spacing: inherit; color: inherit; width: 100%; 
       <div id="card"></div>
       <div class="card profile" id="profile"></div>
       <h2>Vitrina</h2><div id="showcase"></div>
-      <div class="tabs" id="tabs"><button data-tab="activity">Actividad</button><button data-tab="focus">Enfoque</button><button data-tab="projects">Proyectos</button><button data-tab="medals">Logros</button><button data-tab="seasons">Temporadas</button></div>
+      <div class="tabs" id="tabs"><button data-tab="activity">Actividad</button><button data-tab="focus">Enfoque</button><button data-tab="cards">Cards</button><button data-tab="projects">Proyectos</button><button data-tab="medals">Logros</button><button data-tab="seasons">Temporadas</button></div>
       <div id="activity"></div>
       <div id="focus"><div class="card pad"><div class="stats" id="stats"></div><div class="yearbox" id="dots"></div></div><div class="card pad" id="top"></div></div>
+      <div id="cards"></div>
       <div id="projects"><div class="card rowlist" id="projectrows"></div></div>
       <div id="medals"><h2>Retos de esta semana, 100 XP cada uno</h2><div class="card goals" id="goals"></div><h2 id="won"></h2><div class="trophies" id="badges"></div><p class="note" id="xpnote"></p></div>
       <div id="seasons"><h2>Ligas, según tus horas en sesión de los últimos 7 días</h2><div class="leagues" id="leagues"></div><h2>Mes a mes</h2><div class="card rowlist" id="months"></div></div>
@@ -212,12 +236,13 @@ textarea { font: inherit; letter-spacing: inherit; color: inherit; width: 100%; 
     </div>
   </div>
 </main>
-<div id="menu" hidden></div><div id="more" hidden></div><button id="totop" class="round" aria-label="Volver arriba" title="Volver arriba" hidden></button><div id="toast" role="status" hidden></div>
+<div id="menu" hidden></div><div id="pomo" role="dialog" aria-label="Pomodoro" hidden></div><div id="more" hidden></div><button id="totop" class="round" aria-label="Volver arriba" title="Volver arriba" hidden></button><div id="toast" role="status" hidden></div>
 <dialog id="edit" aria-labelledby="edittitle"><form id="editform"><h2 id="edittitle">Editar perfil</h2>
   <label>Nombre<input name="name" maxlength="40" required autocomplete="off"></label><label>Biografía<input name="bio" maxlength="160" autocomplete="off" placeholder="Una frase sobre ti"></label>
   <label>Instagram<input name="instagram" maxlength="160" autocomplete="off" placeholder="usuario"></label><label>LinkedIn<input name="linkedin" maxlength="160" autocomplete="off" placeholder="usuario"></label><label>GitHub<input name="github" maxlength="160" autocomplete="off" placeholder="usuario"></label><label>Sitio web<input name="web" maxlength="160" autocomplete="off" placeholder="ejemplo.com"></label>
   <div class="tools"><button type="button" id="editno">Cancelar</button><button class="go">Guardar</button></div></form></dialog>
 <dialog id="cloud" aria-labelledby="cloudtitle"><form id="cloudform"><h2 id="cloudtitle">Cuenta y sincronización</h2><div id="cloudbox"></div></form></dialog>
+<dialog id="cardbox" aria-label="Card de la semana"><div id="cardin"></div></dialog>
 <div id="hello" hidden><canvas aria-hidden="true"></canvas><div id="hellobox"></div></div>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs id="tones"></defs></svg><div id="tip" hidden></div>
 <script>
@@ -526,7 +551,7 @@ const SOCIAL = {
 };
 let tab = "focus";
 const place = () => { const home = !$("me").hidden && tab === "activity" ? $("activity") : $("stream"); if ($("posts").parentElement !== home) home.append($("posts")); }; // la lista de publicaciones es una sola
-function showTab(t) { tab = t; if (t === "activity" && only !== "all") { only = "all"; feed(); } for (const b of $("tabs").children) { b.setAttribute("aria-pressed", b.dataset.tab === t); $(b.dataset.tab).hidden = b.dataset.tab !== t; } place(); }
+function showTab(t) { tab = t; if (t === "activity" && only !== "all") { only = "all"; feed(); } for (const b of $("tabs").children) { b.setAttribute("aria-pressed", b.dataset.tab === t); $(b.dataset.tab).hidden = b.dataset.tab !== t; } place(); if (t === "cards") cards(); }
 function me() {
   const m = D.me, live = running(), own = D.posts.filter(p => !p.hidden), week = {}; for (const d of days.slice(-7)) for (const s of d.sessions) if (s.project) week[s.project] = (week[s.project] || 0) + s.len;
   const crew = Object.entries(week).sort((a, b) => b[1] - a[1])[0]?.[0], links = Object.keys(SOCIAL).filter(k => m[k]), n = D.progress.sessions, free = own.filter(p => !p.session).length, liked = own.filter(p => p.liked).length;
@@ -562,7 +587,8 @@ function cloudBox(bad = "") {
   $("cloudbox").innerHTML = {
     in: () => `<p>La sesión de ${who} caducó y este PC dejó de sincronizar. Entra otra vez con GitHub para seguir.</p>` + end(no("close", "Cancelar") + '<button class="go">Entrar con GitHub</button>'),
     wait: () => "<p>Termina de entrar en tu navegador. Rastro continuará solo.</p>" + end(no("stop", "Cancelar")),
-    on: () => `<p>Conectado como ${who}.</p><p>${c.last ? `Última sincronización: ${new Date(c.last).toLocaleString("es", { day: "numeric", month: "long", hour: "numeric", minute: "2-digit" })}.` : "Aún no se ha sincronizado."}</p>` + end(no("ask", "Borrar cuenta") + no("exit", "Cerrar sesión") + '<button class="go">Sincronizar</button>'),
+    on: () => `<p>Conectado como ${who}.</p><p>${c.last ? `Última sincronización: ${new Date(c.last).toLocaleString("es", { day: "numeric", month: "long", hour: "numeric", minute: "2-digit" })}.` : "Aún no se ha sincronizado."}</p><p><button type="button" class="textlink" data-do="askall">Cerrar sesión en todos los PC</button></p>` + end(no("ask", "Borrar cuenta") + no("exit", "Cerrar sesión") + '<button class="go">Sincronizar</button>'),
+    all: () => "<p>Se cerrará tu sesión de Rastro en <b>todos tus PC</b>, incluido este. Los demás dejan de sincronizar en una hora como máximo. Lo que ya está guardado en cada uno no se borra.</p>" + end(no("keep", "Cancelar") + '<button class="go">Cerrar en todos</button>'),
     del: () => "<p>Se borrarán para siempre tu cuenta de Rastro y <b>todo lo que hay en la nube</b>. Lo guardado en este PC y en los demás no se toca, ni tu cuenta de GitHub.</p>" + end(no("keep", "Cancelar") + '<button class="go">Borrar cuenta</button>'),
   }[step]();
 }
@@ -575,13 +601,13 @@ async function enter() {
   if (code !== 410) { step = code === 200 ? "on" : "in"; cloudBox(code === 200 ? "" : WHY[code] ?? WHY[502]); }
 }
 $("cloudform").onsubmit = e => {
-  e.preventDefault(); if (step === "in") enter(); else if (step === "on") cloudDo("sync", () => { }); else if (step === "del") cloudDo("delete", () => { step = "in"; $("cloud").close(); toast("Cuenta borrada. Tus datos siguen en este PC."); });
+  e.preventDefault(); if (step === "in") enter(); else if (step === "on") cloudDo("sync", () => { }); else if (step === "all") cloudDo("exitall", () => { step = "in"; $("cloud").close(); toast("Sesión cerrada en todos tus PC."); }); else if (step === "del") cloudDo("delete", () => { step = "in"; $("cloud").close(); toast("Cuenta borrada. Tus datos siguen en este PC."); });
 };
 $("cloud").onclose = () => { if (step === "wait") { step = "in"; send("cloud/cancel"); } };
 $("cloudbox").onclick = e => {
   const what = e.target.closest("[data-do]")?.dataset.do; if (!what) return;
   if (what === "close" || what === "stop") $("cloud").close(); else if (what === "exit") cloudDo("exit", () => { step = "in"; $("cloud").close(); toast("Sesión cerrada. Tus datos siguen en este PC."); });
-  else { step = { ask: "del", keep: "on" }[what]; cloudBox(); }
+  else { step = { ask: "del", askall: "all", keep: "on" }[what]; cloudBox(); }
 };
 $("editform").elements.web.oninput = e => e.target.setCustomValidity("");
 
@@ -700,6 +726,7 @@ async function act(cmd, body) {
   await load();
 }
 function liveBox() {
+  startBox();
   const s = running(), box = $("live"); if (!s) { box.innerHTML = `${picker(0, nextProject)}<button class="go" data-act="start"><i></i>Iniciar sesión</button>`; return; }
   box.innerHTML = `${picker(s.id, s.project)}<button class="side" data-act="${s.state === 1 ? "pause" : "resume"}" aria-label="${s.state === 1 ? "Pausar" : "Reanudar"}">${s.state === 1 ? PAUSE : PLAY}</button><button class="go" data-act="stop"><span class="clock" id="clock"></span>Terminar</button>`; tick();
 }
@@ -708,14 +735,119 @@ function rail() {
   put("now", s ? '<i></i><span id="nowclock"></span>' : MARK.replace('fill="#fff"', "") + "Iniciar"); b.title = s ? "Ver la sesión en curso" : "Iniciar sesión";
 }
 $("now").onclick = async () => { if (running()) return view("analysis"); $("now").disabled = true; await act("start", nextProject); $("now").disabled = false; };
-function tick() { const c = $("clock"), s = D && running(); if (!c || !s) return; const t = (sum(s.parts.map(([a, b]) => b - a)) + (s.state === 1 ? performance.now() - loadedAt : 0)) / 1000; c.textContent = `${Math.floor(t / 3600)}:${String(Math.floor(t / 60) % 60).padStart(2, "0")}:${String(Math.floor(t) % 60).padStart(2, "0")}`; if ($("nowclock")) $("nowclock").textContent = c.textContent; if ($("barclock")) $("barclock").textContent = c.textContent; }
+function tick() { pomoTick(); const c = $("clock"), s = D && running(); if (!c || !s) return; const t = (sum(s.parts.map(([a, b]) => b - a)) + (s.state === 1 ? performance.now() - loadedAt : 0)) / 1000; c.textContent = `${Math.floor(t / 3600)}:${String(Math.floor(t / 60) % 60).padStart(2, "0")}:${String(Math.floor(t) % 60).padStart(2, "0")}`; if ($("nowclock")) $("nowclock").textContent = c.textContent; if ($("barclock")) $("barclock").textContent = c.textContent; if ($("startclock")) $("startclock").textContent = c.textContent; }
 setInterval(tick, 1000);
 $("live").onclick = e => { const b = e.target.closest("[data-act]"); if (b) { b.disabled = true; act(b.dataset.act, b.dataset.act === "start" ? nextProject : ""); } };
+/* Inicio de sesión en el feed. Encendido, el pomodoro vale para la sesión en curso y para las siguientes. */
+const TOMATO = '<svg class="tomato" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 7.500c1-.7 2.300-1 3.700-1C19 6.500 21 9.300 21 13c0 4.700-3.700 8.500-9 8.500S3 17.700 3 13c0-3.700 2-6.500 5.300-6.500 1.400 0 2.700.3 3.700 1z"/><path d="M11.500 6c-.2-2.500 1.500-4.300 4.500-4.500.1 2.700-1.700 4.500-4.500 4.500z"/></svg>';
+const PLANS = [[25, 5, 15], [50, 10, 30]]; let own = false, saving = 0; // own: se eligió Personal aunque los números coincidan con otro
+const pomoOn = () => running() ? !!D.pomodoro.now : D.pomodoro.on, plan = () => own ? -1 : PLANS.findIndex(p => p.join() === D.pomodoro.times.join());
+function startBox() {
+  const s = running(), on = pomoOn(), t = D.pomodoro.times, cut = !s && D.cut, hour = d => d.toLocaleTimeString("es", { hour: "numeric", minute: "2-digit" });
+  put("news", D.update ? `<span>Rastro ${esc(D.update)} está lista.${s ? " Podrás actualizar al terminar la sesión." : ""}</span>${s ? "" : '<button class="go">Actualizar</button>'}` : ""); $("news").hidden = !D.update;
+  put("startbox", `<div class="mate"><span class="ring ${s?.state === 1 ? "on" : ""}"><span class="av">${face()}</span></span><span class="grow">${s ? '<b class="clock" id="startclock"></b><small id="startphase"></small>' : cut ? `<b>Tu sesión se cortó a las ${hour(new Date(cut.at))}</b><small>${dur(cut.minutes)} en ${cut.project ? esc(cut.project) : "sesión"}, ya guardados</small>` : "<b>¿Empezamos?</b><small>Tu próxima sesión</small>"}</span>${s ? `<button class="side" data-act="${s.state === 1 ? "pause" : "resume"}" aria-label="${s.state === 1 ? "Pausar" : "Reanudar"}">${s.state === 1 ? PAUSE : PLAY}</button><button class="go" data-act="stop">Terminar</button>` : cut ? '<button class="quiet" data-act="cutno">Dejarla así</button><button class="go" data-act="cutgo"><i></i>Continuar</button>' : '<button class="go" data-act="start"><i></i>Iniciar sesión</button>'}</div><div class="opts">${s ? picker(s.id, s.project) : cut ? "" : picker(0, nextProject)}<button class="chippy ${on ? "on" : ""}" id="pomobtn" aria-haspopup="dialog" aria-expanded="${!$("pomo").hidden}">${TOMATO}${on ? `Pomodoro ${t[0]} / ${t[1]}` : "Sin pomodoro"}${DOWN}</button></div>`);
+  if (!$("pomo").hidden) pomoBox();
+}
+function pomoTick() {
+  const s = D && running(), box = $("startphase"); if (!s || !box) return; const n = D.pomodoro.now;
+  if (!n) { box.textContent = s.state === 1 ? "En sesión" : "En pausa"; return; }
+  const left = Math.ceil(Math.max(0, n.left - (n.counting ? performance.now() - loadedAt : 0)) / 1000), clock = Math.floor(left / 60) + ":" + String(left % 60).padStart(2, "0");
+  box.textContent = n.rest ? `Descanso, quedan ${clock}` : `Bloque ${n.round} de 4, quedan ${clock}${n.counting ? "" : ", en pausa"}`;
+}
+function pomoBox() {
+  const on = pomoOn(), n = running() && D.pomodoro.now, [f, b, l] = D.pomodoro.times, at = plan(), seg = (i, t) => `<button data-plan="${i}" aria-pressed="${at === i}">${t}</button>`, own1 = (t, v, max) => `<label>${t}<input type="number" inputmode="numeric" min="1" max="${max}" value="${v}" required></label>`;
+  const key = `<span><i class="sq"></i>Enfoque ${f} min</span><span><i></i>Descanso ${b} min</span><span><i></i>Largo ${l} min</span>`;
+  if (document.activeElement?.matches("#pomo input")) { $("pomo").querySelector(".key").innerHTML = key; $("pomo").querySelector("[role=switch]").setAttribute("aria-checked", on); $("pomo").was = ""; return; } // se está escribiendo
+  put("pomo", `<div class="head">${TOMATO}Pomodoro<button role="switch" aria-checked="${on}" aria-label="Pomodoro"><i></i></button></div><div class="seg">${seg(0, "25 / 5")}${seg(1, "50 / 10")}${seg(-1, "Personal")}</div>${at < 0 ? `<div class="own">${own1("Enfoque, min", f, 180)}${own1("Descanso", b, 60)}${own1("Descanso largo", l, 60)}</div>` : ""}<div class="plan" aria-hidden="true">${[1, 2, 3, 4].map(i => `<b class="${n && !n.rest && n.round === i ? "is" : ""}">${i}</b><i class="${i === 4 ? "long" : ""} ${n && n.rest && n.round === i ? "is" : ""}"></i>`).join("")}</div><div class="key">${key}</div>`);
+}
+function pomoPlace() { const r = $("pomobtn").getBoundingClientRect(), box = $("pomo"); box.style.left = Math.max(8, Math.min(r.left, innerWidth - box.offsetWidth - 8)) + "px"; const high = box.offsetHeight; box.style.top = Math.max(8, r.bottom + 8 + high > innerHeight - 8 ? innerHeight - 8 - high : r.bottom + 8) + "px"; }
+function pomoClose(back) { if ($("pomo").hidden) return; $("pomo").hidden = true; $("pomobtn").setAttribute("aria-expanded", "false"); if (back) $("pomobtn").focus(); }
+async function pomoSave(on, times) {
+  const mine = ++saving, code = await send("pomodoroset", (on ? 1 : 0) + "|" + times.join()); if (mine !== saving) return; // ya hay otro cambio en camino
+  if (code !== 200) toast(LOST); await load(); pomoBox();
+}
+$("news").onclick = async e => { const b = e.target.closest("button"); if (!b) return; b.disabled = true; b.textContent = "Actualizando…"; if (await send("update") !== 200) { b.disabled = false; b.textContent = "Actualizar"; toast("No se pudo actualizar. Inténtalo más tarde."); } };
+$("startbox").onclick = e => {
+  const b = e.target.closest("button"); if (!b) return;
+  if (b.dataset.act) { b.disabled = true; act(b.dataset.act, b.dataset.act === "start" ? nextProject : "").finally(() => b.disabled = false); }
+  else if (b.id === "pomobtn") { if (!$("pomo").hidden) return pomoClose(); own = false; pomoBox(); $("pomo").hidden = false; b.setAttribute("aria-expanded", "true"); pomoPlace(); $("pomo").querySelector("[role=switch]").focus({ preventScroll: true }); }
+};
+$("pomo").onclick = e => {
+  const b = e.target.closest("button"); if (!b) return; const i = b.dataset.plan;
+  if (i === undefined) pomoSave(!pomoOn(), D.pomodoro.times).then(() => $("pomo").querySelector("[role=switch]").focus());
+  else if (i === "-1") { own = true; pomoBox(); pomoPlace(); $("pomo").querySelector("input").select(); }
+  else { own = false; pomoSave(true, PLANS[i]).then(() => $("pomo").querySelector(`[data-plan="${i}"]`).focus()); }
+};
+$("pomo").onchange = () => { const all = [...$("pomo").querySelectorAll("input")]; if (all.every(i => i.reportValidity())) { own = true; pomoSave(true, all.map(i => +i.value)); } };
+document.addEventListener("click", e => { if (e.target.isConnected && !$("pomo").contains(e.target) && !e.target.closest?.("#pomobtn")) pomoClose(); });
+document.addEventListener("keydown", e => { if (e.key === "Escape") pomoClose(true); }); addEventListener("resize", () => pomoClose()); addEventListener("scroll", () => pomoClose());
+/* ---------- Cards de cada semana ---------- */
+const DESIGNS = [["orbit", "Órbita"], ["relief", "Relieve"], ["stamp", "Sello"]];
+// Por liga: metal (órbita), cielo (relieve) y tinta (sello).
+const FINISH = [
+  { m: ["#6b3f22", "#d79a6b", "#8d5530"], s: ["#3b2118", "#8a4a2b", "#d99763"], ink: "#7a4322" }, { m: ["#6d7378", "#e4e8ea", "#90979c"], s: ["#22282d", "#566570", "#b4c1c8"], ink: "#48545c" },
+  { m: ["#80601a", "#f6d987", "#b98d2f"], s: ["#33230a", "#93671a", "#f0c65e"], ink: "#7c5a10" }, { m: ["#2c7470", "#c9fff4", "#56a7a5"], s: ["#0b2430", "#1f6f7a", "#8fe0d0"], ink: "#14606a" },
+  { m: ["#2f57b8", "#cfe6ff", "#7f8df0"], s: ["#10163f", "#2f55bf", "#8fc6ff"], ink: "#27449c" }, { m: ["#8a2f6b", "#ffd0a8", "#e2557a"], s: ["#2a0b33", "#a12a63", "#ff9d6b"], ink: "#8f2257" }];
+$("tones").insertAdjacentHTML("beforeend", FINISH.map((f, i) => `<linearGradient id="w${i}" gradientUnits="userSpaceOnUse" x1="60" y1="70" x2="270" y2="280"><stop stop-color="${f.m[1]}"/><stop offset=".55" stop-color="${f.m[2]}"/><stop offset="1" stop-color="${f.m[1]}"/></linearGradient>`).join(""));
+const polar = (x, y, r, a) => `${(x + r * Math.cos(a)).toFixed(1)} ${(y + r * Math.sin(a)).toFixed(1)}`;
+const cell = (label, value) => `<span class="cell"><b>${value}</b><small>${label}</small></span>`, core = (x, y) => `<svg x="${x - 12}" y="${y - 11}" width="24" height="22" ${MARK.slice(5)}`;
+let cardsShown = 12, openWeek = "";
+/** Semanas con sesiones del último año, de la más reciente a la más antigua. xp y streak vienen de Progress.cs. */
+function weeks() {
+  return D.progress.weeks.map(x => {
+    const from = new Date(x.day + "T00:00"), i = index(from), list = i < 0 ? [] : days.slice(i, i + 7), min = list.map(d => focus(d)), total = sum(min); if (total < 1) return null;
+    const best = min.indexOf(Math.max(...min)), by = {}; for (const d of list) for (const s of d.sessions) if (s.project) by[s.project] = (by[s.project] || 0) + s.len;
+    const to = new Date(from), thursday = new Date(from); to.setDate(to.getDate() + 6); thursday.setDate(thursday.getDate() + 3); // el número de semana es el del año de su jueves
+    const n = 1 + Math.floor((Date.UTC(thursday.getFullYear(), thursday.getMonth(), thursday.getDate()) - Date.UTC(thursday.getFullYear(), 0, 1)) / 6048e5), day = d => fmt(d, { day: "numeric", month: "short" });
+    return { ...x, n, total, days: Array.from({ length: 7 }, (_, k) => (min[k] || 0) / 60), hours: list.map(d => hours([d])), best: `${fmt(list[best].date, { weekday: "long" })}, ${dur(min[best])}`, top: Object.entries(by).sort((a, b) => b[1] - a[1])[0], range: `${day(from)} al ${day(to)}`, league: leagueOf(total / 60), live: to >= today };
+  }).filter(Boolean).reverse();
+}
+const lastCell = w => w.top ? cell(esc(w.top[0]), dur(w.top[1])) : cell("mejor día", w.best);
+const DRAW = {
+  orbit(w, f) { // un anillo por día, el lunes dentro; se cierra con 8 h
+    const rings = w.days.map((h, i) => { const r = 28 + i * 13.5, a = -Math.PI / 2, e = a + Math.min(.9999, h / 8) * 2 * Math.PI; return `<circle cx="160" cy="172" r="${r}" fill="none" stroke="#fff" stroke-opacity=".07" stroke-width="8"/>` + (h * 60 < 1 ? "" : `<path d="M${polar(160, 172, r, a)}A${r} ${r} 0 ${e - a > Math.PI ? 1 : 0} 1 ${polar(160, 172, r, e)}" fill="none" stroke="url(#w${w.league})" stroke-width="8" stroke-linecap="round" opacity="${Math.min(1, .5 + h / 15).toFixed(2)}"/>`); }).join("");
+    return `<div class="wcard orbit" style="--m1:${f.m[0]};--m2:${f.m[1]};--m3:${f.m[2]}"><svg viewBox="0 0 320 448" aria-hidden="true">${rings}${core(160, 172)}</svg><div class="row" style="top:20px"><span>Semana ${w.n}</span><span style="color:${f.m[1]}">${w.name}</span></div>
+      <p style="left:22px;top:300px;font-size:46px">${num(w.xp)}<small style="font-size:18px;color:${f.m[1]}"> XP</small></p><div class="row" style="top:362px">${cell("en sesión", dur(w.total))}${cell("racha", plural(w.streak, "día", "días"))}${lastCell(w)}</div><div class="row" style="top:412px"><small>${w.range}</small></div></div>`;
+  },
+  relief(w, f) { // una cresta por día, de 0 a 24 h: sube en las horas que trabajaste
+    const ridges = Array.from({ length: 7 }, (_, i) => { const y = 178 + i * 21, h = w.hours[i] || [], p = []; for (let k = 0; k <= 80; k++) { const t = k * .3; let v = 0; h.forEach((m, b) => { if (m) v += m / 60 * Math.exp(-(((t - b - .5) / .95) ** 2)); }); v = v / 1.68 * (1 + .07 * Math.sin(k * 1.7 + i * 2) + .04 * Math.sin(k * 3.1 + i)); p.push(`${k * 4} ${(y - v * 88).toFixed(1)}`); } return `<path d="M-4 460L-4 ${y}L${p.join("L")}L324 ${y}L324 460z" fill="color-mix(in oklch, ${f.s[2]} ${12 + i * 5}%, ${f.s[0]})" stroke="#fff" stroke-opacity="${(.5 + i * .06).toFixed(2)}" stroke-width="1.300"/>`; }).join("");
+    return `<div class="wcard relief" style="--s1:${f.s[0]};--s2:${f.s[1]};--s3:${f.s[2]}"><svg viewBox="0 0 320 448" aria-hidden="true">${ridges}</svg><p style="left:20px;top:18px;font-size:54px">${dur(w.total)}</p>
+      <div class="row" style="top:362px">${cell("XP", num(w.xp))}${cell("mejor día", w.best)}${cell("racha", plural(w.streak, "día", "días"))}</div><div class="row" style="top:412px"><small>Semana ${w.n}, ${w.range}</small><small>${w.name}</small></div></div>`;
+  },
+  stamp(w, f, big) { // roseta con un pétalo por día; en el álbum lleva menos líneas
+    let s = ""; const step = big ? 1 : 2, points = big ? 280 : 168;
+    for (let k = 0; k < 26; k += step) { let d = ""; for (let i = 0; i < points; i++) { const a = i / points * 2 * Math.PI, q = a / (2 * Math.PI) * 7, r = 24 + k * 1.5 + Math.sin(q % 1 * Math.PI) ** 1.4 * Math.min(8, w.days[Math.floor(q) % 7]) * (1.6 + k * .2) + 1.6 * Math.sin(a * 21 + k * .55); d += (i ? "L" : "M") + polar(160, 190, r, a - Math.PI / 2 - Math.PI / 7); } s += `<path d="${d}z" fill="none" stroke="${f.ink}" stroke-width="${.75 * Math.sqrt(step)}" stroke-opacity="${(.35 + k / 48).toFixed(2)}"/>`; }
+    const names = [..."LMXJVSD"].map((t, i) => { const [x, y] = polar(160, 194, 128, i / 7 * 2 * Math.PI - Math.PI / 2).split(" "); return `<text x="${x}" y="${y}" text-anchor="middle" font-size="12" fill="${f.ink}">${t}</text>`; }).join("");
+    return `<div class="shade"><div class="wcard stamp" style="--ink:${f.ink}"><svg viewBox="0 0 320 448" aria-hidden="true"><rect x="19" y="19" width="282" height="410" fill="none" stroke="${f.ink}" stroke-width="1.200"/>${s}${names}${core(160, 190).replace('fill="#fff"', `fill="${f.ink}"`)}</svg><div class="row" style="top:28px"><b>Semana ${w.n}</b><span>${w.name}</span></div>
+      <p style="left:30px;top:328px;font-size:44px">${num(w.xp)}<small style="font-size:17px"> XP</small></p><div class="row" style="top:334px;justify-content:end"><small>${w.range}</small></div><div class="row" style="top:383px">${cell("en sesión", dur(w.total))}${cell("racha", plural(w.streak, "día", "días"))}${lastCell(w)}</div></div></div>`;
+  }
+};
+const drawCard = (w, big) => DRAW[D.card]({ ...w, name: D.progress.leagues[w.league].name }, FINISH[w.league], big);
+const designs = () => `<div class="chips" role="group" aria-label="Diseño">${DESIGNS.map(([id, name]) => `<button data-design="${id}" aria-pressed="${D.card === id}">${name}</button>`).join("")}</div>`;
+function cards() {
+  const all = weeks(), ready = all.find(w => !w.live), last = new Date(today); last.setDate(last.getDate() - (last.getDay() + 6) % 7 - 7);
+  const fresh = ready && ready.day === key(last) && D.cardseen !== ready.day; $("cardnews").hidden = !fresh; put("cardnews", fresh ? `<span>Tu card de la semana ${ready.n} ya está lista.</span><button class="go" data-week="${ready.day}">Ver card</button>` : "");
+  if ($("cardbox").open) cardBox(all);
+  if (tab !== "cards") return;
+  put("cards", all.length ? `${designs()}<p class="note" style="margin:0 0 20px">Una card por semana, dibujada con tus días. El color es el de la liga que alcanzaste.</p><div class="album">${all.slice(0, cardsShown).map(w => `<button data-week="${w.day}" aria-label="Semana ${w.n}, ${num(w.xp)} XP, ${dur(w.total)}"><span class="hold">${drawCard(w)}</span><span>${w.live ? "Esta semana, en curso" : w.range}</span></button>`).join("")}</div>${all.length > cardsShown ? '<button class="further" data-morecards>Ver más</button>' : ""}` : '<p class="note" style="margin:0">Tu primera card empieza con tu primera sesión.</p>');
+}
+function cardBox(all = weeks()) { const w = all.find(w => w.day === openWeek); if (!w) return $("cardbox").close(); put("cardin", `<div class="hold">${drawCard(w, true)}</div>${designs()}<button class="round" data-close aria-label="Cerrar" title="Cerrar">${CROSS}</button>`); }
+document.addEventListener("click", async e => {
+  const b = e.target.closest?.("[data-week], [data-design], [data-morecards], [data-close]"); if (!b) { if (e.target === $("cardbox")) $("cardbox").close(); return; }
+  if (b.dataset.week) { openWeek = b.dataset.week; cardBox(); $("cardbox").showModal(); if (b.closest("#cardnews") && await send("cardseen", openWeek) === 200) load(); }
+  else if (b.dataset.design) { const id = b.dataset.design, box = b.closest("#cardin, #cards"); if (await send("card", id) !== 200) return toast(LOST); await load(); box.querySelector(`[data-design="${id}"]`)?.focus(); }
+  else if ("close" in b.dataset) $("cardbox").close(); else { cardsShown += 12; cards(); }
+});
+$("cardbox").addEventListener("pointermove", e => { // se inclina hacia el mouse
+  const h = e.target.closest(".hold"), c = $("cardin").querySelector(".wcard"); if (!c || still.matches) return; if (!h) { c.classList.remove("live"); for (const k of ["--rx", "--ry", "--mx", "--my"]) c.style.removeProperty(k); return; }
+  const r = h.getBoundingClientRect(), x = (e.clientX - r.x) / r.width, y = (e.clientY - r.y) / r.height; c.classList.add("live"); for (const [k, v] of [["--rx", (x - .5) * 22], ["--ry", (.5 - y) * 16], ["--mx", x * 100 + "%"], ["--my", y * 100 + "%"]]) c.style.setProperty(k, v);
+});
+
 let shown = "";
 async function load() {
   const text = await (await fetch("data")).text(); D = JSON.parse(text); loadedAt = performance.now(); build();
   if (!document.activeElement?.matches("#goal input, #rows input")) { goal = D.goal; draw(); }
-  taskList(); feed(); progress(); me(); rail(); liveBox(); if ($("cloud").open && step === "on" && D.cloud.on && !$("cloudbox").querySelector(":disabled")) cloudBox(); if (!shown) { dark = D.theme ? D.theme === "dark" : matchMedia("(prefers-color-scheme: dark)").matches; paint(); view("feed"); document.body.hidden = false; shown = "x"; }
+  taskList(); feed(); progress(); me(); cards(); rail(); liveBox(); if ($("cloud").open && step === "on" && D.cloud.on && !$("cloudbox").querySelector(":disabled")) cloudBox(); if (!shown) { dark = D.theme ? D.theme === "dark" : matchMedia("(prefers-color-scheme: dark)").matches; paint(); view("feed"); document.body.hidden = false; shown = "x"; }
   hello();
 }
 let wait; const changed = () => { wait ??= setTimeout(() => { wait = null; load().catch(() => { }); }, 1500); };

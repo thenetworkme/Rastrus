@@ -138,6 +138,15 @@ public sealed unsafe partial class Cloud
         s.Set("cloud_error", "");
     });
 
+    /// <summary>Cierra la sesión en todos los PC. Si la nube no lo confirma, falla y no cambia nada aquí: quien lo pide necesita saberlo.</summary>
+    public void SignOutEverywhere() => Alone(s =>
+    {
+        Renew(s);
+        Send(HttpMethod.Post, "auth/v1/logout?scope=global");
+        End(s);
+        s.Set("cloud_error", "");
+    });
+
     /// <summary>Borra la cuenta y todo lo que hay en la nube. Lo local se queda.</summary>
     public void DeleteAccount() => Alone(s =>
     {

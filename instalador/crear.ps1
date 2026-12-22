@@ -43,4 +43,17 @@ Test-Salida 'el instalador'
 
 $exe = Get-Item "$salida\Rastro-$version-instalador.exe"
 Write-Host ("{0} ({1:N1} MB)" -f $exe.FullName, ($exe.Length / 1MB))
-Write-Host "SHA256 $((Get-FileHash $exe -Algorithm SHA256).Hash)"
+$hash = (Get-FileHash $exe -Algorithm SHA256).Hash
+Write-Host "SHA256 $hash"
+
+# version.json firmado: sin él, los Rastro instalados no aceptan esta versión. La clave vive fuera del repositorio.
+$clave = Join-Path $env:USERPROFILE '.rastro\firma.key'
+$nota = Join-Path $salida 'version.json'
+if (Test-Path $nota) { Remove-Item $nota } # la de otra versión no vale
+if (Test-Path $clave) {
+    $cng = [Security.Cryptography.CngKey]::Import([Convert]::FromBase64String([IO.File]::ReadAllText($clave)), [Security.Cryptography.CngKeyBlobFormat]::Pkcs8PrivateBlob)
+    $firma = (New-Object Security.Cryptography.ECDsaCng $cng).SignData([Text.Encoding]::UTF8.GetBytes("Rastro|$version|$($exe.Length)|$hash"), [Security.Cryptography.HashAlgorithmName]::SHA256)
+    [IO.File]::WriteAllText($nota, (ConvertTo-Json ([ordered]@{ version = $version; size = $exe.Length; sha256 = $hash; firma = [Convert]::ToBase64String($firma) })))
+    Write-Host "Firmado: $nota"
+}
+else { Write-Warning "No está ${clave}: el instalador sirve, pero no como actualización automática." }

@@ -30,6 +30,8 @@ public sealed class Progress
     public double Longest { get; private init; }
     public int BestStreak { get; private init; }
     public int Level { get; private init; }
+    /// <summary>Semanas con actividad, para sus cards: su lunes, el XP ganado y la racha más larga que se alcanzó en ella.</summary>
+    public List<(DateTime day, int xp, int streak)> Weeks { get; private init; } = [];
     public List<Challenge> Challenges { get; private init; } = [];
     public List<Badge> Badges { get; private init; } = [];
 
@@ -83,9 +85,11 @@ public sealed class Progress
         while (Floor(level + 1) <= xp) level++;
         int run = 0, best = 0;
         DateTime last = default;
+        var streaks = new Dictionary<DateTime, int>();
         foreach (var (d, _) in days.Where(d => d.Value >= StreakMinutes))
         {
             best = Math.Max(best, run = d == last.AddDays(1) ? run + 1 : 1);
+            streaks[Monday(d)] = Math.Max(streaks.GetValueOrDefault(Monday(d)), run);
             last = d;
         }
         return new()
@@ -98,6 +102,7 @@ public sealed class Progress
             Level = level,
             Recent = days.Where(d => d.Key > now.Date.AddDays(-7) && d.Key <= now.Date).Sum(d => d.Value) / 60,
             WeekXp = byWeek[current].Sum(s => s.Xp) + weeks.Where(w => w.day == current).Sum(w => w.done) * Reward,
+            Weeks = [.. weeks.Select(w => (w.day, byWeek[w.day].Sum(s => s.Xp) + w.done * Reward, streaks.GetValueOrDefault(w.day)))],
             Challenges = Week(current),
             Badges = Earned(sessions, days, tasks, weeks),
         };

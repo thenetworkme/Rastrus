@@ -2,7 +2,7 @@ using Microsoft.Win32;
 
 namespace Rastro;
 
-enum Command { None, Open, Session, Report, Pause, Autostart, Folder, Exit }
+enum Command { None, Open, Session, Report, Pause, Autostart, Folder, Exit, Update }
 
 sealed unsafe class Tray(nint hwnd)
 {
@@ -55,11 +55,12 @@ sealed unsafe class Tray(nint hwnd)
         return Native.Shell_NotifyIconW(op, &d);
     }
 
-    public Command Menu(bool paused, bool autostart, bool session)
+    public Command Menu(bool paused, bool autostart, bool session, string update)
     {
         nint m = Native.CreatePopupMenu();
         Native.AppendMenuW(m, 0, (nint)Command.Open, "Abrir Rastro");
         Native.AppendMenuW(m, 0, (nint)Command.Session, session ? "Terminar sesión" : "Iniciar sesión");
+        if (update.Length > 0) Native.AppendMenuW(m, session ? 1u : 0, (nint)Command.Update, session ? $"Actualizar a {update} (al terminar la sesión)" : $"Actualizar a {update}");
         Native.AppendMenuW(m, 0x800, 0, null);
         Native.AppendMenuW(m, 0, (nint)Command.Report, "Reporte del mes");
         Native.AppendMenuW(m, 0, (nint)Command.Pause, paused ? "Reanudar registro" : "Pausar registro");

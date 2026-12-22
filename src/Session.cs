@@ -40,6 +40,15 @@ public sealed class Session(ISessionSink sink)
         Open(now);
     }
 
+    /// <summary>Sigue una sesión que se cortó. El hueco no cuenta: empieza una parte nueva.</summary>
+    public void Continue(SessionRow cut, long now)
+    {
+        if (Active) return;
+        (Id, Project, Started, last) = (cut.Id, cut.Project, cut.Start, now);
+        done = cut.Parts.Sum(p => p.end - p.start);
+        Open(now);
+    }
+
     public void SetProject(string project)
     {
         if (!Active) return;

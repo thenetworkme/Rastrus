@@ -61,6 +61,17 @@ sealed unsafe class Pill
         hwnd = Native.CreateWindowExW(0x80000 | 8 | 0x80 | 0x8000000, Class, "Rastro: sesión", 0x80000000, 0, 0, 0, 0, 0, 0, inst, 0);
     }
 
+    SessionRow? cut; // sesión que se cortó y se puede seguir
+
+    public void SetCut(SessionRow? value)
+    {
+        if (value?.Id == cut?.Id) return;
+        cut = value;
+        hover = -1;
+        if (cut != null) Reveal();
+        else Update();
+    }
+
     float Scale => Native.GetDpiForWindow(hwnd) / 96f;
 
     public void SetApp(AppShare? app)
@@ -494,7 +505,7 @@ sealed unsafe class Pill
                 Box(Left, y, Inner, pomodoroHigh, 18, Card);
                 Hit(Left, y, Inner, pomodoroHigh, "pomodoro");
                 Text("Pomodoro", Pad, y + 9, 240, 14.5f, Ink);
-                Text(pomodoro.On ? $"Sesión: {Minutes(ms)}, desde las {Hour(session.Started)}" : "25 min de trabajo y 5 de descanso", Pad, y + 29, 280, 13.5f, Ink2);
+                Text(pomodoro.On ? $"Sesión: {Minutes(ms)}, desde las {Hour(session.Started)}" : $"{pomodoro.Focus / 60_000} min de trabajo y {pomodoro.Short / 60_000} de descanso", Pad, y + 29, 280, 13.5f, Ink2);
                 Box(326, y + 17, 46, 26, 13, pomodoro.On ? Live : Over() ? SoftHover : 0x26FFFFFF);
                 Box(pomodoro.On ? 349 : 329, y + 20, 20, 20, 10, 0xFFFFFFFF);
             }
@@ -548,6 +559,7 @@ sealed unsafe class Pill
     {
         float s = Scale;
         hits.Clear();
+        if (cut != null) { DrawCut(s); return; }
         const float Side = Idle - 38; // botón del pomodoro
         hits.Add((0, 0, Side - 4, High, "start", ""));
         hits.Add((Side - 4, 0, Idle - Side + 4, High, "pomodoro", ""));
@@ -564,6 +576,25 @@ sealed unsafe class Pill
         c.Line(timer, 1.6f * s, mx * s, 19 * s, mx * s, 22 * s, (mx + 2) * s, 23.2f * s);
         var (x, y) = Place();
         c.Present(hwnd, x - (int)(Idle * s / 2), Top(y, s));
+    }
+
+    /// <summary>En lugar de iniciar: seguir la sesión que se cortó, o descartar la oferta (la sesión queda guardada).</summary>
+    void DrawCut(float s)
+    {
+        const float W = 262, Side = W - 38;
+        hits.Add((0, 0, Side - 4, High, "cutgo", ""));
+        hits.Add((Side - 4, 0, W - Side + 4, High, "cutno", ""));
+        using var c = new Canvas((int)MathF.Ceiling(W * s), (int)MathF.Ceiling(High * s));
+        c.Round(.5f, .5f, W * s - 1, High * s - 1, High * s / 2, Glass, Border);
+        c.Round(6 * s, 6 * s, 30 * s, 30 * s, 15 * s, Live);
+        c.Triangle(Dark, 17 * s, 15 * s, 17 * s, 27 * s, 27.5f * s, 21 * s);
+        c.Text(hover == 1 ? "Dejarla terminada" : $"Seguir sesión de {Minutes(cut!.Parts.Sum(p => p.end - p.start))}", 45 * s, 10 * s, (Side - 50) * s, 22 * s, 14.5f * s, Ink);
+        c.Round(Side * s, 6 * s, 30 * s, 30 * s, 15 * s, hover == 1 ? SoftHover : Soft);
+        float m = Side + 15;
+        c.Line(Ink2, 1.7f * s, (m - 4.5f) * s, 16.5f * s, (m + 4.5f) * s, 25.5f * s);
+        c.Line(Ink2, 1.7f * s, (m + 4.5f) * s, 16.5f * s, (m - 4.5f) * s, 25.5f * s);
+        var (x, y) = Place();
+        c.Present(hwnd, x - (int)(W * s / 2), Top(y, s));
     }
 
     static string Label(string project) => project.Length == 0 ? "Sin proyecto" : project;

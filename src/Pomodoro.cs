@@ -4,8 +4,9 @@ namespace Rastro;
 /// así que pausar o ausentarse lo detiene; el descanso, con el reloj, y deja la sesión en pausa: no cuenta como trabajo.</summary>
 public sealed class Pomodoro
 {
-    public const long Focus = 25 * 60_000, Short = 5 * 60_000, Long = 15 * 60_000;
     public const int Rounds = 4; // tras el último, el descanso es largo
+
+    public const string Default = "25,5,15";
 
     long from; // trabajo: tiempo activo de la sesión al empezar; descanso: hora a la que empezó
 
@@ -13,6 +14,27 @@ public sealed class Pomodoro
     public bool Break { get; private set; }
     /// <summary>Bloque actual, de 1 a Rounds. En el descanso, el que se acaba de completar.</summary>
     public int Round { get; private set; }
+
+    public long Focus { get; private set; } = 25 * 60_000;
+    public long Short { get; private set; } = 5 * 60_000;
+    public long Long { get; private set; } = 15 * 60_000;
+
+    /// <summary>Minutos de trabajo, descanso y descanso largo, separados por comas. null si no son válidos.</summary>
+    public static int[]? Times(string? text)
+    {
+        var parts = (text ?? "").Split(',');
+        if (parts.Length != 3) return null;
+        var r = new int[3];
+        for (int i = 0; i < 3; i++) if (!int.TryParse(parts[i], out r[i]) || r[i] < 1 || r[i] > (i == 0 ? 180 : 60)) return null;
+        return r;
+    }
+
+    /// <summary>Cambia los tiempos, también los de la fase en curso. Si no son válidos, usa los de siempre.</summary>
+    public void Use(string? times)
+    {
+        var t = Times(times) ?? Times(Default)!;
+        (Focus, Short, Long) = (t[0] * 60_000L, t[1] * 60_000L, t[2] * 60_000L);
+    }
 
     public long Length => !Break ? Focus : Round == Rounds ? Long : Short;
     public long Left(Session s, long now) => Math.Clamp(from + Length - (Break ? now : s.Elapsed(now)), 0, Length);

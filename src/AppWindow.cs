@@ -115,6 +115,7 @@ static class AppWindow
                 case "cloud/cancel": Interlocked.Exchange(ref entering, null)?.Cancel(); return 200;
                 case "cloud/sync": cloud.Sync(); return 200;
                 case "cloud/exit": cloud.SignOut(); return 200;
+                case "cloud/exitall": cloud.SignOutEverywhere(); return 200;
                 case "cloud/delete": cloud.DeleteAccount(); return 200;
             }
             return 400;
@@ -236,6 +237,10 @@ static class AppWindow
                 lock (gate) store.Set("theme", body);
                 Host.SetTheme(body == "dark");
                 return 200;
+            case "card" when body is "orbit" or "relief" or "stamp":
+            case "cardseen" when DateOnly.TryParseExact(body, "yyyy-MM-dd", out _):
+                lock (gate) store.Set(path, body);
+                return 200;
             // Lo que no toca la sesión en curso se guarda directamente.
             case "postadd" when body.Length <= MaxPost + 40 && body.Split('|', 2) is [var photo, var post] && (photo.Length == 0 || IsPhoto(photo)) && (photo.Length > 0 || post.Trim().Length > 0):
                 lock (gate) store.AddPost(Program.Now, post.Trim(), photo);
@@ -262,8 +267,8 @@ static class AppWindow
             case "projectgoal" when body.Split('|') is [var p, var h] && long.TryParse(p, out long project) && int.TryParse(h, out int hours) && hours is >= 0 and <= 100:
                 lock (gate) store.SetGoal(project, hours);
                 return 200;
-            case "start" or "assign" or "taskproject" or "taskadd" or "taskdone" or "taskundo" or "taskdel" or "projectadd" or "projectname" or "projectdel" when body.Length > 400: return 400;
-            case "start" or "stop" or "pause" or "resume" or "taskadd" or "taskdone" or "taskundo" or "taskdel" or "taskproject" or "assign" or "projectadd" or "projectname" or "projectdel":
+            case "start" or "pomodoroset" or "assign" or "taskproject" or "taskadd" or "taskdone" or "taskundo" or "taskdel" or "projectadd" or "projectname" or "projectdel" when body.Length > 400: return 400;
+            case "start" or "stop" or "pause" or "resume" or "pomodoroset" or "cutgo" or "cutno" or "update" or "taskadd" or "taskdone" or "taskundo" or "taskdel" or "taskproject" or "assign" or "projectadd" or "projectname" or "projectdel":
                 nint main = Native.FindWindowW(Program.Class, dir.ToLowerInvariant());
                 if (main == 0) return 503;
                 string text = path + "|" + body;

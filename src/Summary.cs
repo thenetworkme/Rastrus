@@ -47,6 +47,35 @@ public static class Summary
             w.WriteNumber("now", clock);
             w.WriteNumber("goal", int.TryParse(store.Get("goal"), out int g) ? g : 40);
             w.WriteString("theme", store.Get("theme"));
+            var times = Pomodoro.Times(store.Get("pomodoro")) ?? Pomodoro.Times(Pomodoro.Default)!;
+            w.WriteString("card", store.Get("card") ?? "orbit");
+            w.WriteString("cardseen", store.Get("cardseen") ?? "");
+            w.WriteStartObject("pomodoro");
+            w.WriteBoolean("on", store.Get("pomodoro_on") == "1");
+            w.WriteStartArray("times");
+            foreach (int t in times) w.WriteNumberValue(t);
+            w.WriteEndArray();
+            // El de la sesión en curso: descanso, bloque, si avanza, duración de la fase, lo que faltaba y a qué hora. Lo escribe SyncPomodoro.
+            long[] live = [.. (store.Get("pomodoro_now") ?? "").Split(',').Select(x => long.TryParse(x, out long v) ? v : 0)];
+            if (live.Length == 6 && sessions.Any(s => s.State != SessionState.Ended))
+            {
+                w.WriteStartObject("now");
+                w.WriteBoolean("rest", live[0] != 0);
+                w.WriteNumber("round", live[1]);
+                w.WriteNumber("left", live[2] == 0 ? live[4] : Math.Max(0, live[4] - Math.Max(0, clock - live[5])));
+                w.WriteBoolean("counting", live[2] != 0);
+                w.WriteEndObject();
+            }
+            w.WriteEndObject();
+            if (store.Cut(clock) is { } cut)
+            {
+                w.WriteStartObject("cut");
+                w.WriteString("project", cut.Project);
+                w.WriteNumber("minutes", cut.Parts.Sum(p => p.end - p.start) / 60_000d);
+                w.WriteNumber("at", cut.Parts[^1].end);
+                w.WriteEndObject();
+            }
+            w.WriteString("update", store.Get("update") is { } ready && Update.Newer(ready, Update.Current) ? ready : "");
             w.WriteStartObject("apps");
             foreach (var (id, _, name) in store.Apps()) w.WriteString(id.ToString(), name);
             w.WriteEndObject();
@@ -200,6 +229,16 @@ public static class Summary
             w.WriteStartObject();
             w.WriteString("name", name);
             w.WriteNumber("hours", hours);
+            w.WriteEndObject();
+        }
+        w.WriteEndArray();
+        w.WriteStartArray("weeks");
+        foreach (var (day, xp, streak) in p.Weeks)
+        {
+            w.WriteStartObject();
+            w.WriteString("day", day.ToString("yyyy-MM-dd"));
+            w.WriteNumber("xp", xp);
+            w.WriteNumber("streak", streak);
             w.WriteEndObject();
         }
         w.WriteEndArray();

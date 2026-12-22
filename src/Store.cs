@@ -160,10 +160,25 @@ public sealed unsafe partial class Store : ISink, ISessionSink, IDisposable
     /// <summary>Sesiones que quedaron abiertas porque el proceso murió o la PC se apagó. Las de menos de un minuto se descartan, como al terminarlas.</summary>
     public void CloseSessions()
     {
+        long cut = 0;
+        Query("SELECT id FROM session WHERE state<>0 ORDER BY id DESC LIMIT 1", s => cut = Int(s, 0));
+        if (cut != 0) Set("cut", cut.ToString());
         var brief = new List<long>();
         Query("SELECT id FROM session WHERE state<>0 AND (SELECT IFNULL(SUM(end_utc-start_utc),0) FROM part WHERE session_id=session.id)<?", s => brief.Add(Int(s, 0)), Session.Minimum);
         foreach (long id in brief) Discard(id);
         Run("UPDATE session SET state=0 WHERE state<>0");
+    }
+
+    const long CutOffer = 12 * 60 * 60_000;
+
+    /// <summary>La última sesión, si se cortó sin que el usuario la terminara y hace menos de 12 h: se ofrece seguirla.</summary>
+    public SessionRow? Cut(long now)
+    {
+        if (!long.TryParse(Get("cut"), out long id)) return null;
+        var s = Sessions(now - CutOffer).Find(s => s.Id == id && s.State == SessionState.Ended);
+        if (s == null) return null;
+        // Sessions omite las partes anteriores al límite; aquí hacen falta todas.
+        return Sessions(0).Find(x => x.Id == id);
     }
 
     public List<SessionRow> Sessions(long from)

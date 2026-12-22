@@ -49,11 +49,18 @@ Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: 
 
 [Run]
 Filename: "{app}\Rastro.exe"; Parameters: "--open"; Description: "Abrir Rastro"; Flags: nowait postinstall skipifsilent
+; Actualización pedida desde Rastro: es silenciosa y lo vuelve a abrir.
+Filename: "{app}\Rastro.exe"; Parameters: "--open"; Flags: nowait; Check: Actualizando
 
 [UninstallRun]
 Filename: "{app}\Rastro.exe"; Parameters: "--uninstall"; RunOnceId: "Cerrar"
 
 [Code]
+function Actualizando: Boolean;
+begin
+  Result := ExpandConstant('{param:ACTUALIZAR|0}') = '1';
+end;
+
 function PrimeraVez: Boolean;
 begin
   Result := not FileExists(AddBackslash(WizardDirValue) + 'Rastro.exe');

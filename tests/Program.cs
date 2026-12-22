@@ -258,6 +258,37 @@ Test("sesión: al reabrir tras un apagón, la de menos de 1 min se descarta", ()
     using var o = new Store(f); long full = o.Begin("Q", T + 5 * M); o.EndPart(o.OpenPart(full, T + 5 * M), T + 7 * M); o.CloseSessions();
     Eq("Q", string.Join(",", o.Sessions(0).Select(r => r.Project))); Eq(SessionState.Ended, o.Sessions(0)[0].State);
 });
+Test("corte: se ofrece seguir la sesión, suma lo anterior y no cuenta el hueco", () =>
+{
+    string f = Path.Combine(dir, "cut1.db"); var s = new Store(f); var x = new Session(s); x.Start("P", T); for (long n = T; n <= T + 80 * M; n += 15 * S) x.Tick(n); x.Checkpoint(T + 80 * M); // se va la luz
+    using var o = new Store(f); o.CloseSessions(); long at = T + 100 * M; var cut = o.Cut(at)!; Eq("P", cut.Project); Eq(null, o.Cut(T + 80 * M + 13 * 60 * M));
+    var y = new Session(o); y.Continue(cut, at); Eq(80 * M, y.Elapsed(at)); Eq(null, o.Cut(at)); for (long n = at; n <= at + 20 * M; n += 15 * S) y.Tick(n); Eq(true, y.Stop(at + 20 * M));
+    var r = o.Sessions(0); Eq(1, r.Count); Eq(100 * M, r[0].Parts.Sum(p => p.end - p.start)); Eq(T, r[0].Start);
+    using var z = new Store(Path.Combine(dir, "cut2.db")); var w = new Session(z); w.Start("", T); w.Tick(T + M); w.Stop(T + 2 * M); z.CloseSessions(); Eq(null, z.Cut(T + 3 * M)); // la que termina el usuario no se ofrece
+    z.Begin("corta", T + 5 * M); z.CloseSessions(); Eq(null, z.Cut(T + 6 * M));
+});
+Test("actualización: solo instala una versión nueva con la firma de Rastro", () =>
+{
+    using var mine = System.Security.Cryptography.ECDsa.Create(System.Security.Cryptography.ECCurve.NamedCurves.nistP256); using var other = System.Security.Cryptography.ECDsa.Create(System.Security.Cryptography.ECCurve.NamedCurves.nistP256);
+    var f = new FakeReleases(); string d = Path.Combine(dir, "act"); Directory.CreateDirectory(d); Update Up(string now = "0.1.0") => new(d, f, Convert.ToBase64String(mine.ExportSubjectPublicKeyInfo()), now);
+    bool Refuses() { try { Up().Check(); return false; } catch (InvalidDataException) { return true; } }
+    Eq("", Up().Check()); // nada publicado
+    f.Publish("0.2.0", "instalador bueno", mine); Eq("0.2.0", Up().Check()); Eq("instalador bueno", File.ReadAllText(Up().Ready()!.Value.file)); int n = f.Downloads; Eq("0.2.0", Up().Check()); Eq(n, f.Downloads); // no lo baja dos veces
+    f.Offline = true; Eq("0.2.0", Up().Check()); f.Offline = false;
+    File.WriteAllText(Up().Ready()!.Value.file, "instalador malo!"); Eq(null, Up().Ready()); Eq("0.2.0", Up().Check()); Eq(true, Up().Ready() != null); // cambiado en el disco
+    Eq("", Up("0.2.0").Check()); Eq(false, Directory.Exists(Path.Combine(d, "actualizacion"))); // ya instalada: se limpia
+    f.Publish("0.0.9", "viejo", mine); Eq("", Up().Check()); Eq(null, Up().Ready()); // no se vuelve atrás
+    f.Publish("0.3.0", "de otro", other); Eq(true, Refuses()); Eq(null, Up().Ready());
+    f.Publish("0.3.0", "bueno", mine); f.Installer = "malo!"u8.ToArray(); Eq(true, Refuses()); Eq(null, Up().Ready()); f.Installer = new byte[5000]; Eq(true, Refuses());
+    Eq(true, Update.Newer("0.10.0", "0.9.0")); Eq(false, Update.Newer("", "0.1.0")); Eq(false, Update.Newer("0.1.0", "0.1.0"));
+});
+Test("cards: XP y racha de cada semana", () =>
+{
+    var now = new DateTime(2026, 12, 23, 23, 0, 0); Eq(0, Progress.Build([], [], now).Weeks.Count);
+    var p = Progress.Build([Ses(12, 9, 1), Ses(13, 9, 1), Ses(14, 9, 1), Ses(15, 9, 0.1), Ses(16, 9, 1), Ses(21, 9, 1)], [], now); // sáb, dom | lun, mar (6 min no cuentan), mié | lun
+    Eq(string.Join(" ", ["07/12:2", "14/12:3", "21/12:1"]), string.Join(" ", p.Weeks.Select(w => $"{w.day:dd'/'MM}:{w.streak}")));
+    Eq(p.Xp, p.Weeks.Sum(w => w.xp)); Eq(p.WeekXp, p.Weeks[^1].xp); Eq(180, p.Weeks[0].xp);
+});
 Test("pomodoro: trabajo, descanso en pausa y descanso largo al cuarto", () =>
 {
     using var s = new Store(Path.Combine(dir, "pomo1.db")); var x = new Session(s); var p = new Pomodoro(); x.Start("P", T); p.Start(x, T);
@@ -279,6 +310,23 @@ Test("pomodoro: apagarlo en el descanso sigue la sesión; terminarla lo apaga", 
     for (long n = T; n <= T + 26 * M; n += 15 * S) p.Tick(x, n);
     Eq(true, p.Break); p.Stop(x, T + 27 * M); Eq(SessionState.Running, x.State); Eq(false, p.On || p.Break);
     p.Start(x, T + 27 * M); x.Stop(T + 28 * M); Eq(false, p.Tick(x, T + 28 * M)); Eq(false, p.On);
+});
+Test("pomodoro: tiempos elegidos, y los no válidos", () =>
+{
+    using var s = new Store(Path.Combine(dir, "pomo4.db")); var x = new Session(s); var p = new Pomodoro(); p.Use("50,10,30"); x.Start("P", T); p.Start(x, T); Eq(50 * M, p.Left(x, T));
+    var log = new List<string>(); for (long n = T; n <= T + 270 * M; n += 15 * S) if (p.Tick(x, n)) log.Add($"{(n - T) / M}");
+    Eq("50,60,110,120,170,180,230,260", string.Join(",", log));
+    p.Use("25,5,15"); Eq(15 * M, p.Left(x, T + 270 * M)); // vale para el bloque en curso
+    foreach (string? bad in new[] { null, "", "50", "0,5,15", "25,5,61", "181,5,15", "a,b,c", "25,5,15,1" }) Eq(null, Pomodoro.Times(bad)); p.Use("roto"); Eq(25 * M, p.Focus);
+});
+Test("pomodoro: la ventana recibe los tiempos y lo que falta", () =>
+{
+    using var s = new Store(Path.Combine(dir, "pomo5.db")); var now = new DateTime(2026, 12, 21, 12, 0, 0); long n = new DateTimeOffset(now).ToUnixTimeMilliseconds();
+    JsonElement Get() { using var doc = JsonDocument.Parse(Summary.Build(s, now)); return doc.RootElement.GetProperty("pomodoro").Clone(); }
+    Eq("[25,5,15]", Get().GetProperty("times").GetRawText()); Eq(false, Get().GetProperty("on").GetBoolean());
+    s.Set("pomodoro", "50,10,30"); s.Set("pomodoro_on", "1"); s.Set("pomodoro_now", $"0,2,1,{50 * M},{40 * M},{n - 5 * M}"); Eq("[50,10,30]", Get().GetProperty("times").GetRawText()); Eq(false, Get().TryGetProperty("now", out _)); // sin sesión no hay fase
+    s.OpenPart(s.Begin("P", n - 20 * M), n - 20 * M); s.EndPart(1, n); var live = Get().GetProperty("now"); Eq(35 * M, live.GetProperty("left").GetInt64()); Eq(2, live.GetProperty("round").GetInt32());
+    s.Set("pomodoro_now", $"0,2,0,{50 * M},{40 * M},{n - 5 * M}"); Eq(40 * M, Get().GetProperty("now").GetProperty("left").GetInt64()); // en pausa no avanza
 });
 Test("sesión pasada: cambiar su proyecto no toca las demás", () =>
 {
@@ -480,6 +528,20 @@ Test("nube: salir, volver, otra cuenta y borrar la cuenta", () =>
     string me = f.User; f.User = "33333333-3333-3333-3333-333333333333"; f.Email = "otro@b.co"; Eq(409, Fails(() => Login(c))); Eq(false, Cloud.On(s)); (f.User, f.Email) = (me, "a@b.co"); Enter(c); Eq(1, f.Tables["task"].Count); Eq(1, s.Tasks(0).Count);
     c.DeleteAccount(); Eq(0, f.Tables.Count); Eq(0, f.Photos.Count); Eq(false, Cloud.On(s)); Eq(null, s.Get("cloud_email")); Eq(1, s.Tasks(0).Count); Eq(true, Has(d, ph)); s.Dispose();
 });
+Test("nube: seguir una sesión ya subida no la borra en los demás", () =>
+{
+    var f = new FakeCloud(); var (c1, a, _) = Pc(f, "c17"); var (c2, b, _) = Pc(f, "c18"); long id = Finished(a, "P", T); a.SetPostText(a.SessionPost(id, T), "nota"); a.AddTask("t"); a.FinishTask(1, T, id); Enter(c1, c2); string uid = f.Tables["session"].Keys.Single();
+    var x = new Session(a); x.Continue(a.Sessions(0)[0], T + 40 * M); x.Checkpoint(T + 41 * M); b.SetProject(1, "Z"); c2.Sync(); c1.Sync(); c2.Sync(); // el otro PC la cambia mientras sigue aquí
+    Eq(1, b.Sessions(0).Count); Eq(1, b.Posts().Count); Eq(3, a.Sessions(0)[0].Parts.Count); Eq(SessionState.Running, a.Sessions(0)[0].State);
+    for (long n = T + 41 * M; n <= T + 50 * M; n += 15 * S) x.Tick(n); x.Stop(T + 50 * M); c1.Sync(); c2.Sync(); Eq(View(a), View(b)); Eq(30 * M, b.Sessions(0)[0].Parts.Sum(p => p.end - p.start)); Eq(uid, f.Tables["session"].Keys.Single()); a.Dispose(); b.Dispose();
+});
+Test("nube: cerrar en todos los PC echa a los demás y, sin conexión, avisa sin cambiar nada", () =>
+{
+    var f = new FakeCloud(); var (c1, a, _) = Pc(f, "c15"); var (c2, b, d2) = Pc(f, "c16"); a.AddTask("t"); Enter(c1, c2);
+    f.Offline = true; Eq(503, Fails(c1.SignOutEverywhere)); Eq(true, Cloud.On(a)); f.Offline = false;
+    c1.SignOutEverywhere(); Eq(false, Cloud.On(a)); Eq(true, Cloud.Needed(a)); Eq(401, Fails(new Cloud(d2, _ => { }, f).Sync)); Eq(false, Cloud.On(b)); Eq(1, b.Tasks(0).Count); // conserva lo suyo
+    Enter(c1, c2); Eq(true, Cloud.On(b)); Eq(1, b.Tasks(0).Count); a.Dispose(); b.Dispose();
+});
 Test("nube: la sesión se renueva entre procesos y, si no vale, pide entrar", () =>
 {
     var f = new FakeCloud(); var (c, s, d) = Pc(f, "c11"); Enter(c); new Cloud(d, _ => { }, f).Sync(); new Cloud(d, _ => { }, f).Sync(); Eq(true, Cloud.On(s));
@@ -494,6 +556,24 @@ Test("nube: un nombre de foto manipulado no llega a una ruta", () =>
 
 Console.WriteLine($"{total - failed}/{total} correctas");
 return failed == 0 ? 0 : 1;
+
+/// <summary>Las publicaciones de GitHub en memoria.</summary>
+sealed class FakeReleases : HttpMessageHandler
+{
+    public byte[] Note = [], Installer = []; public bool Offline; public int Downloads;
+    public void Publish(string version, string content, System.Security.Cryptography.ECDsa key)
+    {
+        Installer = System.Text.Encoding.UTF8.GetBytes(content); string hash = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(Installer));
+        Note = JsonSerializer.SerializeToUtf8Bytes(new { version, size = Installer.Length, sha256 = hash, firma = Convert.ToBase64String(key.SignData(System.Text.Encoding.UTF8.GetBytes($"Rastro|{version}|{Installer.Length}|{hash}"), System.Security.Cryptography.HashAlgorithmName.SHA256)) });
+    }
+    protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage q, CancellationToken c) => Task.FromResult(Send(q, c));
+    protected override HttpResponseMessage Send(HttpRequestMessage q, CancellationToken c)
+    {
+        if (Offline) throw new HttpRequestException("sin red");
+        bool note = q.RequestUri!.AbsolutePath.EndsWith("/version.json"); if (!note) Downloads++;
+        return Note.Length == 0 ? new(System.Net.HttpStatusCode.NotFound) : new() { Content = new ByteArrayContent(note ? Note : Installer) };
+    }
+}
 
 sealed class Fake : ISink
 {

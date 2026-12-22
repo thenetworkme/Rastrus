@@ -52,7 +52,7 @@ sealed class FakeCloud : HttpMessageHandler
             return Reply(200, $$"""{"access_token":"a","refresh_token":"r{{token}}","expires_in":3600,"user":{"id":"{{User}}","email":"{{Email}}","user_metadata":{"user_name":"ana"} } }""");
         }
         if (q.Headers.Authorization?.Parameter != "a") return Reply(401, "{}");
-        if (path == "auth/v1/logout") return Reply(204);
+        if (path == "auth/v1/logout") { if (query.Contains("scope=global")) live.Clear(); return Reply(204); }
         if (path == "rest/v1/rpc/delete_account") { Tables.Clear(); live.Clear(); return Reply(204); }
         if (path.StartsWith("rest/v1/"))
         {

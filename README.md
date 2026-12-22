@@ -5,11 +5,11 @@ Registra cuánto tiempo usas cada app y con qué ventana, sin grabar la pantalla
 ## Instalar
 Necesitas Windows 11 o Windows 10 (1809 o posterior) de 64 bits. No hace falta instalar .NET ni ser administrador.
 
-1. Entra en [la última versión](https://github.com/thenetworkme/Rastrus/releases/latest) y descarga `Rastro-<versión>-instalador.exe`. Mientras el repositorio sea privado, solo lo ven las cuentas con acceso.
+1. Entra en [la última versión](https://github.com/thenetworkme/Rastrus/releases/latest) y descarga `Rastro-<versión>-instalador.exe`.
 2. Ábrelo. Como el instalador no está firmado, Windows puede mostrar «Windows protegió su PC»: pulsa **Más información > Ejecutar de todas formas**.
 3. Elige si Rastro empieza con Windows y termina. Se abre la ventana, y desde entonces lo tienes en el menú Inicio y junto al reloj.
 
-- **Actualizar:** descarga el instalador nuevo y ábrelo encima. Cierra Rastro por ti (si hay una sesión en marcha, la termina y la guarda) y conserva tus datos.
+- **Actualizar:** Rastro busca versiones nuevas cada 6 h y las descarga solo. Cuando una está lista, aparece **Actualizar** en el Feed y en el menú del ícono; púlsalo y Rastro se cierra, se actualiza y vuelve a abrirse. Con una sesión en marcha espera a que la termines. También puedes descargar el instalador nuevo y abrirlo encima: cierra Rastro por ti (si hay una sesión en marcha, la termina y la guarda) y conserva tus datos.
 - **Desinstalar:** Configuración > Aplicaciones > Rastro. Tus datos se quedan en `%LOCALAPPDATA%\Rastro`; borra esa carpeta si no los quieres.
 - La versión instalada aparece al final de tu perfil.
 
@@ -26,8 +26,8 @@ Rastro registra todo el día. Una sesión marca además el rato en que trabajas 
 - Se pausa sola si te ausentas 3 min, bloqueas o suspendes la PC, descontando desde tu última actividad, y sigue al volver. Tras más de 1 h de ausencia se cierra donde quedó. Una pausa manual solo la quitas tú.
 - Las de menos de 1 min no se guardan. Una sesión **larga** dura 90 min o más. La **racha** son días seguidos con al menos 10 min.
 - Desde la ventana empieza con el proyecto elegido junto a **Iniciar sesión**; desde la píldora o el menú, en **Sin proyecto**. Se cambia cuando quieras.
-- **Pomodoro:** bloques de 25 min de trabajo y 5 de descanso; tras el cuarto, 15. Se inicia con el cronómetro de la píldora o, con una sesión en marcha, desde el panel. La píldora muestra lo que falta; el panel, además, los bloques completados y la hora del próximo descanso. Avisa con un sonido al cambiar. En los descansos la sesión queda en pausa, así que no suman; pulsa reanudar para saltarte uno. Si pausas o te ausentas, el bloque también se detiene.
-- **Si la PC se apaga de golpe** o Rastro se cierra sin terminar la sesión, se guarda sola: al volver a abrirlo aparece terminada, y se pierde como máximo el último minuto. Al apagar Windows o salir de Rastro con normalidad no se pierde nada.
+- **Pomodoro:** cuatro bloques de trabajo con descansos, y uno largo tras el cuarto. En el **Feed**, el botón **Pomodoro** elige los tiempos (25 / 5, 50 / 10 o los tuyos) y, si lo dejas encendido, todas las sesiones empiezan con él. Para una sola sesión, inícialo con el cronómetro de la píldora o, con una sesión en marcha, desde el panel. La píldora muestra lo que falta; el panel, además, los bloques completados y la hora del próximo descanso. Avisa con un sonido al cambiar. En los descansos la sesión queda en pausa, así que no suman; pulsa reanudar para saltarte uno. Si pausas o te ausentas, el bloque también se detiene.
+- **Si la PC se apaga de golpe** o Rastro se cierra sin terminar la sesión, se guarda sola y se pierde como máximo el último minuto. Al volver a abrirlo, la píldora y el Feed ofrecen **seguirla** durante 12 h: continúa la misma sesión y el tiempo apagado no cuenta. Si no quieres, queda terminada como estaba. Al apagar Windows o salir de Rastro con normalidad no se pierde nada.
 
 ## Feed
 Lo primero que ves al abrir la ventana, al estilo de una red social pero solo para ti: nadie más lo ve.
@@ -54,7 +54,13 @@ No tienen página propia: el proyecto es un dato de cada sesión.
 Reúne lo que antes estaba en Progreso y Mi año.
 - **Editar perfil:** nombre, biografía y enlaces (Instagram, LinkedIn, GitHub y tu web), que se abren en tu navegador. La foto y el banner se cambian pulsándolos o en **···**, donde también está el tema claro u oscuro. El nombre inicial es el usuario de Windows.
 - **Vitrina:** tus tres logros más recientes.
-- **Pestañas:** Actividad (tus publicaciones), Enfoque (totales, calendario del año y apps más usadas), Proyectos, Logros (con los retos de la semana) y Temporadas (las ligas y cada mes, con la más alta que alcanzaste).
+- **Pestañas:** Actividad (tus publicaciones), Enfoque (totales, calendario del año y apps más usadas), Cards, Proyectos, Logros (con los retos de la semana) y Temporadas (las ligas y cada mes, con la más alta que alcanzaste).
+
+## Cards semanales
+Cada semana con sesiones, de lunes a domingo, tiene su card en tu perfil, pestaña **Cards**, con su XP, horas y racha. Se dibuja con tus días y toma el color de la liga que alcanzaste con las horas de esa semana.
+- **Diseño:** elige **Órbita** (un anillo por día, que se cierra con 8 h), **Relieve** (una cresta por día, según a qué horas trabajaste) o **Sello** (un pétalo por día). Se aplica a todas y puedes cambiarlo cuando quieras; la elección se queda en este PC.
+- La de la semana actual va cambiando. Al terminar, el Feed avisa de que está lista.
+- Se ven las del último año. Pulsa una para verla en grande.
 
 ## XP, ligas y logros
 - **XP:** 1 por minuto en sesión, 20% más si la sesión dura 90 min o más, y 100 por cada reto cumplido. Cada sesión suma además hitos: 10 XP a los 25 min, 20 a los 50, 30 a los 90, 40 a las 2 h, 50 a las 3 h y 60 a las 4 h.
@@ -94,15 +100,16 @@ La primera vez, Rastro te pide entrar con GitHub en tu navegador y elegir tu met
 - **Se queda en tu PC:** títulos de ventana, tiempo por app, tipos de app, tokens de Claude Code y `config.json`.
 - **Cuándo:** al terminar una sesión, cada 15 min, y al abrir la ventana y cada 5 min mientras siga abierta. Una vez dentro, sin internet todo funciona igual y se sube después.
 - **Si cambias lo mismo en dos PC** antes de sincronizar, queda lo del último que sincronice.
-- **Cerrar sesión** deja de sincronizar, conserva lo de ambos lados y te devuelve a la entrada. **Borrar cuenta** elimina todo lo de la nube, no lo de tus PC.
+- **Cerrar sesión** deja de sincronizar, conserva lo de ambos lados y te devuelve a la entrada. **Cerrar sesión en todos los PC** hace lo mismo en todos, útil si pierdes uno: los demás dejan de sincronizar en una hora como máximo, pero conservan lo que ya tenían guardado. **Borrar cuenta** elimina todo lo de la nube, no lo de tus PC.
 - Cada copia de Rastro se une a una sola cuenta. Para usar otra, borra antes la primera.
 
 ## Datos y privacidad
-Rastro no tiene telemetría. Sin cuenta no se conecta a internet; con ella, solo a su proyecto de Supabase. Cada usuario de Windows tiene sus propios datos.
+Rastro no tiene telemetría. Sin cuenta no se conecta a internet; con ella, solo a su proyecto de Supabase y a GitHub, de donde descarga las versiones nuevas sin enviar ningún dato tuyo. Cada usuario de Windows tiene sus propios datos.
 - **En la nube:** cada cuenta solo puede leer y cambiar lo suyo, y las fotos son privadas. Viaja cifrado, pero no de extremo a extremo: quien administra el proyecto de Supabase podría leerlo.
 - **Tu sesión** se guarda cifrada con tu usuario de Windows; copiar los archivos a otro PC no sirve para entrar.
 - **Carpeta cerrada:** solo entran tu usuario, Windows y los administradores del PC.
 - **Ventana sin internet:** solo puede hablar con Rastro, en tu propio PC; con la nube habla el programa, no la página. Si pulsas un enlace de tu perfil, se abre en tu navegador.
+- **Actualizaciones:** solo se instalan si llevan la firma de Rastro, así que no basta con entrar en la cuenta de GitHub que las publica para colar otra cosa.
 - **Instalador:** no contiene datos de nadie; cada instalación empieza vacía.
 
 Todo está en `%LOCALAPPDATA%\Rastro`, sin cifrar: `rastro.db`, `iconos`, `fotos` (las del feed), `reporte-AAAA-MM.html`, `config.json`, `ventana` (archivos internos de WebView2) y `errores.log` si hubo fallos. Para borrar todo, sal de la app y elimina la carpeta.
@@ -134,6 +141,7 @@ C# sin WinForms ni WPF: API de Windows directa, SQLite del propio sistema y una 
 | `src/Session.cs`, `src/Pomodoro.cs` | Sesiones: pausa, ausencia y cierre; bloques y descansos |
 | `src/Pill.cs`, `src/Canvas.cs` | La píldora y su panel, y cómo se dibujan |
 | `src/Store.cs` | Base de datos, y las columnas nuevas al actualizar |
+| `src/Update.cs` | Buscar, comprobar y descargar versiones nuevas |
 | `src/Cloud.cs` | Cuenta y conexión con Supabase |
 | `src/CloudStore.cs` | Qué se sube, y cómo se une lo que llega |
 | `supabase/migrations` | Tablas, permisos y fotos en la nube |
@@ -153,6 +161,7 @@ Un dato nuevo en la ventana suele pasar por `Store.cs` (guardarlo), `Summary.cs`
 | `--open` | Abre también la ventana |
 | `--report` | Crea el reporte del mes y termina; con `--no-open`, sin mostrarlo |
 | `--sync` | Sincroniza una vez y termina; sin cuenta no hace nada |
+| `--update` | Busca y descarga una versión nueva, sin instalarla, y termina |
 | `--quit` | Cierra esta misma copia de Rastro (la usa el instalador) |
 
 ### Nube
@@ -166,14 +175,18 @@ La dirección y la clave de `src/Cloud.cs` son públicas por diseño: lo que pro
 Las versiones siguen `MAYOR.MENOR.PARCHE`: parche para arreglos y menor para funciones nuevas. Mientras empiece por 0, la app está en desarrollo.
 
 1. Cambia `<Version>` en `src/Rastro.csproj` y haz commit.
-2. Crea el instalador desde PowerShell. El script pasa las pruebas, publica la app con .NET incluido y deja `dist\Rastro-<versión>-instalador.exe`. La primera vez descarga Inno Setup dentro de `obj`, sin instalarlo.
+2. Crea el instalador desde PowerShell. El script pasa las pruebas, publica la app con .NET incluido y deja `dist\Rastro-<versión>-instalador.exe` y `dist\version.json`, firmado con `%USERPROFILE%\.rastro\firma.key`. La primera vez descarga Inno Setup dentro de `obj`, sin instalarlo.
 
        .\instalador\crear.ps1
 
-3. Súbelo con la [CLI de GitHub](https://cli.github.com):
+3. Súbelos con la [CLI de GitHub](https://cli.github.com):
 
        git push
-       gh release create v<versión> dist\Rastro-<versión>-instalador.exe --title "Rastro <versión>" --generate-notes
+       gh release create v<versión> dist\Rastro-<versión>-instalador.exe dist\version.json --title "Rastro <versión>" --generate-notes
+
+Sube siempre los dos archivos: sin `version.json`, los Rastro instalados no se enteran de la versión nueva.
+
+Guarda una copia de `firma.key` en un lugar seguro y no la subas a ningún repositorio. Si se pierde, las copias instaladas dejan de aceptar actualizaciones y hay que instalar a mano una versión con otra clave.
 
 ### Ícono y letra
 El ícono se genera con `maqueta/hacer-iconos.html`: `src/rastro.ico` llega a 256×256, el máximo de Windows, y `maqueta/rastro-1080.png` y `maqueta/rastro.svg` son las versiones grandes. La letra es DM Sans (licencia OFL, en `src/letra/OFL.txt`).

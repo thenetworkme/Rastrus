@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Rastro: propuestas de card semanal</title>
+<style>
+@font-face { font-family: "DM Sans"; font-weight: 400 600; src: url(../src/letra/DMSans.woff2) format("woff2"); }
+* { box-sizing: border-box; } body { margin: 0; background: #161717; color: #f7f7f5; font: 15px/1.45 "DM Sans", "Segoe UI", sans-serif; letter-spacing: -.01em; padding: 40px 36px 72px; }
+main { max-width: 1120px; margin: 0 auto; } h1 { font-size: 28px; font-weight: 500; letter-spacing: -.035em; margin: 0 0 6px; } h2 { font-size: 20px; font-weight: 500; letter-spacing: -.02em; margin: 56px 0 4px; } p { color: #9b9c98; margin: 0; max-width: 66ch; }
+.three { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 36px 28px; margin-top: 32px; } figure { margin: 0; } figcaption { margin-top: 20px; } figcaption b { font-weight: 500; font-size: 17px; display: block; margin-bottom: 4px; }
+.six { display: grid; grid-template-columns: repeat(6, 1fr); gap: 16px; margin-top: 22px; } .six figure { container-type: inline-size; } .six .hold { height: calc(100cqw * 1.4); } .six .card { transform-origin: 0 0; scale: calc(100cqw / 320px); } .six figcaption { margin-top: 10px; color: #9b9c98; font-size: 14px; text-align: center; }
+.hold { perspective: 1100px; } .card { position: relative; width: 320px; height: 448px; border-radius: 22px; overflow: hidden; transform: rotateX(calc(var(--ry, 0) * 1deg)) rotateY(calc(var(--rx, 0) * 1deg)); transition: transform .35s cubic-bezier(.16,1,.3,1); --mx: 50%; --my: 30%; } .card.live { transition: none; }
+.card svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; } .card .t { position: absolute; margin: 0; } .num { font-variant-numeric: tabular-nums; }
+.row { position: absolute; left: 22px; right: 22px; display: flex; justify-content: space-between; } .row small, .cell small { display: block; font-size: 12px; } .row b, .cell b { font-weight: 500; }
+
+/* A. Órbita */
+.a { background: #101111; color: #f7f7f5; box-shadow: 0 24px 60px rgba(0,0,0,.5); } .a::before { content: ""; position: absolute; inset: 0; border-radius: inherit; padding: 5px; background: conic-gradient(from calc(var(--rx, 0) * 6deg + 40deg), var(--m1), var(--m2), var(--m3), var(--m1), var(--m2), var(--m3), var(--m1)); mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); z-index: 3; }
+.a::after { content: ""; position: absolute; inset: 0; z-index: 2; pointer-events: none; opacity: .5; mix-blend-mode: color-dodge; background: radial-gradient(circle at var(--mx) var(--my), rgba(255,255,255,.34), transparent 42%), repeating-linear-gradient(115deg, transparent 0 14px, color-mix(in oklch, var(--m2) 26%, transparent) 20px, transparent 30px); background-position: 0 0, calc(var(--rx, 0) * 5px) 0; }
+.a small { color: #a9aaa6; }
+
+/* B. Relieve */
+.b { color: #fff; box-shadow: 0 24px 60px rgba(0,0,0,.45); background: linear-gradient(180deg, var(--s1), var(--s2) 62%, var(--s3)); } .b small { color: rgba(255,255,255,.78); } .b::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(circle at var(--mx) var(--my), rgba(255,255,255,.26), transparent 46%); mix-blend-mode: soft-light; }
+
+/* C. Sello */
+.c { border-radius: 0; background: #f3efe4; color: var(--ink); --hole: radial-gradient(circle at 50% 50%, #0000 5.4px, #000 5.900px); mask: radial-gradient(circle 5.500px, #0000 98%, #000) -8px -8px / 16px 16px, linear-gradient(#000 0 0) center / calc(100% - 16px) calc(100% - 16px) no-repeat; } .c small { color: color-mix(in oklch, var(--ink) 72%, #f3efe4); } .shade { filter: drop-shadow(0 18px 30px rgba(0,0,0,.45)); }
+@media (max-width: 760px) { body { padding-inline: 18px; } .six { grid-template-columns: repeat(3, 1fr); } }
+@media (prefers-reduced-motion: reduce) { .card { transition: none; transform: none; } }
+</style>
+<main>
+  <h1>Card semanal: tres propuestas</h1>
+  <p>Semana de ejemplo. Cada dibujo sale de tus datos, así que no hay dos iguales, y el acabado depende de tu liga. Pasa el mouse por encima.</p>
+  <div class="three" id="three"></div>
+  <h2>Las seis ligas</h2><p>El mismo diseño con cada acabado.</p>
+  <div id="tiers"></div>
+</main>
+<script>
+const W = { n: 51, range: "14 al 20 de diciembre", xp: 2140, hours: "31 h 30", days: [5.2, 6.1, 4, 7.3, 5.5, 2.1, 1.3], project: "Payroll", top: "14 h", streak: 12, sessions: 19, tasks: 14, best: "Jueves, 7 h 18", more: "+18%", league: 3 };
+const L = [
+  { name: "Bronce", m: ["#6b3f22", "#d79a6b", "#8d5530"], s: ["#3b2118", "#8a4a2b", "#d99763"], ink: "#7a4322" },
+  { name: "Plata", m: ["#6d7378", "#e4e8ea", "#90979c"], s: ["#22282d", "#566570", "#b4c1c8"], ink: "#48545c" },
+  { name: "Oro", m: ["#80601a", "#f6d987", "#b98d2f"], s: ["#33230a", "#93671a", "#f0c65e"], ink: "#7c5a10" },
+  { name: "Platino", m: ["#2c7470", "#c9fff4", "#56a7a5"], s: ["#0b2430", "#1f6f7a", "#8fe0d0"], ink: "#14606a" },
+  { name: "Diamante", m: ["#2f57b8", "#cfe6ff", "#7f8df0"], s: ["#10163f", "#2f55bf", "#8fc6ff"], ink: "#27449c" },
+  { name: "Leyenda", m: ["#8a2f6b", "#ffd0a8", "#e2557a"], s: ["#2a0b33", "#a12a63", "#ff9d6b"], ink: "#8f2257" }];
+const MARK = '<path d="M30.3 38.8H39.8A9.5 9.5 0 0 1 30.3 48.300zM27.700 38.800H13.700A14 14 0 0 0 27.700 52.800zM27.700 36.200H8.700A19 19 0 0 1 27.700 17.200zM30.300 36.200H55.300A25 25 0 0 0 30.300 11.200z"/>';
+const DAY = ["L", "M", "X", "J", "V", "S", "D"], pol = (x, y, r, a) => [x + r * Math.cos(a), y + r * Math.sin(a)].map(v => v.toFixed(2)).join(" "), num = v => v.toLocaleString("es", { useGrouping: "always" });
+const cell = (label, value, right) => `<span class="cell" style="${right ? "text-align:right" : ""}"><b class="num">${value}</b><small>${label}</small></span>`;
+
+function orbit(w, l) { // un anillo por día, de dentro afuera; el arco completo son 8 h
+  let s = ""; const x = 160, y = 172;
+  w.days.forEach((h, i) => {
+    const r = 28 + i * 13.5, a = -Math.PI / 2, e = a + Math.min(.9999, h / 8) * 2 * Math.PI, big = e - a > Math.PI ? 1 : 0;
+    s += `<circle cx="${x}" cy="${y}" r="${r}" fill="none" stroke="#fff" stroke-opacity=".07" stroke-width="8"/><path d="M${pol(x, y, r, a)}A${r} ${r} 0 ${big} 1 ${pol(x, y, r, e)}" fill="none" stroke="url(#o${l.name})" stroke-width="8" stroke-linecap="round" opacity="${(.5 + h / 15).toFixed(2)}"/>`;
+  });
+  return `<div class="card a" style="--m1:${l.m[0]};--m2:${l.m[1]};--m3:${l.m[2]}"><svg viewBox="0 0 320 448" aria-hidden="true"><defs><linearGradient id="o${l.name}" gradientUnits="userSpaceOnUse" x1="60" y1="70" x2="270" y2="280"><stop stop-color="${l.m[1]}"/><stop offset=".55" stop-color="${l.m[2]}"/><stop offset="1" stop-color="${l.m[1]}"/></linearGradient></defs>${s}<g transform="translate(144 156.500) scale(.5)" fill="#fff">${MARK}</g></svg>
+    <div class="row" style="top:20px"><span>Semana ${w.n}</span><span style="color:${l.m[1]}">${l.name}</span></div>
+    <p class="t num" style="left:22px;top:300px;font-size:46px;line-height:1;font-weight:500;letter-spacing:-.05em;color:#f7f7f5">${num(w.xp)}<span style="font-size:18px;letter-spacing:-.02em;color:${l.m[1]}"> XP</span></p>
+    <div class="row" style="top:362px">${cell("en sesión", w.hours)}${cell("racha", w.streak + " días")}${cell(w.project, w.top, 1)}</div><div class="row" style="top:412px"><small style="margin:0">${w.range}</small></div></div>`;
+}
+function relief(w, l) { // una cresta por día; el relieve es en qué horas trabajaste
+  const peaks = [[10, 15.5], [9.5, 16], [11, 20], [9, 15], [10.5, 17], [12], [18]]; let s = "";
+  w.days.forEach((h, i) => {
+    const y = 178 + i * 21, p = []; for (let k = 0; k <= 80; k++) { const t = 6 + k / 80 * 17; let v = 0; peaks[i].forEach((c, j) => v += Math.exp(-(((t - c) / (1.05 + h * .13)) ** 2)) * (j ? .8 : 1)); v += .07 * Math.sin(k * 1.7 + i * 2) * v + .03 * Math.sin(k * 3.1 + i); p.push(`${(k * 4).toFixed(1)} ${(y - v * h * 12.5).toFixed(1)}`); }
+    s += `<path d="M-4 460L-4 ${y}L${p.join("L")}L324 ${y}L324 460z" fill="color-mix(in oklch, ${l.s[2]} ${12 + i * 5}%, ${l.s[0]})" stroke="#fff" stroke-opacity="${(.5 + i * .06).toFixed(2)}" stroke-width="1.300"/>`;
+  });
+  return `<div class="card b" style="--s1:${l.s[0]};--s2:${l.s[1]};--s3:${l.s[2]}"><svg viewBox="0 0 320 448" aria-hidden="true">${s}</svg>
+    <p class="t num" style="left:20px;top:16px;font-size:64px;line-height:1;font-weight:500;letter-spacing:-.06em;color:#fff">${w.hours}</p>
+    <div class="row" style="top:366px">${cell("XP", num(w.xp))}${cell("mejor día", w.best)}${cell("racha", w.streak + " días", 1)}</div>
+    <div class="row" style="top:414px"><small>Semana ${w.n}, ${w.range}</small><small style="color:#fff">${l.name}</small></div></div>`;
+}
+function stamp(w, l) { // roseta grabada: siete pétalos, uno por día
+  let s = ""; const x = 160, y = 190;
+  for (let k = 0; k < 26; k++) { let d = ""; for (let i = 0; i <= 280; i++) { const a = i / 280 * 2 * Math.PI, f = a / (2 * Math.PI) * 7, j = Math.floor(f) % 7, t = f % 1, h = Math.min(8, w.days[j]), bump = Math.sin(t * Math.PI) ** 1.4, r = 24 + k * 1.5 + bump * h * (1.6 + k * .2) + 1.6 * Math.sin(a * 21 + k * .55); d += (i ? "L" : "M") + pol(x, y, r, a - Math.PI / 2 - Math.PI / 7); } s += `<path d="${d}z" fill="none" stroke="${l.ink}" stroke-width=".75" stroke-opacity="${(.35 + k / 48).toFixed(2)}"/>`; }
+  const days = DAY.map((t, i) => { const [px, py] = pol(x, y, 128, i / 7 * 2 * Math.PI - Math.PI / 2).split(" "); return `<text x="${px}" y="${+py + 4}" text-anchor="middle" font-size="12" fill="${l.ink}">${t}</text>`; }).join("");
+  return `<div class="shade"><div class="card c" style="--ink:${l.ink}"><svg viewBox="0 0 320 448" aria-hidden="true"><rect x="19" y="19" width="282" height="410" fill="none" stroke="${l.ink}" stroke-width="1.200"/>${s}${days}<g transform="translate(144 174.500) scale(.5)" fill="${l.ink}">${MARK}</g></svg>
+    <div class="row" style="top:28px;left:30px;right:30px"><span style="font-weight:500">Rastro</span><span>${l.name}</span></div>
+    <p class="t num" style="left:30px;top:328px;font-size:44px;line-height:1;font-weight:500;letter-spacing:-.05em;color:${l.ink}">${num(w.xp)}<span style="font-size:17px;letter-spacing:0"> XP</span></p>
+    <p class="t num" style="right:30px;top:334px;font-size:15px;line-height:1.25;text-align:right;color:${l.ink}">Semana<br>${w.n}</p>
+    <div class="row" style="top:383px;left:30px;right:30px">${cell("en sesión", w.hours)}${cell("racha", w.streak + " días")}${cell(w.project, w.top, 1)}</div></div></div>`;
+}
+const KINDS = [["A. Órbita", "Cada anillo es un día y se cierra con 8 horas. El borde de metal y el brillo cambian con la liga. Es la más parecida a una carta rara.", orbit], ["B. Relieve", "Cada cresta es un día y su forma dice a qué horas trabajaste. Es la más distinta entre semanas y la mejor para compartir.", relief], ["C. Sello", "Una roseta grabada con un pétalo por día, en papel. Un álbum con todas las semanas parecería una colección de sellos.", stamp]];
+document.getElementById("three").innerHTML = KINDS.map(([t, d, f]) => `<figure><div class="hold">${f(W, L[W.league])}</div><figcaption><b>${t}</b><p>${d}</p></figcaption></figure>`).join("");
+document.getElementById("tiers").innerHTML = KINDS.map(([, , f]) => `<div class="six">${L.map(l => `<figure><div class="hold">${f(W, l)}</div><figcaption>${l.name}</figcaption></figure>`).join("")}</div>`).join("");
+document.querySelectorAll(".hold").forEach(h => {
+  const c = h.querySelector(".card"), set = (k, v) => c.style.setProperty(k, v);
+  h.onpointermove = e => { const r = h.getBoundingClientRect(), x = Math.min(1, (e.clientX - r.x) / Math.min(r.width, 320)), y = (e.clientY - r.y) / r.height; c.classList.add("live"); set("--rx", ((x - .5) * 22).toFixed(1)); set("--ry", ((.5 - y) * 16).toFixed(1)); set("--mx", x * 100 + "%"); set("--my", y * 100 + "%"); };
+  h.onpointerleave = () => { c.classList.remove("live"); ["--rx", "--ry", "--mx", "--my"].forEach(k => c.style.removeProperty(k)); };
+});
+</script>
+</html>

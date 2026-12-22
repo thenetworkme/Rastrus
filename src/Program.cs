@@ -62,7 +62,14 @@ static unsafe class Program
             catch (Exception e) { Log(e); return 1; }
         }
 
-        if (args.Contains("--sync")) return Sync();
+        if (args.Contains("--sync")) return Once(() => new Cloud(dir, Log).Sync());
+        if (args.Contains("--update"))
+            return Once(() =>
+            {
+                string ready = new Update(dir).Check();
+                using var s = new Store(Path.Combine(dir, "rastro.db"));
+                s.Set("update", ready);
+            });
 
         if (args.Contains("--window"))
         {
@@ -85,6 +92,8 @@ static unsafe class Program
             LoadConfig();
             tracker = new Tracker(store);
             store.CloseSessions();
+            pomodoro.Use(store.Get("pomodoro"));
+            store.Set("pomodoro_now", ""); // pudo quedar de un cierre inesperado
             session = new Session(store);
             pill = new Pill(session, pomodoro, Projects, Today, () => store.Tasks(session.Id), (c, a) => Act(c, a), Log);
             CreateWindow(id);
@@ -94,6 +103,7 @@ static unsafe class Program
             Native.SetWinEventHook(3, 3, 0, &OnWinEvent, 0, 0, 0); // EVENT_SYSTEM_FOREGROUND
             Native.SetTimer(window, MainTimer, 15_000, 0);
             Refresh();
+            pill.SetCut(store.Cut(Now));
             if (args.Contains("--open")) Do(Command.Open);
         }
         catch (Exception e) { Log(e); return 1; }
@@ -122,14 +132,14 @@ static unsafe class Program
 
     const string QuitEvent = @"Local\RastroCerrar";
 
-    /// <summary>Sincroniza una vez, en un proceso aparte como el reporte. Se corta si Rastro se está cerrando: lo que falte se sube la próxima vez.</summary>
-    static int Sync()
+    /// <summary>Hace algo con internet una vez, en un proceso aparte como el reporte. Se corta si Rastro se está cerrando: lo que falte se hace la próxima vez.</summary>
+    static int Once(Action what)
     {
         using var quit = new EventWaitHandle(false, EventResetMode.ManualReset, QuitEvent);
         int code = 0;
         var work = new Thread(() =>
         {
-            try { new Cloud(dir, Log).Sync(); }
+            try { what(); }
             catch (CloudException e) when (e.Code == 503) { } // sin internet: se intenta de nuevo más tarde
             catch (Exception e) { Log(e); code = 1; }
             quit.Set();
@@ -144,6 +154,14 @@ static unsafe class Program
     {
         if (Cloud.On(store)) Native.ShellExecuteW(0, "open", Environment.ProcessPath!, $"--sync --data \"{dir}\"", null, 0);
     }
+
+    /// <summary>Busca una versión nueva. Como la sincronización, solo si alguna vez se entró con una cuenta.</summary>
+    static void StartUpdate()
+    {
+        if (Update.Installed && store.Get("cloud_user") != null) Native.ShellExecuteW(0, "open", Environment.ProcessPath!, $"--update --data \"{dir}\"", null, 0);
+    }
+
+    static string NewVersion => store.Get("update") is { } v && Update.Newer(v, Update.Current) ? v : "";
 
     /// <summary>Cierra con normalidad los procesos de esta misma copia de Rastro. Devuelve 1 si alguno sigue abierto.</summary>
     static int Quit()
@@ -201,7 +219,7 @@ static unsafe class Program
                     return 1;
                 case Tray.Message:
                     if ((uint)l == Native.WM_LBUTTONUP) Do(Command.Open);
-                    else if ((uint)l == Native.WM_RBUTTONUP) Do(tray.Menu(Paused, Autostart, session.Active));
+                    else if ((uint)l == Native.WM_RBUTTONUP) Do(tray.Menu(Paused, Autostart, session.Active, NewVersion));
                     return 0;
                 case ShowReport: Do(Command.Open); return 0;
                 case Native.WM_COPYDATA:
@@ -211,7 +229,9 @@ static unsafe class Program
                     return Act(parts[0], parts.Length > 1 ? parts[1] : "");
                 case 0x1A when tray is { } t && t.ThemeChanged(): t.Update(Tip(), Paused); return 0; // WM_SETTINGCHANGE
                 case Native.WM_CLOSE: Native.DestroyWindow(h); return 0;
-                case Native.WM_ENDSESSION when w != 0: session.Stop(Now); tracker.Stop(Now); return 0;
+                case Native.WM_ENDSESSION when w != 0:
+                    if (session.Active) store.Set("cut", session.Id.ToString()); // la cortó Windows al apagarse, no el usuario
+                    session.Stop(Now); tracker.Stop(Now); return 0;
                 case Native.WM_DESTROY:
                     closing = true;
                     Native.PostQuitMessage(0);
@@ -280,6 +300,7 @@ static unsafe class Program
         Refresh();
         SyncPomodoro();
         pill?.Refresh();
+        if (ticks % 1440 == 8) StartUpdate(); // a los 2 min de abrir y cada 6 h
         if (++ticks % 4 != 0) return;
 
         if (File.GetLastWriteTimeUtc(ConfigFile) != configStamp) { LoadConfig(); tray.Update(Tip(), Paused); }
@@ -287,6 +308,7 @@ static unsafe class Program
         session.Checkpoint(Now);
         if (ticks % 60 == 4) StartSync(); // al minuto de abrir y cada 15
         if (ticks % 40 == 0) GC.Collect(); // cada 10 min: .NET dejaría acumular varios MB antes de limpiar
+        if (!session.Active) pill?.SetCut(store.Cut(Now)); // la oferta caduca
         if (tracker.Holding == Hold.None)
         {
             var n = DateTime.Now;
@@ -320,7 +342,16 @@ static unsafe class Program
         if (pomodoro.On && (pomodoro.Break || session.State == SessionState.Running))
             Native.SetTimer(window, PomodoroTimer, (uint)pomodoro.Left(session, Now) + 20, 0);
         else Native.KillTimer(window, PomodoroTimer);
+
+        // La ventana es otro proceso: se le deja la fase y lo que falta, solo cuando cambia algo que ella no puede contar.
+        bool counting = pomodoro.Break || session.State == SessionState.Running;
+        string phase = pomodoro.On ? $"{(pomodoro.Break ? 1 : 0)},{pomodoro.Round},{(counting ? 1 : 0)},{pomodoro.Length}" : "";
+        if (phase == shared) return;
+        shared = phase;
+        store.Set("pomodoro_now", pomodoro.On ? $"{phase},{pomodoro.Left(session, Now)},{Now}" : "");
     }
+
+    static string shared = "";
 
     /// <summary>Orden de la píldora, el menú o la ventana. 1: hecho; 2: sesión demasiado corta, descartada; 3: ya hay un proyecto con ese nombre.</summary>
     static int Act(string command, string arg)
@@ -335,8 +366,26 @@ static unsafe class Program
                 Refresh();
                 if ((arg = OneLine(arg, MaxProject)).Length > 0) arg = store.AddProject(arg, Now).name;
                 session.Start(arg, Now);
+                if (store.Get("pomodoro_on") == "1") pomodoro.Start(session, Now);
                 front = null;
                 Refresh();
+                break;
+            case "cutgo": // sigue la sesión que se cortó
+                if (session.Active) break;
+                if (Cloud.Needed(store)) { Do(Command.Open); return 1; }
+                if (store.Cut(Now) is not { } cut) return 0;
+                if (Paused) { tracker.SetHold(Hold.Paused, false, Now); tray.Update(Tip(), Paused); }
+                Refresh();
+                session.Continue(cut, Now);
+                if (store.Get("pomodoro_on") == "1") pomodoro.Start(session, Now);
+                front = null;
+                Refresh();
+                break;
+            case "cutno": store.Set("cut", ""); break;
+            case "update":
+                if (session.Active || new Update(dir).Ready() is not { } next) return 0;
+                // El instalador cierra Rastro, se copia encima y lo vuelve a abrir.
+                Native.ShellExecuteW(0, "open", next.file, "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /ACTUALIZAR=1", null, 1);
                 break;
             case "stop":
                 tracker.Checkpoint(Now);
@@ -350,6 +399,15 @@ static unsafe class Program
                 if (pomodoro.On) { pomodoro.Stop(session, Now); break; }
                 if (!session.Active) Act("start", arg);
                 pomodoro.Start(session, Now);
+                break;
+            case "pomodoroset": // encendido|trabajo,descanso,largo: desde la ventana. Vale para la sesión en curso y las siguientes
+                var set = arg.Split('|', 2);
+                if (set.Length < 2 || Pomodoro.Times(set[1]) == null) return 0;
+                store.Set("pomodoro_on", set[0] == "1" ? "1" : "0");
+                store.Set("pomodoro", set[1]);
+                pomodoro.Use(set[1]);
+                if (set[0] != "1") pomodoro.Stop(session, Now);
+                else if (!pomodoro.On) pomodoro.Start(session, Now);
                 break;
             case "window": Do(Command.Open); break;
             case "project": session.SetProject(arg); break;
@@ -390,8 +448,10 @@ static unsafe class Program
             case "projectdel" when long.TryParse(arg, out long id): store.RemoveProject(id); break;
             default: return 0;
         }
+        if (session.Active && store.Get("cut") is { Length: > 0 }) store.Set("cut", "");
+        pill?.SetCut(session.Active ? null : store.Cut(Now));
         SyncPomodoro();
-        if (command is "start" or "stop") pill?.Reveal();
+        if (command is "start" or "stop" or "cutgo") pill?.Reveal();
         else if (command.StartsWith("task")) pill?.Refresh();
         else pill?.Update();
         return result;
@@ -463,6 +523,7 @@ static unsafe class Program
                 session.Checkpoint(Now);
                 Native.ShellExecuteW(0, "open", Environment.ProcessPath!, $"--window --data \"{dir}\"", null, 1);
                 break;
+            case Command.Update: Act("update", ""); break;
             case Command.Session: Act(session.Active ? "stop" : "start", ""); break;
             case Command.Report:
                 tracker.Checkpoint(Now);

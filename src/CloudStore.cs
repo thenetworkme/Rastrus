@@ -84,7 +84,8 @@ public sealed unsafe partial class Store
 
         var all = CloudTables.ToDictionary(t => t.Kind, _ => new Dictionary<string, string>());
         var sessions = new Dictionary<long, string>();
-        foreach (var s in Sessions(0).Where(s => s.State == SessionState.Ended))
+        // Una sesión que ya se subió y se reanudó tras un corte sigue estando: sin esto parecería borrada.
+        foreach (var s in Sessions(0).Where(s => s.State == SessionState.Ended || ids.ContainsKey(("session", s.Id))))
             if (Uid("session", s.Id) is { } uid)
             {
                 sessions[s.Id] = uid;
@@ -148,6 +149,7 @@ public sealed unsafe partial class Store
                 {
                     string uid = row.GetProperty("id").GetString()!;
                     bool deleted = row.GetProperty("deleted").GetBoolean(), named = kind is "project" or "setting";
+                    if (kind == "session" && Linked(kind, uid) is not 0 and var id && Sessions(0).Exists(s => s.Id == id && s.State != SessionState.Ended)) continue; // en marcha aquí: manda este PC
                     string? hash = null;
                     Query("SELECT hash FROM cloud WHERE kind=? AND uid=?", s => hash = Text(s, 0), kind, uid);
                     var fields = Fields(kind);
