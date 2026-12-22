@@ -4,7 +4,7 @@
     <TargetFramework>net10.0-windows</TargetFramework>
     <RootNamespace>Rastro</RootNamespace>
     <AssemblyName>Rastro</AssemblyName>
-    <Version>0.2.0</Version>
+    <Version>0.3.0</Version>
     <Product>Rastro</Product>
     <Company>Rastro</Company>
     <AssemblyTitle>Rastro</AssemblyTitle>
@@ -31,6 +31,8 @@
     <EmbeddedResource Include="pausa.ico" LogicalName="pausa.ico" />
     <EmbeddedResource Include="pausa-blanco.ico" LogicalName="pausa-blanco.ico" />
     <EmbeddedResource Include="ventana.html" LogicalName="ventana.html" />
+    <EmbeddedResource Include="logos/claude.svg" LogicalName="claude.svg" />
+    <EmbeddedResource Include="logos/codex.svg" LogicalName="codex.svg" />
     <EmbeddedResource Include="letra/DMSans.woff2" LogicalName="DMSans.woff2" />
     <EmbeddedResource Include="letra/DMSans-Regular.ttf" LogicalName="DMSans-Regular.ttf" />
     <EmbeddedResource Include="letra/DMSans-Medium.ttf" LogicalName="DMSans-Medium.ttf" />
