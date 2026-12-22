@@ -11,7 +11,7 @@ static unsafe class Program
     public const string Class = "RastroOculta";
     const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
     const uint ShowReport = Native.WM_APP + 2;
-    const nint MainTimer = 1, RecheckTimer = 2;
+    const nint MainTimer = 1, RecheckTimer = 2, PomodoroTimer = 3;
     public const int MaxTask = 120, MaxProject = 40;
 
     static string dir = "";
@@ -19,6 +19,7 @@ static unsafe class Program
     static Tracker tracker = null!;
     static Tray tray = null!;
     static Session session = null!;
+    static readonly Pomodoro pomodoro = new();
     static Pill? pill;
     static AppId? front;
     static Config config = null!;
@@ -85,7 +86,7 @@ static unsafe class Program
             tracker = new Tracker(store);
             store.CloseSessions();
             session = new Session(store);
-            pill = new Pill(session, Projects, Today, () => store.Tasks(session.Id), (c, a) => Act(c, a), Log);
+            pill = new Pill(session, pomodoro, Projects, Today, () => store.Tasks(session.Id), (c, a) => Act(c, a), Log);
             CreateWindow(id);
             tray = new Tray(window);
             tray.Show(Tip(), Paused);
@@ -188,6 +189,7 @@ static unsafe class Program
             {
                 case Native.WM_TIMER when w == MainTimer: OnTick(); return 0;
                 case Native.WM_TIMER when w == RecheckTimer: Native.KillTimer(h, RecheckTimer); Refresh(); return 0;
+                case Native.WM_TIMER when w == PomodoroTimer: SyncPomodoro(); return 0;
                 case Native.WM_WTSSESSION_CHANGE:
                     if (w is 7 or 2 or 4) { tracker.SetHold(Hold.Locked, true, Now); SyncSession(); } // bloqueo o desconexión
                     else if (w == 8) { tracker.SetHold(Hold.Locked, false, Now); Refresh(); }
@@ -276,6 +278,7 @@ static unsafe class Program
         bool display = Native.CallNtPowerInformation(16 /* SystemExecutionState */, 0, 0, &flags, 4) == 0 && (flags & 2 /* ES_DISPLAY_REQUIRED */) != 0;
         tracker.Tick(Now, LastInput(), display);
         Refresh();
+        SyncPomodoro();
         pill?.Refresh();
         if (++ticks % 4 != 0) return;
 
@@ -301,8 +304,22 @@ static unsafe class Program
         else session.Back(Now);
         session.Tick(Now);
         if (session.State == before) return;
-        Noise.Sync(session.State == SessionState.Running);
+        SyncPomodoro();
         pill?.Update();
+    }
+
+    /// <summary>Pasa del trabajo al descanso y al revés, y se vuelve a llamar justo cuando termine la fase.</summary>
+    static void SyncPomodoro()
+    {
+        if (pomodoro.Tick(session, Now))
+        {
+            Native.MessageBeep(0x40); // el sonido de aviso de Windows
+            pill?.Reveal();
+            if (session.State == SessionState.Running) SyncSession(); // terminó el descanso, pero quizá no hay nadie
+        }
+        if (pomodoro.On && (pomodoro.Break || session.State == SessionState.Running))
+            Native.SetTimer(window, PomodoroTimer, (uint)pomodoro.Left(session, Now) + 20, 0);
+        else Native.KillTimer(window, PomodoroTimer);
     }
 
     /// <summary>Orden de la píldora, el menú o la ventana. 1: hecho; 2: sesión demasiado corta, descartada; 3: ya hay un proyecto con ese nombre.</summary>
@@ -329,7 +346,11 @@ static unsafe class Program
                 break;
             case "pause": session.Pause(Now); break;
             case "resume": session.Resume(Now); break;
-            case "sound": Noise.On = !Noise.On; break;
+            case "pomodoro": // sin sesión, la inicia
+                if (pomodoro.On) { pomodoro.Stop(session, Now); break; }
+                if (!session.Active) Act("start", arg);
+                pomodoro.Start(session, Now);
+                break;
             case "window": Do(Command.Open); break;
             case "project": session.SetProject(arg); break;
             case "assign": // sesión|proyecto: cambia el proyecto de una sesión, en curso o pasada
@@ -369,7 +390,7 @@ static unsafe class Program
             case "projectdel" when long.TryParse(arg, out long id): store.RemoveProject(id); break;
             default: return 0;
         }
-        Noise.Sync(session.State == SessionState.Running);
+        SyncPomodoro();
         if (command is "start" or "stop") pill?.Reveal();
         else if (command.StartsWith("task")) pill?.Refresh();
         else pill?.Update();

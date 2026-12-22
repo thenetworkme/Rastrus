@@ -12,7 +12,7 @@ sealed unsafe class Pill
 
     const string Class = "RastroPildora";
     const uint Glass = 0xF2282929, Panel = 0xF82A2B2B, Card = 0xFF1B1C1C, Border = 0x24FFFFFF, Ink = 0xFFF7F7F5, Ink2 = 0xFFA6A7A3, Ink3 = 0xFF747571, Soft = 0x18FFFFFF, SoftHover = 0x30FFFFFF, Dark = 0xFF161717, Live = 0xFF58A6F7, Track = 0x22FFFFFF, Green = 0xFF3DD17A, Red = 0xFFE5484D;
-    const float Wide = 400, Short = 226, Idle = 158, High = 42, Margin = 8;
+    const float Wide = 400, Short = 226, Idle = 196, High = 42, Margin = 8;
     const int HideAfter = 6_000, Clock = 1, Hide = 2, Slide = 3, MaxTasks = 5;
     const int SessionTab = 0, TasksTab = 1;
     const string All = "\n"; // filtro "Todas"; no puede ser el nombre de un proyecto
@@ -20,6 +20,7 @@ sealed unsafe class Pill
     static Pill self = null!;
 
     readonly Session session;
+    readonly Pomodoro pomodoro;
     readonly Func<string[]> projects;
     readonly Func<(double focus, List<AppShare> apps)> today;
     readonly Func<List<TaskRow>> loadTasks;
@@ -46,10 +47,10 @@ sealed unsafe class Pill
     nint pressed = -1; // dónde se presionó el botón del mouse
     bool open, visible, tracking, covered = true; // oculta hasta saber qué hay al frente
 
-    public Pill(Session session, Func<string[]> projects, Func<(double, List<AppShare>)> today, Func<List<TaskRow>> tasks, Action<string, string> act, Action<Exception> log)
+    public Pill(Session session, Pomodoro pomodoro, Func<string[]> projects, Func<(double, List<AppShare>)> today, Func<List<TaskRow>> tasks, Action<string, string> act, Action<Exception> log)
     {
         self = this;
-        (this.session, this.projects, this.today, loadTasks, this.act, this.log) = (session, projects, today, tasks, act, log);
+        (this.session, this.pomodoro, this.projects, this.today, loadTasks, this.act, this.log) = (session, pomodoro, projects, today, tasks, act, log);
         nint inst = Native.GetModuleHandleW(0);
         fixed (char* cls = Class)
         {
@@ -187,19 +188,28 @@ sealed unsafe class Pill
         if (show != visible) Native.ShowWindow(hwnd, (visible = show) ? 8 : 0); // mostrar sin activar
         // El temporizador solo existe mientras el reloj corre y se ve: cada segundo en la píldora, cada minuto en la barra.
         int every = Mini ? 60_000 : 1000;
-        if (show && session.State == SessionState.Running) Native.SetTimer(hwnd, Clock, (uint)(every - session.Elapsed(Program.Now) % every + 5), 0);
+        long now = Program.Now;
+        if (show && Counting) Native.SetTimer(hwnd, Clock, (uint)((pomodoro.On ? pomodoro.Left(session, now) % every : every - session.Elapsed(now) % every) + 5), 0);
         else Native.KillTimer(hwnd, Clock);
     }
+
+    /// <summary>El reloj que se ve avanza: hay trabajo en marcha o un descanso de pomodoro.</summary>
+    bool Counting => session.State == SessionState.Running || pomodoro.Break;
+    uint Dot => pomodoro.Break ? Green : session.State == SessionState.Running ? Live : Ink3;
+
+    /// <summary>Lo que falta, hacia arriba: 25:00 al empezar y 0:01 en el último segundo.</summary>
+    static string Countdown(long ms) => $"{(ms + 999) / 60_000}:{(ms + 999) / 1000 % 60:00}";
 
     void Draw()
     {
         if (Mini) { DrawMini(); return; }
         if (!session.Active) { DrawIdle(); return; }
-        long ms = session.Elapsed(Program.Now), sec = ms / 1000;
+        long now = Program.Now, ms = session.Elapsed(now), sec = ms / 1000, left = pomodoro.On ? pomodoro.Left(session, now) : 0;
         float s = Scale;
         bool on = session.State == SessionState.Running;
-        const float Left = 12, Inner = Wide - 24, Pad = 28, Top0 = 228, Gap = 10; // tarjetas: borde, ancho, margen del texto
+        const float Left = 12, Inner = Wide - 24, Pad = 28, Gap = 10; // tarjetas: borde, ancho, margen del texto
         const float Input = 34, Row = 32;
+        float tabs = pomodoro.On ? 218 : 172, top0 = tabs + 56; // el pomodoro añade una fila con sus bloques
 
         // Primero se calcula el alto: las etiquetas de proyecto y las tareas ocupan varias filas.
         bool naming = field == "projectnew" && (typing || draft.Length > 0);
@@ -245,10 +255,10 @@ sealed unsafe class Pill
         if (done.Count == 0) showDone = false;
         float High2(TaskRow t) => filter == null && t.Project.Length > 0 ? 48 : Row; // con el proyecto debajo
         string? next = tasks.Find(t => t.Done == 0)?.Text;
-        float useHigh = 70 + Math.Max(1, shares.Count) * 30 + 8, taskHigh = (next == null ? 44 : 70) + 8 + Input + 6, projectHigh = 60 + chipsHigh, soundHigh = 60;
+        float useHigh = 70 + Math.Max(1, shares.Count) * 30 + 8, taskHigh = (next == null ? 44 : 70) + 8 + Input + 6, projectHigh = 60 + chipsHigh, pomodoroHigh = 60;
         float listHigh = 8 + (listed.Count == 0 ? 36 : listed.Sum(High2)) + 4 + Input + 8 + (more > 0 ? 28 : 0);
         float stepHigh = 4 + 50 * ((reached >= 0 ? 1 : 0) + (reached + 1 < Progress.Steps.Length ? 1 : 0)), doneHigh = 44 + (showDone ? done.TakeLast(MaxTasks).Sum(High2) + 8 : 0);
-        float h = !open ? High : Top0 + 12 + (tab == TasksTab ? chipsHigh + listHigh + stepHigh + doneHigh + Gap * 2 : useHigh + taskHigh + projectHigh + soundHigh + Gap * 3);
+        float h = !open ? High : top0 + 12 + (tab == TasksTab ? chipsHigh + listHigh + stepHigh + doneHigh + Gap * 2 : useHigh + taskHigh + projectHigh + pomodoroHigh + Gap * 3);
         float w = open ? Wide : Short;
 
         hits.Clear();
@@ -298,8 +308,8 @@ sealed unsafe class Pill
         }
 
         c.Round(x0 * s + .5f, .5f, Short * s - 1, High * s - 1, High * s / 2, Glass, Border);
-        Box(x0 + 16, 17, 8, 8, 4, on ? Live : Ink3);
-        c.Digits($"{sec / 3600}:{sec / 60 % 60:00}:{sec % 60:00}", (x0 + 33) * s, 0, High * s, 15.5f * s, on ? Ink : Ink2);
+        Box(x0 + 16, 17, 8, 8, 4, Dot);
+        c.Digits(pomodoro.On ? Countdown(left) : $"{sec / 3600}:{sec / 60 % 60:00}:{sec % 60:00}", (x0 + 33) * s, 0, High * s, 15.5f * s, Counting ? Ink : Ink2);
         if (current != null) Icon(c, current, x0 + 116, 11, 20, s);
         Toggle(x0 + 150, 6, 30);
         Hit(x0 + 186, 6, 30, 30, "open");
@@ -330,11 +340,34 @@ sealed unsafe class Pill
             if (active) Stroke(Ink, 1.3f, caret, y + 9, caret, y + 25);
         }
 
+        // Fase y bloque arriba; debajo del reloj, los completados, la hora del cambio y una barra por bloque.
+        void PomodoroHead()
+        {
+            uint color = pomodoro.Break ? Green : Live;
+            string phase = !pomodoro.Break ? "Enfoque" : pomodoro.Round == Pomodoro.Rounds ? "Descanso largo" : "Descanso", chip = $"{phase} · Bloque {pomodoro.Round} de {Pomodoro.Rounds}";
+            Box(18, 63, c.Measure(chip, 14 * s) / s + 46, 32, 16, Soft);
+            Box(29, 73.5f, 13, 12, 6, color); // tomate
+            Stroke(color, 1.6f, 35.5f, 73, 38.5f, 69.5f);
+            Text(chip, 50, 68, 240, 14, Ink);
+
+            int complete = pomodoro.Break ? pomodoro.Round : pomodoro.Round - 1;
+            Text($"{complete} de {Pomodoro.Rounds} completados", 20, 164, 180, 13.5f, Ink2);
+            Text(pomodoro.Break ? $"Sigue a las {Hour(now + left)}" : session.State switch { SessionState.Running => $"Descanso a las {Hour(now + left)}", SessionState.Away => "En pausa por ausencia", _ => "En pausa" }, 200, 164, 180, 13.5f, Ink2, 2);
+            const float Space = 6, Each = (Wide - 40 - Space * (Pomodoro.Rounds - 1)) / Pomodoro.Rounds;
+            for (int i = 0; i < Pomodoro.Rounds; i++)
+            {
+                float bx = 20 + i * (Each + Space), part = i < complete ? 1 : i == complete && !pomodoro.Break ? 1 - left / (float)pomodoro.Length : 0;
+                Box(bx, 194, Each, 7, 3.5f, Track);
+                if (part > 0) Box(bx, 194, Math.Max(7, Each * part), 7, 3.5f, Live);
+            }
+        }
+
         if (open)
         {
             c.Round(.5f, 50 * s, w * s - 1, (h - 50) * s - 1, 26 * s, Panel, Border);
-            string since = $"a las {DateTimeOffset.FromUnixTimeMilliseconds(session.Started).LocalDateTime:H:mm}";
-            Text(session.State switch { SessionState.Away => $"En pausa por ausencia. Empezó {since}", SessionState.Paused => $"En pausa. Empezó {since}", _ => $"Empezó {since}" }, 22, 69, 272, 14, Ink2);
+            string since = $"a las {Hour(session.Started)}";
+            if (pomodoro.On) PomodoroHead();
+            else Text(session.State switch { SessionState.Away => $"En pausa por ausencia. Empezó {since}", SessionState.Paused => $"En pausa. Empezó {since}", _ => $"Empezó {since}" }, 22, 69, 272, 14, Ink2);
             Hit(306, 62, 34, 34, "pin");
             Box(306, 62, 34, 34, 17, pinned ? Ink : Over() ? SoftHover : Soft);
             uint pin = pinned ? Dark : Ink; // chincheta
@@ -346,25 +379,26 @@ sealed unsafe class Pill
             Stroke(Ink, 1.7f, 360, 84, 370.5f, 73.5f); // flecha: abre la ventana
             Stroke(Ink, 1.7f, 362.5f, 73.5f, 370.5f, 73.5f, 370.5f, 81.5f);
 
-            float end = c.Digits($"{sec / 3600}:{sec / 60 % 60:00}", 20 * s, 98 * s, 62 * s, 54 * s, Ink);
-            c.Digits($"{sec % 60:00}", end + 7 * s, 107 * s, 62 * s, 21 * s, Ink2);
+            string[] clock = pomodoro.On ? Countdown(left).Split(':') : [$"{sec / 3600}:{sec / 60 % 60:00}", $"{sec % 60:00}"];
+            float end = c.Digits(clock[0], 20 * s, 98 * s, 62 * s, 54 * s, Ink);
+            c.Digits(pomodoro.On ? ":" + clock[1] : clock[1], end + 7 * s, 107 * s, 62 * s, 21 * s, Ink2);
             Toggle(218, 108, 44);
             Hit(270, 108, 112, 44, "stop");
             Box(270, 108, 112, 44, 22, Over() ? SoftHover : Soft);
             Box(285, 123, 14, 14, 3.5f, Ink);
             Text("Terminar", 307, 119, 70, 14.5f, Ink, 0, true);
 
-            Box(Left, 172, Inner, 46, 15, Card);
+            Box(Left, tabs, Inner, 46, 15, Card);
             for (int i = 0; i < 2; i++)
             {
                 bool chosen = tab == i;
                 float tx = Left + 4 + i * (Inner - 8) / 2, tw = (Inner - 8) / 2;
-                Hit(tx, 176, tw, 38, "tab", i.ToString());
-                if (chosen) Box(tx, 176, tw, 38, 12, SoftHover);
-                Text(i == 0 ? "Sesión" : pending > 0 ? $"Tareas  {pending}" : "Tareas", tx, 184, tw, 14.5f, chosen || Over() ? Ink : Ink2, 1, chosen);
+                Hit(tx, tabs + 4, tw, 38, "tab", i.ToString());
+                if (chosen) Box(tx, tabs + 4, tw, 38, 12, SoftHover);
+                Text(i == 0 ? "Sesión" : pending > 0 ? $"Tareas  {pending}" : "Tareas", tx, tabs + 12, tw, 14.5f, chosen || Over() ? Ink : Ink2, 1, chosen);
             }
 
-            float y = Top0;
+            float y = top0;
             if (tab == TasksTab)
             {
                 foreach (var (name, x, dy, cw) in rows)
@@ -457,12 +491,12 @@ sealed unsafe class Pill
                 if (choosing) Field("projectnew", newX, y + 60 + newY, newW, 17, "+  Nuevo", "Nombre y Enter");
                 y += projectHigh + Gap;
 
-                Box(Left, y, Inner, soundHigh, 18, Card);
-                Hit(Left, y, Inner, soundHigh, "sound");
-                Text("Sonido de enfoque", Pad, y + 9, 240, 14.5f, Ink);
-                Text(!Noise.On ? "Apagado" : on ? "Ruido marrón" : "Ruido marrón, en espera", Pad, y + 29, 240, 13.5f, Ink2);
-                Box(326, y + 17, 46, 26, 13, Noise.On ? Live : Over() ? SoftHover : 0x26FFFFFF);
-                Box(Noise.On ? 349 : 329, y + 20, 20, 20, 10, 0xFFFFFFFF);
+                Box(Left, y, Inner, pomodoroHigh, 18, Card);
+                Hit(Left, y, Inner, pomodoroHigh, "pomodoro");
+                Text("Pomodoro", Pad, y + 9, 240, 14.5f, Ink);
+                Text(pomodoro.On ? $"Sesión: {Minutes(ms)}, desde las {Hour(session.Started)}" : "25 min de trabajo y 5 de descanso", Pad, y + 29, 280, 13.5f, Ink2);
+                Box(326, y + 17, 46, 26, 13, pomodoro.On ? Live : Over() ? SoftHover : 0x26FFFFFF);
+                Box(pomodoro.On ? 349 : 329, y + 20, 20, 20, 10, 0xFFFFFFFF);
             }
         }
 
@@ -487,18 +521,20 @@ sealed unsafe class Pill
         }
 
         const float Tall = 17, Size = 11;
-        bool on = session.State == SessionState.Running;
-        string time = Minutes(session.Elapsed(Program.Now));
+        long now = Program.Now;
+        string time = Minutes(pomodoro.On ? pomodoro.Left(session, now) + 59_999 : session.Elapsed(now));
         float text;
         using (var probe = new Canvas(1, 1)) text = probe.Measure(time, Size * s, true) / s;
         float left = current != null ? 35 : 19, w = left + text + 10;
         using var c = new Canvas((int)MathF.Ceiling(w * s), (int)MathF.Ceiling(Tall * s));
         c.Round(.5f, -10 * s, w * s - 1, (Tall + 10) * s - 1, 7 * s, Glass, Border); // la parte de arriba queda fuera
-        c.Round(9 * s, 5.5f * s, 5 * s, 5 * s, 2.5f * s, on ? Live : Ink3);
+        c.Round(9 * s, 5.5f * s, 5 * s, 5 * s, 2.5f * s, Dot);
         if (current != null) Icon(c, current, 19, 2, 12, s);
-        c.Text(time, left * s, 0, (text + 4) * s, 16 * s, Size * s, on ? Ink : Ink2, 0, true);
+        c.Text(time, left * s, 0, (text + 4) * s, 16 * s, Size * s, Counting ? Ink : Ink2, 0, true);
         c.Present(hwnd, x - (int)(w * s / 2), y);
     }
+
+    static string Hour(long at) => $"{DateTimeOffset.FromUnixTimeMilliseconds(at).LocalDateTime:H:mm}";
 
     static string Minutes(long ms)
     {
@@ -512,12 +548,20 @@ sealed unsafe class Pill
     {
         float s = Scale;
         hits.Clear();
-        hits.Add((0, 0, Idle, High, "start", ""));
+        const float Side = Idle - 38; // botón del pomodoro
+        hits.Add((0, 0, Side - 4, High, "start", ""));
+        hits.Add((Side - 4, 0, Idle - Side + 4, High, "pomodoro", ""));
         using var c = new Canvas((int)MathF.Ceiling(Idle * s), (int)MathF.Ceiling(High * s));
         c.Round(.5f, .5f, Idle * s - 1, High * s - 1, High * s / 2, Glass, Border);
         c.Round(6 * s, 6 * s, 30 * s, 30 * s, 15 * s, hover == 0 ? SoftHover : Soft);
         c.Triangle(Ink, 17 * s, 15 * s, 17 * s, 27 * s, 27.5f * s, 21 * s);
-        c.Text("Iniciar sesión", 45 * s, 10 * s, 108 * s, 22 * s, 14.5f * s, hover == 0 ? Ink : Ink2);
+        c.Text(hover == 1 ? "Pomodoro" : "Iniciar sesión", 45 * s, 10 * s, 108 * s, 22 * s, 14.5f * s, hover >= 0 ? Ink : Ink2);
+        c.Round(Side * s, 6 * s, 30 * s, 30 * s, 15 * s, hover == 1 ? SoftHover : Soft);
+        uint timer = hover == 1 ? Ink : Ink2; // cronómetro
+        float mx = Side + 15;
+        c.Round((mx - 6.5f) * s, 15.5f * s, 13 * s, 13 * s, 6.5f * s, 0, timer, 1.6f * s);
+        c.Line(timer, 1.6f * s, (mx - 2) * s, 12.3f * s, (mx + 2) * s, 12.3f * s);
+        c.Line(timer, 1.6f * s, mx * s, 19 * s, mx * s, 22 * s, (mx + 2) * s, 23.2f * s);
         var (x, y) = Place();
         c.Present(hwnd, x - (int)(Idle * s / 2), Top(y, s));
     }

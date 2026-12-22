@@ -157,8 +157,14 @@ public sealed unsafe partial class Store : ISink, ISessionSink, IDisposable
         Run("DELETE FROM session WHERE id=?", session);
     }
 
-    /// <summary>Sesiones que quedaron abiertas porque el proceso murió.</summary>
-    public void CloseSessions() => Run("UPDATE session SET state=0 WHERE state<>0");
+    /// <summary>Sesiones que quedaron abiertas porque el proceso murió o la PC se apagó. Las de menos de un minuto se descartan, como al terminarlas.</summary>
+    public void CloseSessions()
+    {
+        var brief = new List<long>();
+        Query("SELECT id FROM session WHERE state<>0 AND (SELECT IFNULL(SUM(end_utc-start_utc),0) FROM part WHERE session_id=session.id)<?", s => brief.Add(Int(s, 0)), Session.Minimum);
+        foreach (long id in brief) Discard(id);
+        Run("UPDATE session SET state=0 WHERE state<>0");
+    }
 
     public List<SessionRow> Sessions(long from)
     {

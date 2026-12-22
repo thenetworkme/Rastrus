@@ -252,6 +252,34 @@ Test("sesión: tras un cierre inesperado queda lo guardado", () =>
     string f = Path.Combine(dir, "s4.db"); var s = new Store(f); var x = new Session(s); x.Start("P", T); x.Tick(T + 50 * S); x.Checkpoint(T + 60 * S);
     using var o = new Store(f); o.CloseSessions(); Eq(SessionState.Ended, o.Sessions(0)[0].State); Eq(60 * S, o.Sessions(0)[0].Parts[0].end - T);
 });
+Test("sesión: al reabrir tras un apagón, la de menos de 1 min se descarta", () =>
+{
+    string f = Path.Combine(dir, "s4b.db"); var s = new Store(f); var x = new Session(s); x.Start("P", T); x.Checkpoint(T + 45 * S);
+    using var o = new Store(f); long full = o.Begin("Q", T + 5 * M); o.EndPart(o.OpenPart(full, T + 5 * M), T + 7 * M); o.CloseSessions();
+    Eq("Q", string.Join(",", o.Sessions(0).Select(r => r.Project))); Eq(SessionState.Ended, o.Sessions(0)[0].State);
+});
+Test("pomodoro: trabajo, descanso en pausa y descanso largo al cuarto", () =>
+{
+    using var s = new Store(Path.Combine(dir, "pomo1.db")); var x = new Session(s); var p = new Pomodoro(); x.Start("P", T); p.Start(x, T);
+    long n = T; var log = new List<string>();
+    for (; n <= T + 135 * M; n += 15 * S) if (p.Tick(x, n)) log.Add($"{(n - T) / M}{(p.Break ? "d" : "t")}{p.Round}");
+    Eq("25d1,30t2,55d2,60t3,85d3,90t4,115d4,130t1", string.Join(",", log)); Eq(105 * M, x.Elapsed(T + 135 * M));
+});
+Test("pomodoro: la ausencia lo detiene, y se puede saltar el descanso", () =>
+{
+    using var s = new Store(Path.Combine(dir, "pomo2.db")); var x = new Session(s); var p = new Pomodoro(); x.Start("P", T); p.Start(x, T);
+    void Run(long a, long b) { for (long n = a; n <= b; n += 15 * S) p.Tick(x, n); }
+    Run(T, T + 10 * M); x.Away(T + 10 * M); Run(T + 10 * M, T + 40 * M); Eq(15 * M, p.Left(x, T + 40 * M));
+    x.Back(T + 40 * M); Run(T + 40 * M, T + 55 * M); Eq(true, p.Break); Eq(SessionState.Paused, x.State);
+    x.Resume(T + 56 * M); Eq(false, p.Tick(x, T + 56 * M)); Eq(false, p.Break); Eq(2, p.Round); Eq(25 * M, p.Left(x, T + 56 * M));
+});
+Test("pomodoro: apagarlo en el descanso sigue la sesión; terminarla lo apaga", () =>
+{
+    using var s = new Store(Path.Combine(dir, "pomo3.db")); var x = new Session(s); var p = new Pomodoro(); p.Start(x, T); Eq(false, p.On); x.Start("P", T); p.Start(x, T);
+    for (long n = T; n <= T + 26 * M; n += 15 * S) p.Tick(x, n);
+    Eq(true, p.Break); p.Stop(x, T + 27 * M); Eq(SessionState.Running, x.State); Eq(false, p.On || p.Break);
+    p.Start(x, T + 27 * M); x.Stop(T + 28 * M); Eq(false, p.Tick(x, T + 28 * M)); Eq(false, p.On);
+});
 Test("sesión pasada: cambiar su proyecto no toca las demás", () =>
 {
     using var s = new Store(Path.Combine(dir, "s5.db")); long a = s.Begin("P", T), b = s.Begin("P", T + 5 * M); s.OpenPart(a, T); s.OpenPart(b, T + 5 * M);

@@ -17,7 +17,8 @@ public interface ISessionSink
 /// pausar o ausentarse cierra una parte y volver abre otra. Como Tracker, recibe la hora por parámetro.</summary>
 public sealed class Session(ISessionSink sink)
 {
-    const long Gap = 90_000, MaxAway = 60 * 60_000, Minimum = 60_000;
+    const long Gap = 90_000, MaxAway = 60 * 60_000;
+    public const long Minimum = 60_000;
 
     long part, partStart, done, last, awayAt;
 
