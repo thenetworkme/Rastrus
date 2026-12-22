@@ -12,6 +12,7 @@ void Test(string name, Action body)
     try { body(); Console.WriteLine($"ok    {name}"); }
     catch (Exception e) { failed++; Console.WriteLine($"FALLA {name}: {e.Message}"); }
 }
+string Local(string path) => OperatingSystem.IsWindows() ? path : path.Replace("C:", "").Replace('\\', '/');
 void Eq(object? want, object? got) { if (!Equals(want, got)) throw new Exception($"esperado {want}, obtenido {got}"); }
 
 // Ticks cada 15 s entre dos instantes, como la app real.
@@ -129,7 +130,7 @@ Test("limpieza de títulos", () =>
 });
 Test("privacidad de config", () =>
 {
-    var c = Config.Parse(Config.Default); Eq("", c.Title(A, "Banco - [InPrivate] - Microsoft Edge")); Eq("Doc", c.Title(A, "Doc")); Eq("", c.Title(new("brave", "Brave"), "Doc"));
+    var c = Config.Parse(Config.Default); Eq("", c.Title(A, "Banco - [InPrivate] - Microsoft Edge")); Eq("Doc", c.Title(A, "Doc")); Eq("", c.Title(new(OperatingSystem.IsWindows() ? "brave" : "brave-browser", "Brave"), "Doc")); Eq("", c.Title(A, "Banco — Navegación privada de Mozilla Firefox")); Eq("Doc", c.Title(A, "Doc — Mozilla Firefox"));
     c = Config.Parse("""{"excluirApps":["A.exe"],"sinTitulo":["b"]}"""); Eq(true, c.Excludes(A)); Eq(false, c.Excludes(B)); Eq("", c.Title(B, "secreto"));
     string f = Path.GetTempFileName();
     foreach (var bad in new[] { "{roto", "[]", """{"sinTitulo":"b"}""" }) { File.WriteAllText(f, bad); c = Config.Load(f); Eq(true, c.Broken); Eq("", c.Title(A, "secreto")); }
@@ -280,6 +281,14 @@ Test("actualización: solo instala una versión nueva con la firma de Rastro", (
     f.Publish("0.0.9", "viejo", mine); Eq("", Up().Check()); Eq(null, Up().Ready()); // no se vuelve atrás
     f.Publish("0.3.0", "de otro", other); Eq(true, Refuses()); Eq(null, Up().Ready());
     f.Publish("0.3.0", "bueno", mine); f.Installer = "malo!"u8.ToArray(); Eq(true, Refuses()); Eq(null, Up().Ready()); f.Installer = new byte[5000]; Eq(true, Refuses());
+    // cada paquete, con su nota: la firma de uno no vale para otro
+    foreach (var (kind, name) in ((string, string)[])[("deb", "rastro_0.4.0_amd64.deb"), ("appimage", "Rastro-x86_64.AppImage")])
+    {
+        Update Of(string at, string k) => new(at, f, Convert.ToBase64String(mine.ExportSubjectPublicKeyInfo()), "0.1.0", k); string l = Path.Combine(dir, "act-" + kind), root = Path.Combine(dir, "raiz-" + kind);
+        f.Publish("0.4.0", "paquete", mine, kind); Eq("0.4.0", Of(l, kind).Check()); Eq(name, Path.GetFileName(Of(l, kind).Ready()!.Value.file)); Eq(true, Refuses());
+        Eq("paquete", File.ReadAllText(Of(root, kind).Take(l)!.Value.file)); File.WriteAllText(Of(l, kind).Ready()!.Value.file, "malo!!!"); Eq(null, Of(root + "2", kind).Take(l)); // quien instala no se fía de lo descargado
+        f.Publish("0.4.0", "exe", mine); bool refused = false; try { Of(l, kind).Check(); } catch (InvalidDataException) { refused = true; } Eq(true, refused);
+    }
     Eq(true, Update.Newer("0.10.0", "0.9.0")); Eq(false, Update.Newer("", "0.1.0")); Eq(false, Update.Newer("0.1.0", "0.1.0"));
 });
 Test("cards: XP y racha de cada semana", () =>
@@ -354,10 +363,35 @@ Test("proyectos: crear, renombrar, quitar y recuperar", () =>
     for (int i = 0; i < 9; i++) s.AddProject("p" + i, T - 1000 + i); Use("p0", T + 9 * M);
     Eq("Nuevo,B,p0,p8", string.Join(",", s.RecentProjects(4)));
 });
+Test("tokens: Codex, y solo los que se usaron", () =>
+{
+    string r = Path.Combine(dir, "ia"), cx = Path.Combine(r, "codex"), day = Path.Combine(cx, "sessions", "2026", "12", "21"); Directory.CreateDirectory(day);
+    string J(object o) => JsonSerializer.Serialize(o) + "\n"; const string At = "2026-12-21T16:00:00.000Z"; int total = 0;
+    string Turn(string model) => J(new { timestamp = At, type = "turn_context", payload = new { model, cwd = Local(@"C:\x\app") } });
+    string Use(int input, int cached, int output) => J(new { timestamp = At, type = "event_msg", payload = new { type = "token_count", info = new { total_token_usage = new { total_tokens = total += input + output }, last_token_usage = new { input_tokens = input, cached_input_tokens = cached, output_tokens = output } } } });
+    using var s = new Store(Path.Combine(dir, "ia1.db")); string Show() { AgentUsage.Update(s, cx); return string.Join("|", s.Tokens(0).Select(t => $"{t.Tool} {t.Model} {t.Folder} {t.Fresh} {t.Output} {t.Cached}")); }
+    Eq("", Show()); string f = Path.Combine(day, "rollout-a.jsonl"), one = Use(100, 80, 5);
+    File.WriteAllText(f, Turn("gpt") + one + one + J(new { timestamp = At, type = "event_msg", payload = new { type = "token_count", info = (object?)null } })); Eq("Codex gpt app 20 5 80", Show()); // el aviso repetido cuenta una vez
+    File.AppendAllText(f, Use(10, 0, 1)); Eq("Codex gpt app 30 6 80", Show()); // sigue con el modelo que ya sabía
+    File.WriteAllText(Path.Combine(day, "rollout-b.jsonl"), Turn("gpt") + one); Eq("Codex gpt app 30 6 80", Show()); // sesión copiada
+    using var d = JsonDocument.Parse(Summary.Build(s, new DateTime(2026, 12, 22, 12, 0, 0))); var ai = d.RootElement.GetProperty("ai"); Eq("codex", string.Join(",", ai.EnumerateObject().Select(p => p.Name))); Eq("0,0,0,0,0,36,0", string.Join(",", ai.GetProperty("codex").EnumerateArray())); // sin Claude: no aparece
+    Eq(0, d.RootElement.GetProperty("tokens").GetInt32()); Eq(0, d.RootElement.GetProperty("claude").EnumerateObject().Count()); using var later = JsonDocument.Parse(Summary.Build(s, new DateTime(2026, 12, 29, 12, 0, 0))); Eq(0, later.RootElement.GetProperty("ai").EnumerateObject().Count());
+});
+Test("límites: lo último de Codex y de Claude Code", () =>
+{
+    string r = Path.Combine(dir, "lim"), cx = Path.Combine(r, "codex"), day = Path.Combine(cx, "sessions", "2026"), cl = Path.Combine(r, "uso.json"); string Show() => AgentUsage.Limits(cx, cl);
+    Eq("{}", Show()); Directory.CreateDirectory(day); Eq("{}", Show());
+    string Use(string at, double five, double week, string id = "codex") => JsonSerializer.Serialize(new { timestamp = $"2026-12-21T{at}:00.000Z", type = "event_msg", payload = new { type = "token_count", rate_limits = new { limit_id = id, primary = new { used_percent = five, window_minutes = 300, resets_at = 1000 }, secondary = new { used_percent = week, window_minutes = 10080, resets_at = 2000 } } } }) + "\n";
+    File.WriteAllText(Path.Combine(day, "a.jsonl"), Use("10:00", 5, 6) + Use("16:00", 23.5, 43) + Use("17:00", 99, 99, "otro") + "{\"payload\":{\"rate_limits\":null}}\n{\"rate_limits\":{cortada"); Eq("{\"codex\":[[23.5,1000000],[43,2000000]]}", Show());
+    File.WriteAllText(Path.Combine(day, "b.jsonl"), Use("12:00", 1, 1)); Eq("{\"codex\":[[23.5,1000000],[43,2000000]]}", Show()); // manda la hora del aviso, no la del archivo
+    File.WriteAllText(cl, "{\"sevenDay\":35,\"sevenDayResets\":3000}"); Eq("{\"claude\":[null,[35,3000]],\"codex\":[[23.5,1000000],[43,2000000]]}", Show());
+    File.WriteAllText(cl, "{roto"); Eq("{\"codex\":[[23.5,1000000],[43,2000000]]}", Show());
+    using var s = new Store(Path.Combine(dir, "lim.db")); using var none = JsonDocument.Parse(Summary.Build(s, DateTime.Now)); Eq("{}", none.RootElement.GetProperty("limits").GetRawText()); s.Set("limits", Show()); using var some = JsonDocument.Parse(Summary.Build(s, DateTime.Now)); Eq(43, some.RootElement.GetProperty("limits").GetProperty("codex")[1][0].GetInt32());
+});
 Test("tokens: sin duplicados, por partes y solo líneas completas", () =>
 {
-    string root = Path.Combine(dir, "claude"), d = Path.Combine(root, "C--x-Mi-App"), f = Path.Combine(d, "a.jsonl"); Directory.CreateDirectory(Path.Combine(d, "sub"));
-    string Line(string id, int input, int output, string model = "claude-x", string extra = "") => JsonSerializer.Serialize(new { type = "assistant", cwd = @"C:\x\Mi App\src", timestamp = "2026-12-21T16:00:00.000Z", message = new { id, model, content = extra, usage = new { input_tokens = input, output_tokens = output, cache_creation_input_tokens = 100, cache_read_input_tokens = 1000 } } }) + "\n";
+    string root = Path.Combine(dir, "claude"), d = Path.Combine(root, OperatingSystem.IsWindows() ? "C--x-Mi-App" : "-x-Mi-App"), f = Path.Combine(d, "a.jsonl"); Directory.CreateDirectory(Path.Combine(d, "sub"));
+    string Line(string id, int input, int output, string model = "claude-x", string extra = "") => JsonSerializer.Serialize(new { type = "assistant", cwd = Local(@"C:\x\Mi App\src"), timestamp = "2026-12-21T16:00:00.000Z", message = new { id, model, content = extra, usage = new { input_tokens = input, output_tokens = output, cache_creation_input_tokens = 100, cache_read_input_tokens = 1000 } } }) + "\n";
     using var s = new Store(Path.Combine(dir, "k1.db")); string Show() { ClaudeUsage.Update(s, root); return string.Join("|", s.Tokens(0).Select(t => $"{t.Day} {t.Model} {t.Folder} {t.Fresh} {t.Output} {t.Cached}")); }
     Eq("", Show());
     string half = Line("m2", 5, 7);
@@ -501,9 +535,9 @@ Test("nube: otro PC recibe todo y los cambios van y vuelven", () =>
 Test("nube: solo sale lo acordado", () =>
 {
     var f = new FakeCloud(); var (c, s, _) = Pc(f, "c3"); s.SetEnd(s.Open(new("appsecreta", "App secreta"), "título secreto", T), T + M); s.AddTokens("ruta secreta", 1, [new(1, 20261221, "modelo secreto", "carpeta secreta", 1, 1, 1)]);
-    s.Set("window", "ventana secreta"); Finished(s, "P", T); long open = s.Begin("en curso", T + 60 * M); s.EndPart(s.OpenPart(open, T + 60 * M), T + 70 * M); s.AddTask("t"); Enter(c);
+    s.Set("window", "ventana secreta"); s.Set("limits", "{\"x\":\"secret\"}"); Finished(s, "P", T); long open = s.Begin("en curso", T + 60 * M); s.EndPart(s.OpenPart(open, T + 60 * M), T + 70 * M); s.AddTask("t"); Enter(c);
     Eq(false, Sent(f).Contains("secret")); Eq(1, f.Tables["session"].Count); // la que sigue en marcha espera a terminar
-    string token = s.Get("cloud_token")!; Eq(true, token.Length > 100); using var doc = JsonDocument.Parse(Summary.Build(s, DateTime.Now)); Eq(false, doc.RootElement.GetRawText().Contains(token)); Eq(true, doc.RootElement.GetProperty("cloud").GetProperty("on").GetBoolean()); s.Dispose();
+    string token = s.Get("cloud_token")!; Eq(true, token.Length > 30); Eq(false, token.Contains("refresh")); using var doc = JsonDocument.Parse(Summary.Build(s, DateTime.Now)); Eq(false, doc.RootElement.GetRawText().Contains(token)); Eq(true, doc.RootElement.GetProperty("cloud").GetProperty("on").GetBoolean()); s.Dispose();
 });
 Test("nube: si ambos cambian lo mismo, acaban iguales", () =>
 {
@@ -561,16 +595,16 @@ return failed == 0 ? 0 : 1;
 sealed class FakeReleases : HttpMessageHandler
 {
     public byte[] Note = [], Installer = []; public bool Offline; public int Downloads;
-    public void Publish(string version, string content, System.Security.Cryptography.ECDsa key)
+    public void Publish(string version, string content, System.Security.Cryptography.ECDsa key, string kind = "")
     {
         Installer = System.Text.Encoding.UTF8.GetBytes(content); string hash = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(Installer));
-        Note = JsonSerializer.SerializeToUtf8Bytes(new { version, size = Installer.Length, sha256 = hash, firma = Convert.ToBase64String(key.SignData(System.Text.Encoding.UTF8.GetBytes($"Rastro|{version}|{Installer.Length}|{hash}"), System.Security.Cryptography.HashAlgorithmName.SHA256)) });
+        Note = JsonSerializer.SerializeToUtf8Bytes(new { version, size = Installer.Length, sha256 = hash, firma = Convert.ToBase64String(key.SignData(System.Text.Encoding.UTF8.GetBytes($"Rastro|{(kind == "" ? "" : kind + "|")}{version}|{Installer.Length}|{hash}"), System.Security.Cryptography.HashAlgorithmName.SHA256)) });
     }
     protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage q, CancellationToken c) => Task.FromResult(Send(q, c));
     protected override HttpResponseMessage Send(HttpRequestMessage q, CancellationToken c)
     {
         if (Offline) throw new HttpRequestException("sin red");
-        bool note = q.RequestUri!.AbsolutePath.EndsWith("/version.json"); if (!note) Downloads++;
+        bool note = q.RequestUri!.AbsolutePath.EndsWith(".json"); if (!note) Downloads++;
         return Note.Length == 0 ? new(System.Net.HttpStatusCode.NotFound) : new() { Content = new ByteArrayContent(note ? Note : Installer) };
     }
 }

@@ -2,8 +2,6 @@ using Microsoft.Win32;
 
 namespace Rastro;
 
-enum Command { None, Open, Session, Report, Pause, Autostart, Folder, Exit, Update }
-
 sealed unsafe class Tray(nint hwnd)
 {
     public const uint Message = Native.WM_APP + 1;

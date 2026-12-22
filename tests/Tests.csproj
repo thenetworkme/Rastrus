@@ -1,13 +1,22 @@
 <Project Sdk="Microsoft.NET.Sdk">
+  <!-- Con -p:Linux=true se prueba lo mismo con las piezas de Linux. -->
   <PropertyGroup>
     <OutputType>Exe</OutputType>
-    <TargetFramework>net10.0-windows</TargetFramework>
+    <TargetFramework Condition="'$(Linux)' != 'true'">net10.0-windows</TargetFramework>
+    <TargetFramework Condition="'$(Linux)' == 'true'">net10.0</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
+  <PropertyGroup Condition="'$(Linux)' == 'true'">
+    <RuntimeIdentifier>linux-x64</RuntimeIdentifier>
+    <DefineConstants>$(DefineConstants);LINUX</DefineConstants>
+    <InvariantGlobalization>true</InvariantGlobalization>
+  </PropertyGroup>
   <ItemGroup>
-    <Compile Include="../src/Tracker.cs;../src/Store.cs;../src/Native.cs;../src/Config.cs;../src/Report.cs;../src/Insights.cs;../src/Session.cs;../src/Pomodoro.cs;../src/Update.cs;../src/Summary.cs;../src/Progress.cs;../src/ClaudeUsage.cs;../src/Cloud.cs;../src/CloudStore.cs" />
+    <Compile Include="../src/Tracker.cs;../src/Store.cs;../src/Sqlite.cs;../src/Config.cs;../src/Report.cs;../src/Insights.cs;../src/Session.cs;../src/Pomodoro.cs;../src/Update.cs;../src/Summary.cs;../src/Progress.cs;../src/ClaudeUsage.cs;../src/AgentUsage.cs;../src/Cloud.cs;../src/CloudStore.cs" />
+    <Compile Include="../src/Native.Windows.cs;../src/Secret.Windows.cs" Condition="'$(Linux)' != 'true'" />
+    <Compile Include="../linux/Secret.Linux.cs" Condition="'$(Linux)' == 'true'" />
     <EmbeddedResource Include="../src/report.html" LogicalName="report.html" />
   </ItemGroup>
 </Project>

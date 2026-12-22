@@ -5,23 +5,32 @@ namespace Rastro;
 /// <summary>Reglas de privacidad de config.json. Si el archivo está mal escrito no se guarda ningún título.</summary>
 public sealed class Config
 {
-    public const string Default = """
+    public static readonly string Default = """
         {
-          // Los cambios se aplican solos en un minuto. Usa el nombre del .exe sin extensión, p. ej. "discord".
+          // Los cambios se aplican solos en un minuto. {nombres}
           // Apps que no se registran:
           "excluirApps": [],
           // Apps de las que solo se guarda el tiempo, sin el título de la ventana:
-          // (Brave está aquí porque sus ventanas privadas no se distinguen de las normales.)
-          "sinTitulo": ["brave"],
+          // {motivo}
+          "sinTitulo": [{sin}],
           // Si el título contiene alguno de estos textos, no se guarda el título:
-          "omitirTitulosCon": ["InPrivate", "(Private", "(Privad", "Incognito", "Incógnito"],
+          "omitirTitulosCon": ["InPrivate", "(Private", "(Privad", "Incognito", "Incógnito", "Private Browsing", "Navegación privada"],
           // Categorías del reporte mensual. Gana la primera que coincide; "titulos" busca texto en el título.
           // Con "enfoque": false, ese tiempo no cuenta como bloque de enfoque.
           "categorias": [
             { "nombre": "Comunicación", "apps": ["discord", "ms-teams", "slack", "whatsapp"], "enfoque": false }
           ]
         }
-        """;
+        """
+#if LINUX
+        .Replace("{nombres}", "Usa el nombre de la ventana en minúsculas, p. ej. \"discord\"; `xprop WM_CLASS` lo dice.")
+        .Replace("{motivo}", "Estos navegadores están aquí porque sus ventanas privadas no se distinguen de las normales. Quita el que quieras.")
+        .Replace("{sin}", "\"brave-browser\", \"google-chrome\", \"chromium\", \"chromium-browser\", \"vivaldi-stable\", \"opera\"");
+#else
+        .Replace("{nombres}", "Usa el nombre del .exe sin extensión, p. ej. \"discord\".")
+        .Replace("{motivo}", "Brave está aquí porque sus ventanas privadas no se distinguen de las normales.")
+        .Replace("{sin}", "\"brave\"");
+#endif
 
     public static readonly JsonDocumentOptions Json = new() { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true };
 
@@ -79,7 +88,7 @@ public static class Titles
             if (end > 1 && s[1..end].TrimEnd('+').All(char.IsAsciiDigit)) s = s[(end + 2)..];
         }
 
-        foreach (var tail in (string[])[" - Brave", " - Microsoft Edge", ": Microsoft Edge", " - Google Chrome"])
+        foreach (var tail in (string[])[" - Brave", " - Microsoft Edge", ": Microsoft Edge", " - Google Chrome", " - Chromium", " — Mozilla Firefox"])
             if (s.EndsWith(tail, StringComparison.Ordinal)) s = s[..^tail.Length];
         foreach (var (word, mark) in ((string, string)[])[(" and ", " more page"), (" y ", " página")])
         {

@@ -52,8 +52,10 @@ public enum AppKind { Neutral = 0, Focus = 1, Distraction = 2 }
 public static class Kind
 {
     static readonly HashSet<string> focus = ["code", "cursor", "devenv", "rider64", "idea64", "pycharm64", "webstorm64", "antigravity", "unity", "windowsterminal", "claude",
-        "winword", "excel", "powerpnt", "onenote", "obsidian", "notion", "figma", "photoshop", "illustrator", "blender", "capcut", "mstsc", "msrdc", "windows365"];
-    static readonly HashSet<string> distraction = ["discord", "telegram", "whatsapp", "whatsapp.root", "steam", "steamwebhelper", "epicgameslauncher", "netflix", "dofus"];
+        "winword", "excel", "powerpnt", "onenote", "obsidian", "notion", "figma", "photoshop", "illustrator", "blender", "capcut", "mstsc", "msrdc", "windows365",
+        "gnome-terminal", "gnome-terminal-server", "x-terminal-emulator", "xterm", "konsole", "xfce4-terminal", "tilix", "kitty", "alacritty", "jetbrains-idea", "jetbrains-idea-ce", "jetbrains-pycharm", "jetbrains-pycharm-ce",
+        "jetbrains-webstorm", "jetbrains-rider", "libreoffice-writer", "libreoffice-calc", "libreoffice-impress", "gimp", "inkscape"];
+    static readonly HashSet<string> distraction = ["discord", "telegram", "telegramdesktop", "telegram-desktop", "whatsapp", "whatsapp.root", "steam", "steamwebhelper", "epicgameslauncher", "netflix", "dofus"];
 
     public static AppKind Default(string key) => focus.Contains(key) ? AppKind.Focus : distraction.Contains(key) ? AppKind.Distraction : AppKind.Neutral;
 }

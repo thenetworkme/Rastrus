@@ -21,17 +21,8 @@ static class AppWindow
     public static int Run(string data)
     {
         dir = data;
-        using var single = new Mutex(true, @"Local\RastroVentana:" + data.ToLowerInvariant().Replace('\\', '/'), out bool first);
-        if (!first)
-        {
-            nint open = Native.FindWindowW(Host.Class, "Rastro");
-            if (open != 0)
-            {
-                if (Native.IsIconic(open) != 0) Native.ShowWindow(open, 9);
-                Native.SetForegroundWindow(open);
-            }
-            return 0;
-        }
+        using var single = Sys.Single("RastroVentana", data);
+        if (single == null) { Sys.ShowWindow(data); return 0; }
 
         store = new Store(Path.Combine(dir, "rastro.db"));
         cloud = new Cloud(dir, Program.Log);
@@ -65,7 +56,7 @@ static class AppWindow
             catch (Exception e) // sin WebView2: la misma página en el navegador
             {
                 Program.Log(e);
-                Native.ShellExecuteW(0, "open", url, null, null, 1);
+                Sys.Open(url);
             }
         Interlocked.Exchange(ref lastSeen, Environment.TickCount64 + 30_000); // margen para que abra el navegador
         while (Volatile.Read(ref viewers) > 0 || Environment.TickCount64 - Interlocked.Read(ref lastSeen) < 5000) Thread.Sleep(1000);
@@ -81,6 +72,9 @@ static class AppWindow
             {
                 using var own = new Store(Path.Combine(dir, "rastro.db"));
                 ClaudeUsage.Update(own, ClaudeUsage.Root);
+                AgentUsage.Update(own, AgentUsage.Codex);
+                string limits = AgentUsage.Limits(AgentUsage.Codex, AgentUsage.ClaudeLimitsFile);
+                if (limits != own.Get("limits")) own.Set("limits", limits);
             }
             catch (Exception e) { Program.Log(e); }
             Thread.Sleep(60_000);
@@ -109,7 +103,7 @@ static class AppWindow
                 case "cloud/enter": // espera a que el usuario termine en el navegador
                     var mine = new CancellationTokenSource();
                     Interlocked.Exchange(ref entering, mine)?.Cancel();
-                    cloud.SignIn(url => Native.ShellExecuteW(0, "open", url, null, null, 1), mine.Token);
+                    cloud.SignIn(Sys.Open, mine.Token);
                     syncNow.Set();
                     return 200;
                 case "cloud/cancel": Interlocked.Exchange(ref entering, null)?.Cancel(); return 200;
@@ -225,7 +219,7 @@ static class AppWindow
         }
     }
 
-    static unsafe int Command(string path, string body)
+    static int Command(string path, string body)
     {
         lock (gate) if (Cloud.Needed(store)) return 403;
         switch (path)
@@ -269,16 +263,7 @@ static class AppWindow
                 return 200;
             case "start" or "pomodoroset" or "assign" or "taskproject" or "taskadd" or "taskdone" or "taskundo" or "taskdel" or "projectadd" or "projectname" or "projectdel" when body.Length > 400: return 400;
             case "start" or "stop" or "pause" or "resume" or "pomodoroset" or "cutgo" or "cutno" or "update" or "taskadd" or "taskdone" or "taskundo" or "taskdel" or "taskproject" or "assign" or "projectadd" or "projectname" or "projectdel":
-                nint main = Native.FindWindowW(Program.Class, dir.ToLowerInvariant());
-                if (main == 0) return 503;
-                string text = path + "|" + body;
-                fixed (char* chars = text)
-                {
-                    var c = new Native.COPYDATASTRUCT { data = 1, size = (uint)text.Length * 2, ptr = (nint)chars };
-                    nint result;
-                    if (Native.SendMessageTimeoutW(main, Native.WM_COPYDATA, 0, (nint)(&c), 2, 5000, &result) == 0) return 503;
-                    return result switch { 1 => 200, 2 => 202, 3 => 409, _ => 503 }; // 0: versión anterior
-                }
+                return Sys.Send(dir, path + "|" + body) switch { 1 => 200, 2 => 202, 3 => 409, _ => 503 };
         }
         return 400;
     }
@@ -327,13 +312,20 @@ static class AppWindow
 
     static byte[] Page()
     {
+        static string Logo(string name)
+        {
+            using var l = typeof(AppWindow).Assembly.GetManifestResourceStream(name + ".svg")!;
+            var svg = new byte[l.Length];
+            l.ReadExactly(svg);
+            return $"{name}:\"data:image/svg+xml;base64,{Convert.ToBase64String(svg)}\"";
+        }
         using var s = typeof(AppWindow).Assembly.GetManifestResourceStream("ventana.html")!;
         var b = new byte[s.Length];
         s.ReadExactly(b);
         using var f = typeof(AppWindow).Assembly.GetManifestResourceStream("DMSans.woff2")!;
         var font = new byte[f.Length];
         f.ReadExactly(font);
-        return Encoding.UTF8.GetBytes(Encoding.UTF8.GetString(b).Replace("/*FONT*/", $"@font-face{{font-family:\"DM Sans\";font-weight:400 600;src:url(data:font/woff2;base64,{Convert.ToBase64String(font)}) format(\"woff2\")}}").Replace("{VERSION}", typeof(AppWindow).Assembly.GetName().Version!.ToString(3)));
+        return Encoding.UTF8.GetBytes(Encoding.UTF8.GetString(b).Replace("/*FONT*/", $"@font-face{{font-family:\"DM Sans\";font-weight:400 600;src:url(data:font/woff2;base64,{Convert.ToBase64String(font)}) format(\"woff2\")}}").Replace("{LOGOS}", $"{{ {Logo("claude")}, {Logo("codex")} }}").Replace("{VERSION}", typeof(AppWindow).Assembly.GetName().Version!.ToString(3)));
     }
 
     static byte[] Data()

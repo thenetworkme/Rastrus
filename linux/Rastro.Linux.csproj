@@ -1,0 +1,36 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Rastro para Linux (X11). Comparte con Windows todo lo que no toca el sistema. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <RuntimeIdentifier>linux-x64</RuntimeIdentifier>
+    <RootNamespace>Rastro</RootNamespace>
+    <AssemblyName>rastro</AssemblyName>
+    <!-- La misma que la de Windows: se cambia en src/Rastro.csproj. -->
+    <Version>$([System.Text.RegularExpressions.Regex]::Match($([System.IO.File]::ReadAllText('$(MSBuildThisFileDirectory)../src/Rastro.csproj')), '(?&lt;=&lt;Version&gt;)[^&lt;]+').Value)</Version>
+    <Product>Rastro</Product>
+    <DefineConstants>$(DefineConstants);LINUX</DefineConstants>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <ConcurrentGarbageCollection>false</ConcurrentGarbageCollection>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <UseSystemResourceKeys>true</UseSystemResourceKeys>
+    <TieredPGO>false</TieredPGO>
+    <DebugType>none</DebugType>
+    <NoWarn>$(NoWarn);CA1416</NoWarn> <!-- este proyecto solo se usa en Linux -->
+    <SatelliteResourceLanguages>es</SatelliteResourceLanguages>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../src/*.cs" Exclude="../src/*.Windows.cs" LinkBase="comun" />
+    <EmbeddedResource Include="../src/report.html" LogicalName="report.html" />
+    <EmbeddedResource Include="../src/ventana.html" LogicalName="ventana.html" />
+    <EmbeddedResource Include="../src/logos/claude.svg" LogicalName="claude.svg" />
+    <EmbeddedResource Include="../src/logos/codex.svg" LogicalName="codex.svg" />
+    <EmbeddedResource Include="../src/letra/DMSans.woff2" LogicalName="DMSans.woff2" />
+    <None Include="../src/letra/DMSans-*.ttf" Link="letra/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../src/rastro.ico" Link="iconos/rastro.ico" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../src/blanco.ico" Link="iconos/blanco.ico" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../src/pausa-blanco.ico" Link="iconos/pausa-blanco.ico" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

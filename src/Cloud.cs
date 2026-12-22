@@ -1,7 +1,6 @@
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Sockets;
-using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -13,7 +12,7 @@ public sealed class CloudException(int code, string message) : Exception(message
 
 /// <summary>Cuenta y copia en Supabase. Sin cuenta no se conecta a nada, y la ventana solo deja entrar.
 /// Todo es síncrono: el Mutex que evita que dos procesos sincronicen a la vez pertenece a un hilo.</summary>
-public sealed unsafe partial class Cloud
+public sealed partial class Cloud
 {
     // Públicos por diseño: identifican el proyecto, no dan acceso. Los datos los protegen las reglas RLS de la base.
     const string Url = "https://jprrimmvpiwxzupgkbur.supabase.co", Key = "sb_publishable_4WTFoiZyq6HCAu2kwzZVmg_mpS52zpI";
@@ -310,7 +309,7 @@ public sealed unsafe partial class Cloud
 
     void Alone(Action<Store> work, bool wait = true)
     {
-        using var mutex = new Mutex(false, @"Local\RastroNube:" + dir.ToLowerInvariant().Replace('\\', '/'));
+        using var mutex = new Mutex(false, MutexName(dir));
         try { if (!mutex.WaitOne(wait ? 90_000 : 0)) throw new TimeoutException("Otra sincronización sigue en marcha"); }
         catch (AbandonedMutexException) { } // el otro proceso murió; ahora es nuestro
         try
@@ -372,27 +371,9 @@ public sealed unsafe partial class Cloud
         throw new CloudException(kind, $"Nube: {method} {path.Split('?')[0].Split("/fotos/")[0]} respondió {status} {code}");
     }
 
-    // --- El token se guarda cifrado con la cuenta de Windows (DPAPI): copiar la base a otro PC no sirve para entrar ---
+    // --- El token se guarda cifrado: ver Secret.Windows.cs y linux/Secret.Linux.cs ---
 
-    [StructLayout(LayoutKind.Sequential)] struct Blob { public uint size; public byte* data; }
-    [LibraryImport("crypt32")] private static partial int CryptProtectData(Blob* input, nint name, nint entropy, nint reserved, nint prompt, uint flags, Blob* output);
-    [LibraryImport("crypt32")] private static partial int CryptUnprotectData(Blob* input, nint name, nint entropy, nint reserved, nint prompt, uint flags, Blob* output);
-    [LibraryImport("kernel32")] private static partial nint LocalFree(byte* p);
-
-    static byte[]? Crypt(byte[] bytes, bool protect)
-    {
-        fixed (byte* p = bytes)
-        {
-            Blob from = new() { size = (uint)bytes.Length, data = p }, to = default;
-            int ok = protect ? CryptProtectData(&from, 0, 0, 0, 0, 1 /* sin ventanas */, &to) : CryptUnprotectData(&from, 0, 0, 0, 0, 1, &to);
-            if (ok == 0) return null;
-            var r = new Span<byte>(to.data, (int)to.size).ToArray();
-            LocalFree(to.data);
-            return r;
-        }
-    }
-
-    static string Protect(string text) => Convert.ToBase64String(Crypt(Encoding.UTF8.GetBytes(text), true) ?? throw new InvalidOperationException("Windows no pudo cifrar la sesión"));
+    static string Protect(string text) => Convert.ToBase64String(Crypt(Encoding.UTF8.GetBytes(text), true) ?? throw new InvalidOperationException("El sistema no pudo cifrar la sesión"));
 
     static string? Unprotect(string? saved)
     {

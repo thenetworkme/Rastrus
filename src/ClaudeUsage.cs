@@ -5,8 +5,8 @@ using System.Text.Json;
 
 namespace Rastro;
 
-/// <summary>Tokens de un mensaje de Claude Code. Fresh: entrada nueva, incluida la que se guarda en caché. Cached: contexto releído.</summary>
-public sealed record TokenRow(long Id, int Day, string Model, string Folder, long Fresh, long Output, long Cached);
+/// <summary>Tokens de una respuesta de Claude Code o Codex. Fresh: entrada nueva, incluida la que se guarda en caché. Cached: contexto releído.</summary>
+public sealed record TokenRow(long Id, int Day, string Model, string Folder, long Fresh, long Output, long Cached, Tool Tool = Tool.Claude);
 
 /// <summary>Lee los registros que Claude Code guarda en esta PC. Solo toma los números de uso, el modelo y la carpeta; nunca el texto.</summary>
 public static class ClaudeUsage
@@ -18,18 +18,30 @@ public static class ClaudeUsage
     public static void Update(Store store, string root)
     {
         if (!Directory.Exists(root)) return;
-        var seen = store.TokenFiles();
-        foreach (var f in new DirectoryInfo(root).EnumerateFiles("*.jsonl", new EnumerationOptions { RecurseSubdirectories = true, IgnoreInaccessible = true }))
+        Scan(store, new DirectoryInfo(root).EnumerateFiles("*.jsonl", new EnumerationOptions { RecurseSubdirectories = true, IgnoreInaccessible = true }), f => Path.GetRelativePath(root, f.FullName), name =>
         {
-            string name = Path.GetRelativePath(root, f.FullName);
+            string project = name.Split(Path.DirectorySeparatorChar)[0];
+            return (line => Parse(line, project), true);
+        });
+    }
+
+    /// <summary>Lee lo nuevo de cada archivo. open: cómo se lee una línea suya, y si puede seguir donde quedó o debe empezar de nuevo.</summary>
+    internal static void Scan(Store store, IEnumerable<FileInfo> files, Func<FileInfo, string> key, Func<string, (Func<ReadOnlyMemory<byte>, TokenRow?> parse, bool resume)> open)
+    {
+        var seen = store.TokenFiles();
+        foreach (var f in files)
+        {
+            string name = key(f);
             long offset = seen.GetValueOrDefault(name);
             try
             {
                 long size = f.Length;
                 if (size == offset) continue;
                 if (size < offset) offset = 0; // se reescribió; repetir mensajes no los duplica
+                var (parse, resume) = open(name);
+                if (!resume) offset = 0;
                 var rows = new List<TokenRow>();
-                long end = Read(f.FullName, offset, name.Split(Path.DirectorySeparatorChar)[0], rows);
+                long end = Read(f.FullName, offset, parse, rows);
                 if (end != seen.GetValueOrDefault(name)) store.AddTokens(name, end, rows);
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException) { } // se intenta de nuevo en la próxima vuelta
@@ -37,7 +49,7 @@ public static class ClaudeUsage
     }
 
     /// <summary>Devuelve hasta dónde leyó: el final de la última línea completa.</summary>
-    static long Read(string file, long offset, string project, List<TokenRow> rows)
+    static long Read(string file, long offset, Func<ReadOnlyMemory<byte>, TokenRow?> parse, List<TokenRow> rows)
     {
         using var s = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, 0);
         s.Position = offset;
@@ -53,7 +65,7 @@ public static class ClaudeUsage
             while ((nl = buf.AsSpan(scanned, n - scanned).IndexOf((byte)'\n')) >= 0)
             {
                 int stop = scanned + nl;
-                if (Parse(buf.AsMemory(start, stop - start), project) is { } row) rows.Add(row);
+                if (parse(buf.AsMemory(start, stop - start)) is { } row) rows.Add(row);
                 start = scanned = stop + 1;
             }
             offset += start;

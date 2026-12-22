@@ -167,8 +167,23 @@ public static class Summary
             w.WriteNumber("last", long.TryParse(store.Get("cloud_last"), out long synced) ? synced : 0);
             w.WriteString("error", store.Get("cloud_error") ?? "");
             w.WriteEndObject();
+            static int Day(DateTime d) => d.Year * 10000 + d.Month * 100 + d.Day;
+            var tokens = store.Tokens(Day(first));
+            w.WriteStartObject("ai"); // tokens de cada programa en los últimos 7 días; los que no se usaron no van
+            var week = Enumerable.Range(0, 7).Select(i => Day(now.AddDays(i - 6))).ToArray();
+            foreach (var tool in Enum.GetValues<Tool>())
+            {
+                long[] used = [.. week.Select(d => tokens.Where(t => t.Tool == tool && t.Day == d).Sum(t => t.Fresh + t.Output))];
+                if (used.Sum() == 0) continue;
+                w.WriteStartArray(tool.ToString().ToLowerInvariant());
+                foreach (long n in used) w.WriteNumberValue(n);
+                w.WriteEndArray();
+            }
+            w.WriteEndObject();
+            w.WritePropertyName("limits");
+            w.WriteRawValue(store.Get("limits") ?? "{}");
             w.WriteStartObject("claude");
-            foreach (var date in store.Tokens(first.Year * 10000 + first.Month * 100 + first.Day).GroupBy(t => t.Day))
+            foreach (var date in tokens.Where(t => t.Tool == Tool.Claude).GroupBy(t => t.Day))
             {
                 w.WriteStartArray($"{date.Key / 10000}-{date.Key / 100 % 100:00}-{date.Key % 100:00}");
                 foreach (var t in date)
@@ -198,7 +213,7 @@ public static class Summary
             var all = store.Sessions(0); // el progreso cuenta desde siempre, no solo el último año
             foreach (var s in all) Extend(s, clock);
             WriteProgress(w, Progress.Build(all, done.Select(t => t.at), now));
-            w.WriteNumber("tokens", store.Tokens(0).Sum(t => t.Fresh + t.Output));
+            w.WriteNumber("tokens", store.Tokens(0).Where(t => t.Tool == Tool.Claude).Sum(t => t.Fresh + t.Output));
             w.WriteEndObject();
         }
         return ms.ToArray();

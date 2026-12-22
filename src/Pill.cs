@@ -1,16 +1,14 @@
-using System.Runtime.InteropServices;
-
 namespace Rastro;
 
-/// <summary>Píldora flotante, visible siempre; sin sesión es un botón para iniciarla. No toma el foco y solo se redibuja cuando algo cambia o avanza el segundo.</summary>
-sealed unsafe class Pill
+/// <summary>Píldora flotante, visible siempre; sin sesión es un botón para iniciarla. No toma el foco y solo se redibuja cuando algo cambia o avanza el segundo.
+/// Aquí está lo que muestra y hace; la ventana de cada sistema, en Pill.Windows.cs y linux/Pill.Linux.cs.</summary>
+sealed partial class Pill
 {
     public sealed record AppShare(long Id, string Name, string? Icon, double Share, long Ms = 0)
     {
         public AppKind Kind { get; init; }
     }
 
-    const string Class = "RastroPildora";
     const uint Glass = 0xF2282929, Panel = 0xF82A2B2B, Card = 0xFF1B1C1C, Border = 0x24FFFFFF, Ink = 0xFFF7F7F5, Ink2 = 0xFFA6A7A3, Ink3 = 0xFF747571, Soft = 0x18FFFFFF, SoftHover = 0x30FFFFFF, Dark = 0xFF161717, Live = 0xFF58A6F7, Track = 0x22FFFFFF, Green = 0xFF3DD17A, Red = 0xFFE5484D;
     const float Wide = 400, Short = 226, Idle = 196, High = 42, Margin = 8;
     const int HideAfter = 6_000, Clock = 1, Hide = 2, Slide = 3, MaxTasks = 5;
@@ -38,27 +36,18 @@ sealed unsafe class Pill
     string[] chips = [];
     string draft = "", field = ""; // lo que se está escribiendo y la orden que lo recibe
     bool typing;
-    nint before; // ventana que tenía el foco antes de escribir
     (int x, int y)? place; // centro y borde superior de la pantalla, si se arrastró
     bool hidden; // escondida o escondiéndose
     float slide; // 0: a la vista, 1: fuera por arriba
     AppShare? current;
     int hover = -1;
-    nint pressed = -1; // dónde se presionó el botón del mouse
-    bool open, visible, tracking, covered = true; // oculta hasta saber qué hay al frente
+    bool open, visible, covered = true; // oculta hasta saber qué hay al frente
 
     public Pill(Session session, Pomodoro pomodoro, Func<string[]> projects, Func<(double, List<AppShare>)> today, Func<List<TaskRow>> tasks, Action<string, string> act, Action<Exception> log)
     {
         self = this;
         (this.session, this.pomodoro, this.projects, this.today, loadTasks, this.act, this.log) = (session, pomodoro, projects, today, tasks, act, log);
-        nint inst = Native.GetModuleHandleW(0);
-        fixed (char* cls = Class)
-        {
-            var c = new Native.WNDCLASSEX { cbSize = (uint)sizeof(Native.WNDCLASSEX), wndProc = &WndProc, instance = inst, className = cls, cursor = Native.LoadCursorW(0, 32649) };
-            Native.RegisterClassExW(&c);
-        }
-        // LAYERED | TOPMOST | TOOLWINDOW | NOACTIVATE
-        hwnd = Native.CreateWindowExW(0x80000 | 8 | 0x80 | 0x8000000, Class, "Rastro: sesión", 0x80000000, 0, 0, 0, 0, 0, 0, inst, 0);
+        hwnd = Create();
     }
 
     SessionRow? cut; // sesión que se cortó y se puede seguir
@@ -71,8 +60,6 @@ sealed unsafe class Pill
         if (cut != null) Reveal();
         else Update();
     }
-
-    float Scale => Native.GetDpiForWindow(hwnd) / 96f;
 
     public void SetApp(AppShare? app)
     {
@@ -95,8 +82,8 @@ sealed unsafe class Pill
     public void Reveal()
     {
         hidden = false;
-        Native.SetTimer(hwnd, Hide, HideAfter, 0);
-        if (slide > 0) Native.SetTimer(hwnd, Slide, 15, 0);
+        Timer(Hide, HideAfter);
+        if (slide > 0) Timer(Slide, 15);
         Update();
     }
 
@@ -107,8 +94,7 @@ sealed unsafe class Pill
         if (!typing)
         {
             typing = true;
-            before = Native.GetForegroundWindow();
-            Native.SetForegroundWindow(hwnd);
+            TakeFocus();
         }
         Update();
     }
@@ -117,8 +103,8 @@ sealed unsafe class Pill
     {
         if (!typing) return;
         typing = false;
-        if (Native.GetForegroundWindow() == hwnd && before != 0) Native.SetForegroundWindow(before);
-        Native.SetTimer(hwnd, Hide, HideAfter, 0);
+        ReturnFocus();
+        Timer(Hide, HideAfter);
         Update();
     }
 
@@ -145,40 +131,22 @@ sealed unsafe class Pill
         Update();
     }
 
-    string Clipboard()
-    {
-        if (Native.OpenClipboard(hwnd) == 0) return "";
-        try
-        {
-            nint data = Native.GetClipboardData(13 /* texto Unicode */), p = data == 0 ? 0 : Native.GlobalLock(data);
-            if (p == 0) return "";
-            string s = new((char*)p);
-            Native.GlobalUnlock(data);
-            return string.Concat(s.Take(Program.MaxTask).Select(c => char.IsControl(c) ? ' ' : c));
-        }
-        finally { Native.CloseClipboard(); }
-    }
-
     void Conceal()
     {
         if (typing || pinned) return;
-        Native.POINT m;
-        Native.RECT r;
-        Native.GetCursorPos(&m);
-        Native.GetWindowRect(hwnd, &r);
-        if (visible && m.x >= r.left && m.x < r.right && m.y >= r.top && m.y < r.bottom) return; // se vuelve a mirar en 6 s
-        Native.KillTimer(hwnd, Hide);
+        if (visible && MouseInside()) return; // se vuelve a mirar en 6 s
+        StopTimer(Hide);
         hidden = true;
         open = false;
         hover = -1;
-        Native.SetTimer(hwnd, Slide, 15, 0);
+        Timer(Slide, 15);
         Update();
     }
 
     void Step()
     {
         slide = covered ? hidden ? 1 : 0 : Math.Clamp(slide + (hidden ? .1f : -.1f), 0, 1);
-        if (slide == (hidden ? 1 : 0)) Native.KillTimer(hwnd, Slide);
+        if (slide == (hidden ? 1 : 0)) StopTimer(Slide);
         Update();
     }
 
@@ -195,13 +163,13 @@ sealed unsafe class Pill
         if (!session.Active) open = false;
         if (!open && typing) { StopTyping(); return; } // vuelve a llamar aquí
         if (show) Draw();
-        if (show && !visible && !hidden) Native.SetTimer(hwnd, Hide, HideAfter, 0);
-        if (show != visible) Native.ShowWindow(hwnd, (visible = show) ? 8 : 0); // mostrar sin activar
+        if (show && !visible && !hidden) Timer(Hide, HideAfter);
+        if (show != visible) Show(visible = show);
         // El temporizador solo existe mientras el reloj corre y se ve: cada segundo en la píldora, cada minuto en la barra.
         int every = Mini ? 60_000 : 1000;
         long now = Program.Now;
-        if (show && Counting) Native.SetTimer(hwnd, Clock, (uint)((pomodoro.On ? pomodoro.Left(session, now) % every : every - session.Elapsed(now) % every) + 5), 0);
-        else Native.KillTimer(hwnd, Clock);
+        if (show && Counting) Timer(Clock, (int)((pomodoro.On ? pomodoro.Left(session, now) % every : every - session.Elapsed(now) % every) + 5));
+        else StopTimer(Clock);
     }
 
     /// <summary>El reloj que se ve avanza: hay trabajo en marcha o un descanso de pomodoro.</summary>
@@ -607,20 +575,6 @@ sealed unsafe class Pill
         c.Text(a.Name[..1].ToUpperInvariant(), x * s, y * s, size * s, size * s, size * .55f * s, Ink, 1, true);
     }
 
-    (int x, int y) Place()
-    {
-        if (place is { } p) return p;
-        Native.RECT r;
-        Native.SystemParametersInfoW(0x30 /* área de trabajo */, 0, &r, 0);
-        return ((r.left + r.right) / 2, r.top);
-    }
-
-    int Find(nint l)
-    {
-        float s = Scale, x = (short)(l & 0xFFFF) / s, y = (short)(l >> 16 & 0xFFFF) / s;
-        return hits.FindIndex(b => x >= b.x && x < b.x + b.w && y >= b.y && y < b.y + b.h);
-    }
-
     void Hover(int i)
     {
         if (i == hover) return;
@@ -628,77 +582,27 @@ sealed unsafe class Pill
         Update();
     }
 
-    [UnmanagedCallersOnly]
-    static nint WndProc(nint h, uint msg, nint w, nint l)
+    /// <summary>Qué botón hay en un punto, en unidades sin escalar.</summary>
+    int Find(float x, float y) => hits.FindIndex(b => x >= b.x && x < b.x + b.w && y >= b.y && y < b.y + b.h);
+
+    void OnTimer(int id)
     {
-        try
-        {
-            var p = self;
-            switch (msg)
-            {
-                case Native.WM_TIMER:
-                    if (w == Hide) p.Conceal();
-                    else if (w == Slide) p.Step();
-                    else p.Update();
-                    return 0;
-                case 0x2A1 when p.hidden: p.Reveal(); return 0; // WM_MOUSEHOVER: el mouse se detuvo en la barra, no solo pasó
-                case 0x21: return 3; // WM_MOUSEACTIVATE: no tomar el foco
-                case 0x200: // WM_MOUSEMOVE
-                    if (!p.tracking)
-                    {
-                        var t = new Native.TRACKMOUSEEVENT { cbSize = (uint)sizeof(Native.TRACKMOUSEEVENT), flags = 3 /* salir y detenerse */, hwnd = h, hover = 120 };
-                        p.tracking = Native.TrackMouseEvent(&t) != 0;
-                    }
-                    if ((w & 1) != 0 && p.pressed != -1 && Math.Abs((short)l - (short)p.pressed) + Math.Abs((short)(l >> 16) - (short)(p.pressed >> 16)) > 5)
-                    {
-                        p.pressed = -1; // se arrastra desde cualquier punto; un clic quieto pulsa el botón
-                        Native.ReleaseCapture();
-                        Native.SendMessageW(h, 0xA1, 2, 0);
-                        return 0;
-                    }
-                    if (p.hidden) return 0;
-                    p.Hover(p.Find(l));
-                    return 0;
-                case 0x2A3:
-                    p.tracking = false;
-                    if (p.hidden) return 0;
-                    Native.SetTimer(h, Hide, HideAfter, 0); // los 6 s cuentan desde que sale el mouse
-                    p.Hover(-1);
-                    return 0; // WM_MOUSELEAVE
-                case 0x201: p.pressed = l; return 0; // WM_LBUTTONDOWN
-                case 0x102 when p.typing: p.Key((char)w); return 0; // WM_CHAR
-                case 6 when (w & 0xFFFF) == 0: p.StopTyping(); return 0; // WM_ACTIVATE: se fue a otra ventana; lo escrito queda
-                case 0x232: // WM_EXITSIZEMOVE
-                    Native.RECT r;
-                    Native.GetWindowRect(h, &r);
-                    var mi = new Native.MONITORINFO { cbSize = (uint)sizeof(Native.MONITORINFO) };
-                    Native.GetMonitorInfoW(Native.MonitorFromWindow(h, 2), &mi);
-                    p.place = ((r.left + r.right) / 2, mi.work.top); // siempre vuelve al borde superior
-                    p.Update();
-                    return 0;
-                case 0x7E or 0x2E0: // cambió la pantalla o su escala
-                    if (msg == 0x7E) p.place = null;
-                    p.Update();
-                    return 0;
-                case Native.WM_LBUTTONUP:
-                    if (p.hidden) { p.pressed = -1; p.Reveal(); return 0; }
-                    int i = p.pressed == -1 ? -1 : p.Find(l);
-                    p.pressed = -1;
-                    if (i < 0) return 0;
-                    var (_, _, _, _, cmd, arg) = p.hits[i];
-                    if (cmd == "open") { p.open = !p.open; p.tab = SessionTab; p.choosing = p.showDone = false; p.filter = null; p.hover = -1; p.Refresh(); }
-                    else if (cmd == "pin") { p.pinned = !p.pinned; if (!p.pinned) Native.SetTimer(h, Hide, HideAfter, 0); p.Update(); }
-                    else if (cmd == "filter") { p.filter = arg == All ? null : arg; p.Update(); }
-                    else if (cmd == "showdone") { p.showDone = !p.showDone; p.Update(); }
-                    else if (cmd == "tab") { p.StopTyping(); p.tab = int.Parse(arg); p.hover = -1; p.Update(); }
-                    else if (cmd == "choose") { p.StopTyping(); p.choosing = !p.choosing; p.Update(); }
-                    else if (cmd == "project") { p.choosing = false; p.act(cmd, arg); }
-                    else if (cmd == "type") p.Type(arg);
-                    else p.act(cmd, arg);
-                    return 0;
-            }
-        }
-        catch (Exception e) { self?.log(e); }
-        return Native.DefWindowProcW(h, msg, w, l);
+        if (id == Hide) Conceal();
+        else if (id == Slide) Step();
+        else Update();
+    }
+
+    void Click(int i)
+    {
+        var (_, _, _, _, cmd, arg) = hits[i];
+        if (cmd == "open") { open = !open; tab = SessionTab; choosing = showDone = false; filter = null; hover = -1; Refresh(); }
+        else if (cmd == "pin") { pinned = !pinned; if (!pinned) Timer(Hide, HideAfter); Update(); }
+        else if (cmd == "filter") { filter = arg == All ? null : arg; Update(); }
+        else if (cmd == "showdone") { showDone = !showDone; Update(); }
+        else if (cmd == "tab") { StopTyping(); tab = int.Parse(arg); hover = -1; Update(); }
+        else if (cmd == "choose") { StopTyping(); choosing = !choosing; Update(); }
+        else if (cmd == "project") { choosing = false; act(cmd, arg); }
+        else if (cmd == "type") Type(arg);
+        else act(cmd, arg);
     }
 }

@@ -41,6 +41,7 @@ public sealed unsafe partial class Store : ISink, ISessionSink, IDisposable
         Run("CREATE TABLE IF NOT EXISTS cloud(kind TEXT NOT NULL, uid TEXT NOT NULL, id INTEGER NOT NULL, hash TEXT NOT NULL, PRIMARY KEY(kind,uid)) WITHOUT ROWID"); // ver CloudStore.cs
         Column("app", "path", "TEXT NOT NULL DEFAULT ''");
         Column("app", "kind", "INTEGER NOT NULL DEFAULT -1"); // -1: sin elegir
+        Column("token", "tool", "INTEGER NOT NULL DEFAULT 0"); // los de antes son de Claude Code
         Column("task", "project", "TEXT NOT NULL DEFAULT ''");
         Column("project", "goal", "INTEGER NOT NULL DEFAULT 0"); // horas por semana
     }
@@ -260,7 +261,7 @@ public sealed unsafe partial class Store : ISink, ISessionSink, IDisposable
 
     static bool Same(string a, string b) => a.Equals(b, StringComparison.OrdinalIgnoreCase);
 
-    // --- Tokens de Claude Code ---
+    // --- Tokens de Claude Code y Codex ---
 
     public Dictionary<string, long> TokenFiles()
     {
@@ -276,20 +277,20 @@ public sealed unsafe partial class Store : ISink, ISessionSink, IDisposable
         try
         {
             foreach (var t in rows)
-                Run("INSERT INTO token VALUES(?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET fresh=MAX(fresh,excluded.fresh),output=MAX(output,excluded.output),cached=MAX(cached,excluded.cached)",
-                    t.Id, t.Day, t.Model, t.Folder, t.Fresh, t.Output, t.Cached);
+                Run("INSERT INTO token(id,day,model,folder,fresh,output,cached,tool) VALUES(?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET fresh=MAX(fresh,excluded.fresh),output=MAX(output,excluded.output),cached=MAX(cached,excluded.cached)",
+                    t.Id, t.Day, t.Model, t.Folder, t.Fresh, t.Output, t.Cached, (int)t.Tool);
             Run("INSERT INTO token_file VALUES(?,?) ON CONFLICT(path) DO UPDATE SET offset=excluded.offset", file, offset);
             Run("COMMIT");
         }
         catch { Run("ROLLBACK"); throw; }
     }
 
-    /// <summary>Totales por día, modelo y carpeta.</summary>
+    /// <summary>Totales por día, programa, modelo y carpeta.</summary>
     public List<TokenRow> Tokens(int fromDay)
     {
         var r = new List<TokenRow>();
-        Query("SELECT day,model,folder,SUM(fresh),SUM(output),SUM(cached) FROM token WHERE day>=? GROUP BY day,model,folder ORDER BY day",
-            s => r.Add(new(0, (int)Int(s, 0), Text(s, 1), Text(s, 2), Int(s, 3), Int(s, 4), Int(s, 5))), fromDay);
+        Query("SELECT day,model,folder,SUM(fresh),SUM(output),SUM(cached),tool FROM token WHERE day>=? GROUP BY day,tool,model,folder ORDER BY day",
+            s => r.Add(new(0, (int)Int(s, 0), Text(s, 1), Text(s, 2), Int(s, 3), Int(s, 4), Int(s, 5), (Tool)Int(s, 6))), fromDay);
         return r;
     }
 

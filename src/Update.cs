@@ -16,27 +16,40 @@ public sealed class Update
 
     public static string Current => typeof(Update).Assembly.GetName().Version!.ToString(3);
 
-    /// <summary>Solo se actualiza la copia que puso el instalador, no una de desarrollo.</summary>
-    public static bool Installed => File.Exists(Path.Combine(AppContext.BaseDirectory, "unins000.exe"));
+    /// <summary>De qué paquete salió esta copia: "" el instalador de Windows, "deb" o "appimage"; null si es de desarrollo, que no se actualiza.</summary>
+    public static string? Kind =>
+#if LINUX
+        AppImage != null ? "appimage" : AppContext.BaseDirectory == "/usr/lib/rastro/" ? "deb" : null;
 
-    readonly string folder, key, current;
+    /// <summary>El archivo AppImage del que salió este proceso. La variable sola no basta: la heredan las apps que abra otra AppImage.</summary>
+    public static string? AppImage => Environment.GetEnvironmentVariable("APPDIR") is { Length: > 0 } root && AppContext.BaseDirectory.StartsWith(root.TrimEnd('/') + "/")
+        && Environment.GetEnvironmentVariable("APPIMAGE") is { Length: > 0 } file && File.Exists(file) ? file : null;
+#else
+        File.Exists(Path.Combine(AppContext.BaseDirectory, "unins000.exe")) ? "" : null;
+#endif
+
+    public static bool Installed => Kind != null;
+
+    readonly string folder, key, current, kind;
     readonly HttpClient http;
 
-    public Update(string dir, HttpMessageHandler? handler = null, string? key = null, string? current = null)
+    public Update(string dir, HttpMessageHandler? handler = null, string? key = null, string? current = null, string? kind = null)
     {
-        (folder, this.key, this.current) = (Path.Combine(dir, "actualizacion"), key ?? Key, current ?? Current);
+        (folder, this.key, this.current, this.kind) = (Path.Combine(dir, "actualizacion"), key ?? Key, current ?? Current, kind ?? Kind ?? "");
         // GitHub responde con una redirección a otro servidor suyo; .NET no sigue ninguna que baje de https a http.
         http = new HttpClient(handler ?? new SocketsHttpHandler { UseCookies = false }) { BaseAddress = new(Url), Timeout = TimeSpan.FromMinutes(10) };
         http.DefaultRequestHeaders.UserAgent.ParseAdd("Rastro"); // no dice nada más de quien pregunta
     }
 
-    string Note => Path.Combine(folder, "version.json");
+    /// <summary>Cada paquete tiene su propia nota firmada.</summary>
+    string NoteName => kind == "" ? "version.json" : $"version-{kind}.json";
+    string Note => Path.Combine(folder, NoteName);
 
     /// <summary>Descarga la versión nueva, si la hay. Devuelve cuál queda lista para instalar, o "".</summary>
     public string Check()
     {
         byte[] note;
-        using (var r = Get("version.json"))
+        using (var r = Get(NoteName))
         {
             if (r == null) return Ready() is { } had ? had.version : "";
             note = Read(r, 10_000);
@@ -70,6 +83,26 @@ public sealed class Update
         return File.Exists(file) && Same(file, r) ? (r.Version, file) : null;
     }
 
+    /// <summary>Trae lo descargado por otra copia a esta carpeta, sin fiarse de ello: quien instala con permisos de administrador
+    /// comprueba y usa su propia copia, que nadie más puede cambiar.</summary>
+    public (string version, string file)? Take(string dir)
+    {
+        string from = Path.Combine(dir, "actualizacion");
+        Directory.CreateDirectory(folder);
+        Copy(Path.Combine(from, NoteName), Note, 10_000);
+        if (Verify(File.ReadAllBytes(Note)) is not { } r) return null;
+        Copy(Path.Combine(from, r.File), Path.Combine(folder, r.File), r.Size);
+        return Ready();
+    }
+
+    static void Copy(string from, string to, long max)
+    {
+        using var a = File.OpenRead(from);
+        if (a.Length > max) throw new InvalidDataException("El archivo descargado es más grande de lo anunciado");
+        using var b = File.Create(to);
+        a.CopyTo(b);
+    }
+
     public static bool Newer(string? version, string than) => Version.TryParse(version, out var v) && v > Version.Parse(than);
 
     void Clean() { if (Directory.Exists(folder)) Directory.Delete(folder, true); }
@@ -83,10 +116,10 @@ public sealed class Update
         long size = e.GetProperty("size").GetInt64();
         using var signer = ECDsa.Create();
         signer.ImportSubjectPublicKeyInfo(Convert.FromBase64String(key), out _);
-        if (!signer.VerifyData(Encoding.UTF8.GetBytes($"Rastro|{version}|{size}|{hash}"), Convert.FromBase64String(e.GetProperty("firma").GetString()!), HashAlgorithmName.SHA256))
+        if (!signer.VerifyData(Encoding.UTF8.GetBytes($"Rastro|{(kind == "" ? "" : kind + "|")}{version}|{size}|{hash}"), Convert.FromBase64String(e.GetProperty("firma").GetString()!), HashAlgorithmName.SHA256))
             throw new InvalidDataException("La versión publicada no lleva la firma de Rastro");
         if (size is < 1 or > MaxSize || !Version.TryParse(version, out var v)) throw new InvalidDataException("Versión publicada no válida");
-        return Newer(version, current) ? new(version, $"Rastro-{v}-instalador.exe", size, hash) : null;
+        return Newer(version, current) ? new(version, kind switch { "deb" => $"rastro_{v}_amd64.deb", "appimage" => "Rastro-x86_64.AppImage", _ => $"Rastro-{v}-instalador.exe" }, size, hash) : null;
     }
 
     static bool Same(string file, Release r)
