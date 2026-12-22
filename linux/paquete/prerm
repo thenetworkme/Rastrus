@@ -1,0 +1,4 @@
+#!/bin/sh
+# Al quitar Rastro se cierra; al actualizarlo no, que se reabre solo. Los datos de cada usuario no se tocan.
+set -e
+if [ "$1" = remove ]; then pkill -TERM -f '^/usr/lib/rastro/rastro( |$)' || true; fi

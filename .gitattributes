@@ -2,3 +2,5 @@
 *.ico binary
 *.ttf binary
 *.woff2 binary
+# Los usa Linux: con finales de línea de Windows no funcionan.
+linux/paquete/* text eol=lf

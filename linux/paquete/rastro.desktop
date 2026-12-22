@@ -1,0 +1,14 @@
+[Desktop Entry]
+Type=Application
+Name=Rastro
+GenericName=Time tracker
+GenericName[es]=Registro de tiempo
+Comment=Track your time and focus sessions
+Comment[es]=Mira tu tiempo y tus sesiones de enfoque
+Exec=rastro --open
+Icon=rastro
+Terminal=false
+Categories=Utility;
+Keywords=time;focus;pomodoro;tiempo;enfoque;
+StartupWMClass=rastro
+StartupNotify=false

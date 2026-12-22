@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN" "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
+<!-- Lo que dice el sistema al pedir la contraseña para actualizar. -->
+<policyconfig>
+  <vendor>Rastro</vendor>
+  <vendor_url>https://github.com/thenetworkme/Rastrus</vendor_url>
+  <action id="io.github.thenetworkme.rastro.instalar">
+    <description>Install a new version of Rastro</description>
+    <description xml:lang="es">Instalar una versión nueva de Rastro</description>
+    <message>Authentication is required to update Rastro</message>
+    <message xml:lang="es">Rastro necesita tu contraseña para actualizarse</message>
+    <icon_name>rastro</icon_name>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/lib/rastro/rastro</annotate>
+    <annotate key="org.freedesktop.policykit.exec.argv1">--install</annotate>
+  </action>
+</policyconfig>

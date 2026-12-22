@@ -13,6 +13,15 @@ Necesitas Windows 11 o Windows 10 (1809 o posterior) de 64 bits. No hace falta i
 - **Desinstalar:** Configuración > Aplicaciones > Rastro. Tus datos se quedan en `%LOCALAPPDATA%\Rastro`; borra esa carpeta si no los quieres.
 - La versión instalada aparece al final de tu perfil.
 
+### Linux (en pruebas)
+
+Para Linux Mint, Ubuntu, Debian y parecidos, de 64 bits y con **X11**. Con Wayland solo ve las apps que usan X11.
+
+- **`.deb`**: ábrelo con doble clic o usa `sudo apt install ./rastro_<versión>_amd64.deb`. Queda en el menú de aplicaciones. Al actualizar pide tu contraseña.
+- **AppImage**: no se instala. Dale permiso de ejecución (`chmod +x Rastro-x86_64.AppImage`) y ábrela. Al actualizar se reemplaza a sí misma, sin contraseña. Si el equipo no tiene WebKitGTK 4.1, la ventana se abre en el navegador.
+
+Los dos usan los mismos datos, en `~/.local/share/rastro`, que se conservan al quitar Rastro. Los navegadores basados en Chromium empiezan sin guardar títulos, porque sus ventanas privadas no se distinguen de las normales; se cambia en `config.json`.
+
 ## Uso
 - Abre **Rastro** desde el menú Inicio. Aparece un ícono en blanco y negro junto al reloj (puede estar en la flecha `^`).
 - **Clic izquierdo:** abre la ventana de Rastro. **Clic derecho:** iniciar o terminar sesión, reporte del mes, pausar el registro, iniciar con Windows, carpeta de datos y salir.
@@ -78,6 +87,14 @@ La fila **Claude Code** de Análisis muestra los tokens del día, la semana o el
 - Se leen solo con la ventana abierta, y cada vez solo lo nuevo. Ábrela de vez en cuando: Claude Code borra sus registros antiguos, pero lo que Rastro ya leyó se conserva.
 - Solo cuenta Claude Code en esta PC, no claude.ai. `claude-mem` es un complemento que trabaja por su cuenta.
 
+## Tokens de IA en el Feed
+El panel de la derecha suma los tokens de Claude Code y Codex de los últimos 7 días, con una onda por día. Pasa el mouse por un logo para ver solo ese programa y lo que te queda de su límite de 5 horas y del semanal. El aro del logo sigue al que esté más cerca de agotarse y se pone rojo por debajo del 20 %. El que tenga 0 no aparece, y sin ninguno se oculta el panel.
+
+- Codex se lee de `%USERPROFILE%\.codex` (o de `CODEX_HOME`). Igual que con Claude Code, solo se guardan los números, el modelo, la carpeta y la fecha, lo releído de caché no se suma, y nada sale de tu PC.
+- Los límites son porcentajes, porque ninguno guarda cuántos tokens quedan, y son de la última vez que usaste cada programa en esta PC. Los de Codex salen de sus registros. Claude Code solo se los da a su barra de estado: para verlos, tu script debe guardarlos en `%USERPROFILE%\.claude\statusline\.usage-cache.json` como `{"fiveHour":31,"fiveHourResets":<ms>,"sevenDay":35,"sevenDayResets":<ms>}` (usado en %, y la hora en milisegundos). Sin ese archivo, Claude sale sin aro.
+- Solo cuenta lo usado en esta PC. Codex comprime sus sesiones de hace más de una semana y esas ya no se leen, pero lo leído antes se conserva.
+- Los logos son marcas de sus dueños y solo identifican cada programa. Vienen de [Lobe Icons](https://github.com/lobehub/lobe-icons) (licencia MIT, en `src/logos`).
+
 ## Categorías del reporte mensual
 Agrupan el tiempo del reporte por app o título y no dependen de los proyectos de tus sesiones. Se definen en `config.json`, en `categorias`. Gana la primera que coincide, así que pon las específicas antes que las generales:
 
@@ -97,7 +114,7 @@ Agrupan el tiempo del reporte por app o título y no dependen de los proyectos d
 ## Cuenta y sincronización
 La primera vez, Rastro te pide entrar con GitHub en tu navegador y elegir tu meta semanal. Sin cuenta no se puede usar la ventana ni iniciar sesiones; el registro de apps funciona igual y se queda en tu PC. Si la sesión caduca no pierdes el acceso: vuelve a entrar desde tu perfil, en **···** > **Cuenta y sincronización**. Rastro nunca ve tu contraseña, y de GitHub solo recibe tu perfil y tu correo. Tus datos se copian en la nube (Supabase) y aparecen en tus otros PC.
 - **Se sube:** sesiones terminadas, tareas, proyectos, metas, perfil, publicaciones, comentarios y sus fotos.
-- **Se queda en tu PC:** títulos de ventana, tiempo por app, tipos de app, tokens de Claude Code y `config.json`.
+- **Se queda en tu PC:** títulos de ventana, tiempo por app, tipos de app, tokens y límites de Claude Code y Codex, y `config.json`.
 - **Cuándo:** al terminar una sesión, cada 15 min, y al abrir la ventana y cada 5 min mientras siga abierta. Una vez dentro, sin internet todo funciona igual y se sube después.
 - **Si cambias lo mismo en dos PC** antes de sincronizar, queda lo del último que sincronice.
 - **Cerrar sesión** deja de sincronizar, conserva lo de ambos lados y te devuelve a la entrada. **Cerrar sesión en todos los PC** hace lo mismo en todos, útil si pierdes uno: los demás dejan de sincronizar en una hora como máximo, pero conservan lo que ya tenían guardado. **Borrar cuenta** elimina todo lo de la nube, no lo de tus PC.
@@ -137,21 +154,36 @@ C# sin WinForms ni WPF: API de Windows directa, SQLite del propio sistema y una 
 | Archivo | Qué hace |
 | --- | --- |
 | `src/Program.cs` | Arranque, opciones, ícono junto al reloj y órdenes |
-| `src/Tracker.cs`, `src/WindowInfo.cs` | Qué app y ventana está al frente |
+| `src/Tracker.cs`, `src/WindowInfo.Windows.cs` | Qué app y ventana está al frente |
 | `src/Session.cs`, `src/Pomodoro.cs` | Sesiones: pausa, ausencia y cierre; bloques y descansos |
-| `src/Pill.cs`, `src/Canvas.cs` | La píldora y su panel, y cómo se dibujan |
+| `src/Pill.cs`, `src/Pill.Windows.cs`, `src/Canvas.Windows.cs` | La píldora y su panel, y cómo se dibujan |
 | `src/Store.cs` | Base de datos, y las columnas nuevas al actualizar |
 | `src/Update.cs` | Buscar, comprobar y descargar versiones nuevas |
 | `src/Cloud.cs` | Cuenta y conexión con Supabase |
 | `src/CloudStore.cs` | Qué se sube, y cómo se une lo que llega |
+| `src/ClaudeUsage.cs`, `src/AgentUsage.cs` | Tokens de Claude Code y de Codex, y sus límites |
 | `src/Progress.cs` | Reglas de XP, niveles, ligas, retos y logros |
 | `src/Summary.cs` | Los datos que recibe la ventana |
-| `src/AppWindow.cs`, `src/Host.cs` | Servidor local de la ventana, y la ventana misma |
+| `src/AppWindow.cs`, `src/Host.Windows.cs` | Servidor local de la ventana, y la ventana misma |
 | `src/ventana.html` | Toda la interfaz de la ventana: estilos, marcado y código |
 | `src/Report.cs`, `src/report.html` | Reporte del mes |
+| `src/*.Windows.cs` | Lo que solo existe en Windows |
+| `linux/` | Lo mismo para Linux, con GTK, Cairo y X11. El resto de `src/` es común |
 | `tests/Program.cs` | Las pruebas, sin librerías: cada una es un `Test("nombre", …)` |
 
 Un dato nuevo en la ventana suele pasar por `Store.cs` (guardarlo), `Summary.cs` (enviarlo), `ventana.html` (mostrarlo) y `AppWindow.cs` (recibir los cambios).
+
+### Linux
+
+Se compila desde Windows o Linux y no necesita .NET instalado donde se use:
+
+```
+dotnet publish linux -c Release --self-contained -o publish/linux
+```
+
+Copia la carpeta al equipo con Linux, y allí: `chmod +x rastro && ./rastro`. Necesita `libwebkit2gtk-4.1-0` y `libxss1`. Las opciones son las mismas que en Windows.
+
+Las pruebas con las piezas de Linux: `dotnet publish tests -p:Linux=true --self-contained -o publish/pruebas` y ejecutar `Tests` en Linux.
 
 ### Opciones de `Rastro.exe`
 | Opción | Efecto |
@@ -178,12 +210,16 @@ Las versiones siguen `MAYOR.MENOR.PARCHE`: parche para arreglos y menor para fun
 
        .\instalador\crear.ps1
 
-3. Súbelos con la [CLI de GitHub](https://cli.github.com):
+3. Crea el `.deb` y la AppImage, con WSL y sin instalar nada en él. También pasa las pruebas en Linux y firma cada uno. Con `-Distro` se elige otra distribución.
+
+       .\instalador\crear-linux.ps1
+
+4. Súbelos con la [CLI de GitHub](https://cli.github.com):
 
        git push
-       gh release create v<versión> dist\Rastro-<versión>-instalador.exe dist\version.json --title "Rastro <versión>" --generate-notes
+       gh release create v<versión> dist\Rastro-<versión>-instalador.exe dist\version.json dist\rastro_<versión>_amd64.deb dist\version-deb.json dist\Rastro-x86_64.AppImage dist\version-appimage.json --title "Rastro <versión>" --generate-notes
 
-Sube siempre los dos archivos: sin `version.json`, los Rastro instalados no se enteran de la versión nueva.
+Sube siempre los seis archivos: sin su `version*.json`, los Rastro instalados con ese paquete no se enteran de la versión nueva.
 
 Guarda una copia de `firma.key` en un lugar seguro y no la subas a ningún repositorio. Si se pierde, las copias instaladas dejan de aceptar actualizaciones y hay que instalar a mano una versión con otra clave.
 
