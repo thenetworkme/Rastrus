@@ -238,10 +238,10 @@ static class AppWindow
                 lock (gate) store.Set(path, body);
                 return 200;
             // Lo que no toca la sesión en curso se guarda directamente.
-            case "postadd" when body.Length <= MaxPost + 40 && body.Split('|', 2) is [var photo, var post] && (photo.Length == 0 || IsPhoto(photo)) && (photo.Length > 0 || post.Trim().Length > 0):
+            case "postadd" when body.Length <= MaxPost + MaxNames && body.Split('|', 2) is [var photo, var post] && (photo.Length == 0 || Store.ArePhotos(photo)) && (photo.Length > 0 || post.Trim().Length > 0):
                 lock (gate) store.AddPost(Program.Now, post.Trim(), photo);
                 return 200;
-            case "posttext" or "postimage" or "postlike" or "posthide" or "comment" when body.Length <= MaxPost + 40 && body.Split('|', 2) is [var target, var value]:
+            case "posttext" or "postimage" or "postlike" or "posthide" or "comment" when body.Length <= MaxPost + MaxNames && body.Split('|', 2) is [var target, var value]:
                 lock (gate) return ChangePost(path, target, value.Trim());
             case "commentdel" when long.TryParse(body, out long comment):
                 lock (gate) if (store.Post(comment) is { Parent: not 0 }) store.DeletePost(comment);
@@ -343,7 +343,7 @@ static class AppWindow
 
     // --- Feed: las fotos se guardan reducidas en la carpeta "fotos" ---
 
-    const int MaxPost = 4000, MaxPhoto = 8 << 20;
+    const int MaxPost = 4000, MaxPhoto = 8 << 20, MaxNames = 40 * Store.MaxPhotos;
 
     static bool IsPhoto(string name) => Store.IsPhoto(name);
     static string PhotoFile(string name) => Path.Combine(dir, "fotos", name + ".jpg");
@@ -358,12 +358,12 @@ static class AppWindow
         switch (what)
         {
             case "posttext":
-                if (value.Length == 0 && post is { Session: 0, Image: "" }) return 400; // quedaría vacía
+                if (value.Length == 0 && post is { Session: 0, Photos: [] }) return 400; // quedaría vacía
                 store.SetPostText(id, value);
                 break;
-            case "postimage" when value.Length == 0 || IsPhoto(value):
+            case "postimage" when value.Length == 0 ? post.Session != 0 || post.Text.Length > 0 : Store.ArePhotos(value):
                 store.SetPostImage(id, value);
-                if (post.Image != value) DeletePhoto(post.Image);
+                foreach (string gone in post.Photos.Except(value.Split(','))) DeletePhoto(gone);
                 break;
             case "postlike": store.SetPostLiked(id, value == "1"); break;
             case "posthide": store.SetPostHidden(id, value == "1"); break;
@@ -378,7 +378,7 @@ static class AppWindow
     {
         foreach (var p in store.Posts().Where(p => p is { Hidden: true, Session: 0 }))
         {
-            DeletePhoto(p.Image);
+            foreach (string photo in p.Photos) DeletePhoto(photo);
             store.DeletePost(p.Id);
         }
     }

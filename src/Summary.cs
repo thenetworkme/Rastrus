@@ -175,7 +175,9 @@ public static class Summary
                 w.WriteNumber("session", p.Session);
                 w.WriteNumber("at", p.At);
                 w.WriteString("text", p.Text);
-                w.WriteString("image", p.Image);
+                w.WriteStartArray("images");
+                foreach (string photo in p.Photos) w.WriteStringValue(photo);
+                w.WriteEndArray();
                 w.WriteBoolean("liked", p.Liked);
                 w.WriteBoolean("hidden", p.Hidden);
                 w.WriteStartArray("comments");

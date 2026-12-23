@@ -20,6 +20,7 @@ public sealed unsafe partial class Store
         ("post", ["id", "session_id", "at_utc", "text", "image", "liked", "hidden", "deleted"]),
         ("comment", ["id", "post_id", "at_utc", "text", "deleted"]),
         ("money", ["id", "day", "cents", "source", "note", "created_utc", "deleted"]),
+        ("album", ["id", "images", "deleted"]), // las publicaciones con varias fotos. Aparte de post: las versiones que no la conocen no pueden estropearla
     ];
 
     static readonly string[] CloudSettings = ["name", "bio", "instagram", "linkedin", "github", "web", "photo", "banner", "goal"];
@@ -27,6 +28,8 @@ public sealed unsafe partial class Store
     static string[] Fields(string kind) => CloudTables.First(t => t.Kind == kind).Fields;
     static string Hash(string body) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(body)));
     public static bool IsPhoto(string name) => name.Length == 32 && name.All(char.IsAsciiHexDigitLower);
+    public const int MaxPhotos = 10;
+    public static bool ArePhotos(string names) => names.Split(',') is { Length: <= MaxPhotos } all && all.All(IsPhoto) && all.Distinct().Count() == all.Length;
 
     static string Json(string kind, Action<Utf8JsonWriter, int> value)
     {
@@ -65,6 +68,7 @@ public sealed unsafe partial class Store
         "setting" => Body(kind, uid, "", true),
         "task" => Body(kind, uid, "", 0, null, "", true),
         "post" => Body(kind, uid, null, 0, "", "", false, false, true),
+        "album" => Body(kind, uid, "", true),
         "money" => Body(kind, uid, 0, 0, "", "", 0, true),
         _ => Body(kind, uid, null, 0, "", true),
     };
@@ -112,6 +116,7 @@ public sealed unsafe partial class Store
             if (Uid("post", p.Id, session) is not { } uid) continue;
             posts[p.Id] = uid;
             all["post"][uid] = Body("post", uid, session, p.At, p.Text, p.Image, p.Liked, p.Hidden, false);
+            if (p.Album.Length > 0 && Uid("album", p.Id, uid) is { } album) all["album"][album] = Body("album", album, p.Album, false);
         }
         foreach (var c in rows.Where(p => p.Parent != 0))
             if (posts.TryGetValue(c.Parent, out var post) && Uid("comment", c.Id) is { } uid) all["comment"][uid] = Body("comment", uid, post, c.At, c.Text, false);
@@ -163,7 +168,8 @@ public sealed unsafe partial class Store
                     if (hash == null || hash == "" && named) { if (deleted) continue; } // proyecto o ajuste que ambos tenían de antes: vale el de la nube
                     else if (!local[kind].TryGetValue(uid, out var mine) || Hash(mine) != hash)
                     {
-                        if (kind == "post" && mine != null) Unlink("image", Images(mine)); // otro PC pudo borrar la foto que aquí se conserva
+                        if (kind is "post" or "album" && mine != null)
+                            foreach (string p in Images(kind, mine)) Unlink("image", p); // otro PC pudo borrar la foto que aquí se conserva
                         continue;
                     }
                     if (Apply(kind, uid, deleted, row, unused)) applied.Add((kind, uid));
@@ -177,10 +183,10 @@ public sealed unsafe partial class Store
         return [.. unused.Where(p => IsPhoto(p) && !used.Contains(p))];
     }
 
-    static string Images(string post)
+    static string[] Images(string kind, string body)
     {
-        using var doc = JsonDocument.Parse(post);
-        return doc.RootElement.GetProperty("image").GetString()!;
+        using var doc = JsonDocument.Parse(body);
+        return doc.RootElement.GetProperty(kind == "post" ? "image" : "images").GetString()!.Split(',');
     }
 
     /// <summary>Escribe una fila de la nube en la base local. Devuelve false si no queda nada que seguir.</summary>
@@ -227,7 +233,7 @@ public sealed unsafe partial class Store
                 Run("UPDATE task SET text=?,done_utc=?,session_id=?,project=? WHERE id=?", Str("text"), Num("done_utc"), Linked("session", row.GetProperty("session_id").GetString()), Str("project"), id);
                 break;
             case "post":
-                if (Post(id) is { } before && (deleted || before.Image != Photo("image"))) unused.Add(before.Image);
+                if (Post(id) is { } before && (deleted || before.Image != Photo("image"))) unused.AddRange(before.Photos); // CloudMerge deja las que sigan en uso
                 if (deleted) { DeletePost(id); return false; }
                 long session = Linked("session", row.GetProperty("session_id").GetString());
                 if (session == 0 && row.GetProperty("session_id").ValueKind != JsonValueKind.Null) return false;
@@ -241,6 +247,15 @@ public sealed unsafe partial class Store
                 if (parent == 0) return false; // su publicación se borró
                 if (id == 0) id = AddPost(Num("at_utc"), "", parent: parent);
                 Run("UPDATE post SET parent=?,at_utc=?,text=? WHERE id=?", parent, Num("at_utc"), Str("text"), id);
+                break;
+            case "album":
+                long owner = Linked("post", uid);
+                if (Post(owner) is not { } held) return false; // su publicación se borró
+                unused.AddRange(held.Photos);
+                string images = deleted || !ArePhotos(Str("images")) ? "" : Str("images");
+                Run("UPDATE post SET album=? WHERE id=?", images, owner);
+                if (deleted) return false;
+                id = owner;
                 break;
             case "money":
                 if (deleted) { DeleteMoney(id); return false; }
@@ -281,7 +296,7 @@ public sealed unsafe partial class Store
     public HashSet<string> CloudImages()
     {
         var r = new HashSet<string>();
-        Query("SELECT image FROM post WHERE image<>'' AND NOT (hidden=1 AND session_id=0) UNION SELECT value FROM setting WHERE key IN ('photo','banner') AND value<>''", s => r.Add(Text(s, 0)));
+        Query("SELECT image FROM post WHERE image<>'' AND NOT (hidden=1 AND session_id=0) UNION SELECT album FROM post WHERE album<>'' AND NOT (hidden=1 AND session_id=0) UNION SELECT value FROM setting WHERE key IN ('photo','banner') AND value<>''", s => r.UnionWith(Text(s, 0).Split(',')));
         r.RemoveWhere(p => !IsPhoto(p));
         return r;
     }

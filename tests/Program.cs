@@ -573,7 +573,7 @@ string Sent(FakeCloud f) => string.Join("", f.Tables.Values.SelectMany(t => t.Va
 string View(Store s) => string.Join(";", s.Sessions(0).Select(x => $"{x.Project}{x.Start - T}[{string.Join(",", x.Parts.Select(p => p.end - p.start))}]"))
     + "|" + string.Join(";", s.Tasks(0, 0).Select(t => $"{t.Text}:{t.Project}:{t.Done}").Order())
     + "|" + string.Join(";", s.Projects().Select(p => $"{p.name}:{s.Goals()[p.id]}").Order())
-    + "|" + string.Join(";", s.Posts().Where(p => p.Parent == 0).Select(p => $"{p.Text}:{(p.Session == 0 ? "" : s.Sessions(0).Single(x => x.Id == p.Session).Project)}:{p.Image}:{p.Liked}({string.Join(",", s.Posts().Where(c => c.Parent == p.Id).Select(c => c.Text))})").Order())
+    + "|" + string.Join(";", s.Posts().Where(p => p.Parent == 0).Select(p => $"{p.Text}:{(p.Session == 0 ? "" : s.Sessions(0).Single(x => x.Id == p.Session).Project)}:{string.Join("+", p.Photos)}:{p.Liked}({string.Join(",", s.Posts().Where(c => c.Parent == p.Id).Select(c => c.Text))})").Order())
     + "|" + s.Get("bio") + s.Get("goal") + string.Join(";", s.MoneyRows().Select(m => $"{m.Day}:{m.Cents}:{m.Source}:{m.Note}").Order());
 
 Test("ganancias: montos, orígenes y lo que se rechaza", () =>
@@ -591,6 +591,28 @@ Test("nube: las ganancias van y vuelven, y borrarlas no deja rastro", () =>
     var f = new FakeCloud(); var (c1, a, _) = Pc(f, "m1"); var (c2, b, _) = Pc(f, "m2"); a.AddMoney(new(0, 20261221, 12850, "Cripto", "nota ñ"), T); b.AddMoney(new(0, 20261220, -3500, "Polymarket", ""), T + 1);
     Enter(c1, c2); c1.Sync(); Eq(View(a), View(b)); Eq(2, a.MoneyRows().Count); int before = f.Log.Count(l => l.StartsWith("POST rest")); c1.Sync(); c2.Sync(); Eq(before, f.Log.Count(l => l.StartsWith("POST rest")));
     b.DeleteMoney(b.MoneyRows().Single(m => m.Source == "Cripto").Id); c2.Sync(); c1.Sync(); Eq(View(a), View(b)); Eq(-3500L, a.MoneyRows().Single().Cents); Eq(false, Sent(f).Contains("nota")); a.Dispose(); b.Dispose();
+});
+Test("feed: varias fotos en una publicación", () =>
+{
+    string A = new('a', 32), B = new('b', 32), C = new('c', 32); string P(PostRow? p) => string.Join(",", p!.Photos.Select(x => x[0])); using var s = new Store(Path.Combine(dir, "fotos.db"));
+    Eq(true, Store.ArePhotos(A)); Eq(true, Store.ArePhotos($"{A},{B}")); foreach (string bad in new[] { "", $"{A},", $"{A},{A}", $"{A},../x", string.Join(",", "0123456789a".Select(c => new string(c, 32))) }) Eq(false, Store.ArePhotos(bad));
+    long p = s.AddPost(T, "x", $"{A},{B}"); Eq(A, s.Post(p)!.Image); Eq("a,b", P(s.Post(p))); s.SetPostImage(p, $"{B},{A},{C}"); Eq("b,a,c", P(s.Post(p))); s.SetPostImage(p, C); Eq("c", P(s.Post(p))); Eq("", s.Post(p)!.Album); s.SetPostImage(p, ""); Eq("", P(s.Post(p)));
+    Eq("c,a,b", P(new(1, 0, 0, 0, "", C, false, false, $"{A},{B}"))); Eq("a,b", P(new(1, 0, 0, 0, "", "", false, false, $"{A},{B}"))); // una versión anterior cambió o quitó la primera
+});
+Test("nube: varias fotos van y vuelven, y las que se quitan se borran", () =>
+{
+    var f = new FakeCloud(); var (c1, a, d1) = Pc(f, "f1"); var (c2, b, d2) = Pc(f, "f2"); string x = Photo(d1, 'a'), y = Photo(d1, 'b'), z = Photo(d1, 'c'); long p = a.AddPost(T, "viaje", $"{x},{y},{z}"), solo = a.AddPost(T + 1, "una", Photo(d1, 'd'));
+    Enter(c1, c2); Eq(View(a), View(b)); Eq(3, b.Posts().Single(q => q.Text == "viaje").Photos.Length); foreach (string n in new[] { x, y, z }) Eq(true, Has(d2, n)); Eq(4, f.Photos.Count); Eq(1, f.Tables["album"].Count); int n0 = f.Log.Count(l => l.StartsWith("POST rest")); c1.Sync(); c2.Sync(); Eq(n0, f.Log.Count(l => l.StartsWith("POST rest")));
+    long pb = b.Posts().Single(q => q.Text == "viaje").Id; b.SetPostImage(pb, $"{y},{z}"); File.Delete(Path.Combine(d2, "fotos", x + ".jpg")); c2.Sync(); c1.Sync(); Eq(View(a), View(b)); Eq(false, Has(d1, x)); Eq(true, Has(d1, y) && Has(d1, z)); Eq(3, f.Photos.Count); // quitar la primera
+    a.SetPostImage(p, z); File.Delete(Path.Combine(d1, "fotos", y + ".jpg")); c1.Sync(); c2.Sync(); Eq(View(a), View(b)); Eq(z, string.Join(",", b.Post(pb)!.Photos)); Eq(false, Has(d2, y)); Eq(true, Has(d2, z)); // vuelve a haber una
+    string w = Photo(d2, 'e'); b.SetPostImage(pb, $"{z},{w}"); c2.Sync(); c1.Sync(); Eq(View(a), View(b)); Eq(true, Has(d1, w)); a.SetPostHidden(p, true); c1.Sync(); c2.Sync(); Eq(1, b.Posts().Count); Eq(1, f.Photos.Count); Eq(false, Has(d2, w) || Has(d2, z)); Eq(false, Sent(f).Contains(w));
+    var (c3, e, d3) = Pc(f, "f3"); Enter(c3); Eq("una", e.Posts().Single().Text); foreach (var s in new[] { a, b, e }) s.Dispose();
+});
+Test("nube: una versión anterior no pierde las fotos de más", () =>
+{
+    var f = new FakeCloud(); var (c1, a, d1) = Pc(f, "g1"); string x = Photo(d1, 'a'), y = Photo(d1, 'b'); long p = a.AddPost(T, "v", $"{x},{y}"); Enter(c1);
+    var row = f.Tables["post"].Values.Single(); row["text"] = "desde la 0.4.3"; row["rev"] = 9000L; c1.Sync(); Eq("desde la 0.4.3", a.Post(p)!.Text); Eq(2, a.Post(p)!.Photos.Length); Eq(true, Has(d1, x) && Has(d1, y)); Eq(2, f.Photos.Count);
+    row = f.Tables["post"].Values.Single(); row["image"] = ""; row["rev"] = 9001L; c1.Sync(); Eq(2, a.Post(p)!.Photos.Length); Eq(true, Has(d1, x) && Has(d1, y)); a.Dispose();
 });
 Test("teléfono: programa la vuelta, la cancela si te saltas el descanso y no repite", () =>
 {

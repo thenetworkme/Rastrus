@@ -4,7 +4,13 @@ namespace Rastro;
 public sealed record TaskRow(long Id, string Text, long Done, string Project);
 
 /// <summary>Publicación del feed. Session: la sesión que acompaña, o 0 si es libre. Parent: la publicación que comenta, o 0.</summary>
-public sealed record PostRow(long Id, long Session, long Parent, long At, string Text, string Image, bool Liked, bool Hidden);
+/// <summary>Image: la primera foto. Album: todas, separadas por comas, solo si hay más de una.</summary>
+public sealed record PostRow(long Id, long Session, long Parent, long At, string Text, string Image, bool Liked, bool Hidden, string Album = "")
+{
+    /// <summary>Una versión anterior de Rastro, que solo conoce Image, pudo cambiarla sin tocar Album.</summary>
+    public string[] Photos => Album.Length == 0 ? Image.Length == 0 ? [] : [Image]
+        : Album.Split(',') is var all && (Image.Length == 0 || all.Contains(Image)) ? all : [Image, .. all];
+}
 
 public sealed record SessionRow(long Id, string Project, long Start, SessionState State, List<(long start, long end)> Parts);
 
@@ -38,6 +44,7 @@ public sealed unsafe partial class Store : ISink, ISessionSink, IDisposable
         Run("CREATE TABLE IF NOT EXISTS token_file(path TEXT PRIMARY KEY, offset INTEGER NOT NULL) WITHOUT ROWID");
         Run("CREATE TABLE IF NOT EXISTS setting(key TEXT PRIMARY KEY, value TEXT NOT NULL) WITHOUT ROWID");
         Run("CREATE TABLE IF NOT EXISTS post(id INTEGER PRIMARY KEY, session_id INTEGER NOT NULL DEFAULT 0, parent INTEGER NOT NULL DEFAULT 0, at_utc INTEGER NOT NULL, text TEXT NOT NULL DEFAULT '', image TEXT NOT NULL DEFAULT '', liked INTEGER NOT NULL DEFAULT 0, hidden INTEGER NOT NULL DEFAULT 0)");
+        Column("post", "album", "TEXT NOT NULL DEFAULT ''");
         Run("CREATE TABLE IF NOT EXISTS cloud(kind TEXT NOT NULL, uid TEXT NOT NULL, id INTEGER NOT NULL, hash TEXT NOT NULL, PRIMARY KEY(kind,uid)) WITHOUT ROWID"); // ver CloudStore.cs
         Run("CREATE TABLE IF NOT EXISTS work_commit(hash TEXT PRIMARY KEY, repo TEXT NOT NULL, at_utc INTEGER NOT NULL, subject TEXT NOT NULL, added INTEGER NOT NULL, removed INTEGER NOT NULL) WITHOUT ROWID"); // no se sincroniza
         Run("CREATE TABLE IF NOT EXISTS money(id INTEGER PRIMARY KEY, day INTEGER NOT NULL, cents INTEGER NOT NULL, source TEXT NOT NULL, note TEXT NOT NULL DEFAULT '', created_utc INTEGER NOT NULL)");
@@ -350,9 +357,12 @@ public sealed unsafe partial class Store : ISink, ISessionSink, IDisposable
 
     public long AddPost(long at, string text, string image = "", long parent = 0)
     {
-        Run("INSERT INTO post(parent,at_utc,text,image) VALUES(?,?,?,?)", parent, at, text, image);
+        Run("INSERT INTO post(parent,at_utc,text,image,album) VALUES(?,?,?,?,?)", parent, at, text, First(image), Rest(image));
         return Native.sqlite3_last_insert_rowid(db);
     }
+
+    static string First(string photos) => photos.Split(',')[0];
+    static string Rest(string photos) => photos.Contains(',') ? photos : "";
 
     /// <summary>La publicación de una sesión, creada la primera vez que hace falta.</summary>
     public long SessionPost(long session, long now)
@@ -367,7 +377,8 @@ public sealed unsafe partial class Store : ISink, ISessionSink, IDisposable
     public PostRow? Post(long id) => Posts("id=?", id).FirstOrDefault();
     public List<PostRow> Posts() => Posts("1");
     public void SetPostText(long id, string text) => Run("UPDATE post SET text=? WHERE id=?", text, id);
-    public void SetPostImage(long id, string image) => Run("UPDATE post SET image=? WHERE id=?", image, id);
+    /// <summary>Una o varias, separadas por comas; vacío: ninguna.</summary>
+    public void SetPostImage(long id, string photos) => Run("UPDATE post SET image=?,album=? WHERE id=?", First(photos), Rest(photos), id);
     public void SetPostLiked(long id, bool on) => Run("UPDATE post SET liked=? WHERE id=?", on ? 1 : 0, id);
     public void SetPostHidden(long id, bool on) => Run("UPDATE post SET hidden=? WHERE id=?", on ? 1 : 0, id);
     public void DeletePost(long id) => Run("DELETE FROM post WHERE id=? OR parent=?", id, id);
@@ -375,8 +386,8 @@ public sealed unsafe partial class Store : ISink, ISessionSink, IDisposable
     List<PostRow> Posts(string where, params object[] args)
     {
         var r = new List<PostRow>();
-        Query($"SELECT id,session_id,parent,at_utc,text,image,liked,hidden FROM post WHERE {where} ORDER BY at_utc,id",
-            s => r.Add(new(Int(s, 0), Int(s, 1), Int(s, 2), Int(s, 3), Text(s, 4), Text(s, 5), Int(s, 6) != 0, Int(s, 7) != 0)), args);
+        Query($"SELECT id,session_id,parent,at_utc,text,image,liked,hidden,album FROM post WHERE {where} ORDER BY at_utc,id",
+            s => r.Add(new(Int(s, 0), Int(s, 1), Int(s, 2), Int(s, 3), Text(s, 4), Text(s, 5), Int(s, 6) != 0, Int(s, 7) != 0, Text(s, 8))), args);
         return r;
     }
 

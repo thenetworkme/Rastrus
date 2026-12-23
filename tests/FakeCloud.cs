@@ -65,6 +65,7 @@ sealed class FakeCloud : HttpMessageHandler
             foreach (var row in JsonNode.Parse(body)!.AsArray())
             {
                 var o = row!.DeepClone().AsObject();
+                if (path.EndsWith("/post") && o["image"]!.ToString() is { Length: not (0 or 32) }) return Reply(400, """{"code":"23514"}"""); // la tabla solo admite una
                 o["rev"] = ++rev;
                 rows[o["id"]!.ToString()] = o;
             }
