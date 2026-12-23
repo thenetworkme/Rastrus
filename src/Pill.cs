@@ -96,6 +96,34 @@ sealed partial class Pill
         Update();
     }
 
+    bool notice; // cambió la fase del pomodoro y aún no se ha atendido
+
+    /// <summary>El aviso del pomodoro ocupa la píldora y no se esconde hasta que se toque.</summary>
+    public void SetNotice(bool value)
+    {
+        if (notice == value) return;
+        notice = value;
+        if (value && !typing) open = false; // a medio escribir no se interrumpe: se ve al cerrar el panel
+        hover = -1;
+        Reveal();
+    }
+
+    void DrawNotice(long left)
+    {
+        const float W = 340, Tall = 64;
+        float s = Scale;
+        hits.Clear();
+        hits.Add((0, 0, W, Tall, "ok", ""));
+        using var c = new Canvas((int)MathF.Ceiling(W * s), (int)MathF.Ceiling(Tall * s));
+        c.Round(.5f, .5f, W * s - 1, Tall * s - 1, Tall * s / 2, pomodoro.Break ? Green : Live, Border);
+        string title = !pomodoro.Break ? "A trabajar" : pomodoro.Round == Pomodoro.Rounds ? "Descanso largo" : "Hora de descansar";
+        c.Text(title, 26 * s, 11 * s, 180 * s, 24 * s, 18 * s, Dark, 0, true);
+        c.Text(hover == 0 ? "Clic para cerrar" : pomodoro.Break ? $"Bloque {pomodoro.Round} de {Pomodoro.Rounds} completado" : $"Bloque {pomodoro.Round} de {Pomodoro.Rounds}", 26 * s, 34 * s, 190 * s, 20 * s, 13.5f * s, 0xCC161717);
+        c.Digits(Countdown(left), 222 * s, 0, Tall * s, 34 * s, Dark);
+        var (x, y) = Place();
+        c.Present(hwnd, x - (int)(W * s / 2), Top(y, s));
+    }
+
     bool Mini => hidden && slide >= 1;
 
     /// <summary>Muestra la píldora; se vuelve a esconder tras un rato sin el mouse encima.</summary>
@@ -153,7 +181,7 @@ sealed partial class Pill
 
     void Conceal()
     {
-        if (typing || pinned) return;
+        if (typing || pinned || notice) return;
         if (visible && MouseInside()) return; // se vuelve a mirar en 6 s
         StopTimer(Hide);
         hidden = true;
@@ -284,6 +312,7 @@ sealed partial class Pill
         if (Mini) { DrawMini(); return; }
         if (!session.Active) { DrawIdle(); return; }
         long now = Program.Now, ms = session.Elapsed(now), sec = ms / 1000, left = pomodoro.On ? pomodoro.Left(session, now) : 0;
+        if (notice && !open && pomodoro.On) { DrawNotice(left); return; }
         float s = Scale;
         bool on = session.State == SessionState.Running;
         const float Left = 12, Inner = Wide - 24, Pad = 28, Gap = 10; // tarjetas: borde, ancho, margen del texto

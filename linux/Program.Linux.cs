@@ -11,6 +11,7 @@ static unsafe partial class Program
         if (id == MainTimer) OnTick();
         else if (id == RecheckTimer) { StopTimer(RecheckTimer); Refresh(); }
         else if (id == PomodoroTimer) SyncPomodoro();
+        else if (id == AlarmTimer) Alarm();
     });
     static readonly List<IDisposable> signals = [];
     static nint sessionBus;

@@ -5,7 +5,7 @@ enum Command { None, Open, Session, Report, Pause, Autostart, Folder, Exit, Upda
 /// <summary>Lo común a todos los sistemas. Lo propio de cada uno está en Program.Windows.cs y en linux/Program.Linux.cs.</summary>
 static partial class Program
 {
-    const int MainTimer = 1, RecheckTimer = 2, PomodoroTimer = 3;
+    const int MainTimer = 1, RecheckTimer = 2, PomodoroTimer = 3, AlarmTimer = 4;
     public const int MaxTask = 120, MaxProject = 40;
 
     static string dir = "";
@@ -192,9 +192,10 @@ static partial class Program
         if (pomodoro.Tick(session, Now))
         {
             var (title, text) = pomodoro.Notice(Now);
-            Ring(Chime.Wav(pomodoro.Break));
+            rings = 0;
+            Alarm();
             Notify(title, text);
-            pill?.Reveal();
+            pill?.SetNotice(true);
             if (session.State == SessionState.Running) SyncSession(); // terminó el descanso, pero quizá no hay nadie
         }
         if (pomodoro.On && (pomodoro.Break || session.State == SessionState.Running))
@@ -209,14 +210,35 @@ static partial class Program
         store.Set("pomodoro_now", pomodoro.On ? $"{phase},{pomodoro.Left(session, Now)},{Now}" : "");
     }
 
+    static int rings;
+
+    /// <summary>Repite la campana hasta 3 veces, por si no se oyó, mientras el aviso de la píldora siga sin atender.
+    /// El de volver al trabajo se quita solo cuando ya estás de vuelta; el del descanso se queda hasta que lo toques.</summary>
+    static void Alarm()
+    {
+        if (!pomodoro.On) { Quiet(); return; }
+        if (rings++ < 3) Ring(Chime.Wav(pomodoro.Break));
+        else if (pomodoro.Break) { StopTimer(AlarmTimer); return; }
+        else if (session.State == SessionState.Running) { Quiet(); return; }
+        Timer(AlarmTimer, 10_000);
+    }
+
+    static void Quiet()
+    {
+        StopTimer(AlarmTimer);
+        pill?.SetNotice(false);
+    }
+
     static string shared = "";
 
     /// <summary>Orden de la píldora, el menú o la ventana. 1: hecho; 2: sesión demasiado corta, descartada; 3: ya hay un proyecto con ese nombre.</summary>
     static int Act(string command, string arg)
     {
         int result = 1;
+        Quiet(); // cualquier orden da por visto el aviso
         switch (command)
         {
+            case "ok": break;
             case "start":
                 if (session.Active) break;
                 if (Cloud.Needed(store)) { Do(Command.Open); return 1; } // la ventana pide la cuenta

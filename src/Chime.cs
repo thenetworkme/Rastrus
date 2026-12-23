@@ -9,11 +9,11 @@ public static class Chime
     public static byte[] Wav(bool rest)
     {
         double[] notes = rest ? [783.99, 659.26, 523.25] : [523.25, 659.26, 783.99, 1046.50];
-        double gap = rest ? .34 : .17, ring = 1.9;
-        var mix = new double[(int)(Rate * (gap * (notes.Length - 1) + ring))];
+        double gap = rest ? .34 : .17, ring = 1.9, wake = .6; // silencio inicial: unos auriculares Bluetooth dormidos se comen el principio
+        var mix = new double[(int)(Rate * (wake + gap * (notes.Length - 1) + ring))];
         for (int n = 0; n < notes.Length; n++)
         {
-            int at = (int)(Rate * gap * n);
+            int at = (int)(Rate * (wake + gap * n));
             for (int i = 0; i < (int)(Rate * ring); i++)
             {
                 double t = (double)i / Rate, w = 2 * Math.PI * notes[n] * t;

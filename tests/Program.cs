@@ -377,7 +377,7 @@ Test("pomodoro: qué dice al cambiar de fase, y cómo suena", () =>
     foreach (bool rest in new[] { true, false })
     {
         var w = Chime.Wav(rest); Eq(w.Length - 8, BitConverter.ToInt32(w, 4)); Eq(w.Length - 44, BitConverter.ToInt32(w, 40)); int Peak(int from, int to) => Enumerable.Range(from, to - from).Max(i => Math.Abs((int)BitConverter.ToInt16(w, 44 + i * 2)));
-        int all = (w.Length - 44) / 2; Eq(true, Peak(0, all) is > 19_000 and < 20_000); Eq(true, Peak(all - 20, all) < 50); // se oye, no satura y no acaba en seco
+        int all = (w.Length - 44) / 2; Eq(true, Peak(0, all) is > 19_000 and < 20_000); Eq(true, Peak(all - 20, all) < 50); Eq(0, Peak(0, 26_000)); // se oye, no satura y no acaba en seco
     }
     Eq(false, Chime.Wav(true).AsSpan().SequenceEqual(Chime.Wav(false)));
 });

@@ -151,6 +151,7 @@ static unsafe partial class Program
                 case Native.WM_TIMER when w == MainTimer: OnTick(); return 0;
                 case Native.WM_TIMER when w == RecheckTimer: StopTimer(RecheckTimer); Refresh(); return 0;
                 case Native.WM_TIMER when w == PomodoroTimer: SyncPomodoro(); return 0;
+                case Native.WM_TIMER when w == AlarmTimer: Alarm(); return 0;
                 case Native.WM_WTSSESSION_CHANGE:
                     if (w is 7 or 2 or 4) { tracker.SetHold(Hold.Locked, true, Now); SyncSession(); } // bloqueo o desconexión
                     else if (w == 8) { tracker.SetHold(Hold.Locked, false, Now); Refresh(); }
