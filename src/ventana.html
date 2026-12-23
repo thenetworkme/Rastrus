@@ -125,6 +125,10 @@ dialog { border: 1px solid var(--line); border-radius: 20px; background: light-d
 .feed { display: grid; grid-template-columns: minmax(0, 1fr) 270px; gap: 34px; align-items: start; }
 .bar { position: sticky; top: 0; z-index: 3; margin: -28px -36px 24px; padding: 12px 36px; border-bottom: 1px solid var(--line); background: light-dark(rgba(244,244,242,.9), rgba(22,23,23,.9)); backdrop-filter: blur(20px); display: flex; align-items: center; gap: 4px; overflow-x: auto; scrollbar-width: none; } .native .bar { background: light-dark(rgba(243,243,243,.86), rgba(32,32,32,.86)); }
 .bar button { height: 36px; padding: 0 14px; border-radius: 99px; color: var(--ink2); white-space: nowrap; flex: none; display: flex; align-items: center; gap: 8px; } .bar button:hover { color: var(--ink); } .bar button[aria-pressed=true] { background: var(--raise); color: var(--ink); } .bar hr { width: 1px; height: 18px; border: 0; background: var(--line); margin: 0 8px; flex: none; } .bar .dot { margin-left: 6px; color: var(--ink); font-variant-numeric: tabular-nums; }
+#bar { flex: 1; min-width: 0; display: flex; align-items: center; gap: 4px; overflow-x: auto; scrollbar-width: none; } #find { flex: none; width: 190px; height: 36px; margin-left: 12px; padding: 0 5px 0 12px; border-radius: 99px; background: light-dark(rgba(0,0,0,.055), rgba(255,255,255,.075)); color: var(--ink2); display: flex; align-items: center; gap: 8px; cursor: text; transition: width .25s cubic-bezier(.2,.8,.2,1); } #find:focus-within, #find.on { width: 270px; color: var(--ink); } #find:focus-within { box-shadow: 0 0 0 1.500px var(--live); } #find .ico { flex: none; width: 17px; height: 17px; } #find input { flex: 1; min-width: 0; border: 0; padding: 0; background: none; outline: 0; color: var(--ink); } #find input::placeholder { color: var(--ink2); } #find input::-webkit-search-cancel-button { display: none; } #find button { width: 26px; height: 26px; padding: 0; flex: none; display: grid; place-items: center; } #find:not(.on) button { visibility: hidden; }
+.tag { color: light-dark(#1769c4, #7cb8ff); cursor: pointer; border-radius: 4px; } .tag:hover { text-decoration: underline; text-underline-offset: 3px; } mark { background: light-dark(#ffe28a, rgba(255,209,84,.32)); color: inherit; border-radius: 3px; }
+#found { margin: 2px 0 28px; } #found h1 { margin: 0; font-size: 38px; font-weight: 500; letter-spacing: -.045em; line-height: 1.15; overflow-wrap: anywhere; } #found p { margin: 6px 0 0; color: var(--ink2); } .searching #news, .searching #cardnews, .searching #startbox, .searching #compose { display: none; }
+#tags .tag { display: flex; justify-content: space-between; gap: 12px; padding: 5px 0; color: var(--ink); } #tags .tag span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } #tags .tag[aria-current] span { color: light-dark(#1769c4, #7cb8ff); }
 .dot::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: #3dd17a; flex: none; } .dot.off::before { background: var(--ink3); }
 .av { width: 44px; height: 44px; border-radius: 50%; flex: none; object-fit: cover; background: var(--ink); color: var(--page); display: grid; place-items: center; font-weight: 500; font-size: 19px; padding: 0; overflow: hidden; } .av img { width: 100%; height: 100%; object-fit: cover; }
 .compose, .post { display: flex; gap: 14px; padding-bottom: 24px; margin-bottom: 24px; border-bottom: 1px solid var(--line); } .post:last-of-type { border: 0; } .grow { flex: 1; min-width: 0; }
@@ -241,12 +245,12 @@ textarea { font: inherit; letter-spacing: inherit; color: inherit; width: 100%; 
     <div class="card" id="rows"></div>
   </div>
   <div class="view" id="feed" hidden>
-    <div class="bar" id="bar"></div>
-    <div class="feed"><div id="stream">
+    <div class="bar"><div id="bar"></div><label id="find" title="Buscar (Ctrl+F)"><svg class="ico" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="m15.500 15.500 4 4"/></svg><input type="search" maxlength="80" autocomplete="off" spellcheck="false" placeholder="Buscar" aria-label="Buscar publicaciones por palabras o hashtags"><button type="button" aria-label="Borrar la búsqueda"></button></label></div>
+    <div class="feed"><div id="stream"><div id="found" role="status" hidden></div>
       <div id="news" hidden></div><div id="cardnews" hidden></div><div class="startbox" id="startbox"></div>
       <form class="compose" id="compose"><button type="button" class="av" data-avatar aria-label="Cambiar tu foto" title="Cambiar tu foto"></button><div class="grow"><textarea id="post" rows="1" maxlength="3900" placeholder="¿Qué estás haciendo?" aria-label="Nueva publicación"></textarea><div id="preview"></div><div class="tools"><button type="button" class="round" id="addphoto" aria-label="Añadir foto" title="Añadir foto"></button><button class="go">Publicar</button></div></div></form>
       <div id="posts"></div>
-    </div><aside class="side-col"><div class="panel"><div class="cap2">HOY</div><div class="big"><b id="today"></b><span id="streak"></span></div><button class="again" id="againtoday" data-replay="today" hidden><svg class="ico" viewBox="0 0 24 24"><path d="M8 5.500v13l10.500-6.500z" fill="currentColor"/></svg>Ver tu día</button></div><div class="panel" id="ai" hidden><div class="airow"><div id="aistack"></div><div class="aiend"><span id="ainum"></span><span id="ailabel"></span></div></div><div class="aibox"><svg viewBox="0 0 270 96" preserveAspectRatio="none" aria-hidden="true"><path id="aiwave"/></svg><div id="ailim" aria-hidden="true"></div></div></div><button class="panel" id="moneypanel" hidden><div class="cap2">GANANCIAS DE HOY</div><div class="big"><b id="feedday"></b><span id="feedweek"></span></div><canvas id="feedsea" aria-hidden="true"></canvas></button><div class="panel" id="mine"></div><div class="panel" id="byproject"></div></aside></div>
+    </div><aside class="side-col"><div class="panel"><div class="cap2">HOY</div><div class="big"><b id="today"></b><span id="streak"></span></div><button class="again" id="againtoday" data-replay="today" hidden><svg class="ico" viewBox="0 0 24 24"><path d="M8 5.500v13l10.500-6.500z" fill="currentColor"/></svg>Ver tu día</button></div><div class="panel" id="ai" hidden><div class="airow"><div id="aistack"></div><div class="aiend"><span id="ainum"></span><span id="ailabel"></span></div></div><div class="aibox"><svg viewBox="0 0 270 96" preserveAspectRatio="none" aria-hidden="true"><path id="aiwave"/></svg><div id="ailim" aria-hidden="true"></div></div></div><button class="panel" id="moneypanel" hidden><div class="cap2">GANANCIAS DE HOY</div><div class="big"><b id="feedday"></b><span id="feedweek"></span></div><canvas id="feedsea" aria-hidden="true"></canvas></button><div class="panel" id="mine"></div><div class="panel" id="tags" hidden></div><div class="panel" id="byproject"></div></aside></div>
   </div>
   <div class="view" id="tasks" hidden>
     <div class="top"><h1>Tareas</h1></div>
@@ -508,9 +512,42 @@ function allPosts() {
   const extra = new Map(D.posts.filter(p => p.session).map(p => [p.session, p])), blank = { text: "", image: "", liked: false, hidden: false, comments: [] };
   return [...D.sessions.filter(s => !s.state).map(s => ({ ...blank, ...extra.get(s.id), ref: "s" + s.id, s, len: sum(s.parts.map(([a, b]) => b - a)) / 60000, at: s.parts.at(-1)[1] })), ...D.posts.filter(p => !p.session).map(p => ({ ...p, ref: "p" + p.id }))].filter(p => !p.hidden).sort((a, b) => b.at - a.at);
 }
+/* Hashtags y búsqueda: todo se busca aquí, en lo que la ventana ya tiene. */
+const TAG = /(^|[^\p{L}\p{M}\p{N}_&#/])#([\p{L}\p{M}\p{N}_]*\p{L}[\p{L}\p{M}\p{N}_]*)/gu; // con alguna letra: «#1» no es un hashtag, ni lo es el final de un enlace
+const fold = s => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase(); // sin tildes ni mayúsculas, y con n por ñ: hay quien escribe sin ellas
+let query = "", known = new Map(); // known: cada hashtag, cómo se escribió la última vez y en cuántas publicaciones está
+const terms = () => fold(query).split(/\s+/).filter(Boolean), tagsOf = t => t.includes("#") ? [...t.normalize("NFC").matchAll(TAG)].map(m => m[2]) : [], said = p => [p.text, ...p.comments.map(c => c.text)];
+function readTags(all) {
+  known = new Map(); for (const p of all) { p.tags = new Set(); for (const t of said(p).flatMap(tagsOf)) { const k = fold(t); if (p.tags.has(k)) continue; p.tags.add(k); const e = known.get(k); if (e) e.n++; else known.set(k, { name: t, n: 1 }); } }
+}
+// Un hashtag que existe se busca entero; a medio escribir, por cómo empieza.
+const hasTag = (tags, t) => known.has(t) ? tags.has(t) : [...tags].some(x => x.startsWith(t));
+function matches(p, list) { const hay = fold([p.s?.project || "", ...said(p)].join("\n")); return list.every(t => t[0] === "#" ? p.tags.size && hasTag(p.tags, t.slice(1)) : hay.includes(t)); }
+/** El texto con sus hashtags como enlaces y lo buscado resaltado. */
+function rich(text, links = true) {
+  text = text.normalize("NFC"); const on = new Uint8Array(text.length), words = terms().filter(t => t[0] !== "#");
+  if (words.length) {
+    let hay = "", i = 0; const at = []; for (const c of text) { const f = fold(c); for (let k = 0; k < f.length; k++) at.push(i); hay += f; i += c.length; }
+    for (const w of words) for (let j = hay.indexOf(w); j >= 0; j = hay.indexOf(w, j + w.length)) on.fill(1, at[j], at[j + w.length] ?? text.length);
+  }
+  const part = (a, b) => { let r = ""; while (a < b) { let j = a; while (j < b && on[j] === on[a]) j++; const s = esc(text.slice(a, j)); r += on[a] ? `<mark>${s}</mark>` : s; a = j; } return r; };
+  let out = "", last = 0; if (links) for (const m of text.matchAll(TAG)) { const a = m.index + m[1].length, b = a + 1 + m[2].length; out += part(last, a) + `<a class="tag" role="link" tabindex="0" data-tag="${esc(m[2])}">${part(a, b)}</a>`; last = b; }
+  return out + part(last, text.length);
+}
+function search(q, typed) {
+  query = q.trim(); if (!typed) $("find").querySelector("input").value = query; $("find").classList.toggle("on", !!q); shownPosts = 15; openThread = ""; feed(true); if (scrollY) scrollTo(0, 0);
+}
+function seek() { if ($("feed").hidden) view("feed"); const i = $("find").querySelector("input"); i.focus(); i.select(); }
+$("find").querySelector("button").innerHTML = CROSS; $("find").querySelector("button").onclick = e => { e.preventDefault(); search(""); $("find").querySelector("input").focus(); };
+$("find").querySelector("input").oninput = e => search(e.target.value, true);
+$("find").querySelector("input").onkeydown = e => { if (e.key === "Escape") { e.preventDefault(); search(""); e.target.blur(); } };
+const openTag = e => { const a = e.target.closest?.("[data-tag]"); if (!a) return; e.preventDefault(); only = "all"; if ($("feed").hidden) view("feed"); search("#" + a.dataset.tag); };
+document.addEventListener("click", openTag); document.addEventListener("keydown", e => { if (e.key === "Enter") openTag(e); if (e.ctrlKey && !e.altKey && e.key.toLowerCase() === "f" && !hi && !document.querySelector("dialog[open]")) { e.preventDefault(); seek(); } });
 function feed(force) {
   const all = allPosts(), names = [...new Set(all.filter(p => p.s?.project).map(p => p.s.project))].slice(0, 8), live = running(), chip = (v, label) => `<button data-only="${esc(v)}" aria-pressed="${only === v}">${label}</button>`;
   if (only[0] === "=" && !names.includes(only.slice(1))) only = "all";
+  readTags(all); const list0 = terms(), top = [...known].sort((a, b) => b[1].n - a[1].n).slice(0, 8);
+  $("tags").hidden = !top.length; put("tags", "<h2>Hashtags</h2>" + top.map(([k, t]) => `<a class="tag" role="link" tabindex="0" data-tag="${esc(t.name)}"${list0.includes("#" + k) ? ' aria-current="true"' : ""}><span>#${esc(t.name)}</span><small>${t.n}</small></a>`).join(""));
   put("bar", chip("all", "Todo") + chip("liked", "Celebradas") + (names.length ? "<hr>" + names.map(n => chip("=" + n, esc(n))).join("") : "") + (live ? `<button class="dot ${live.state === 1 ? "" : "off"}" data-go title="Sesión en curso"><span id="barclock"></span></button>` : "")); tick();
   document.querySelector("#compose .av").innerHTML = face(); $("addphoto").innerHTML = PHOTO;
   $("today").textContent = dur(focus(days.at(-1))); $("againtoday").hidden = !canReplay(days.at(-1)); $("streak").textContent = `Racha de ${plural(streaks().now, "día", "días")}`;
@@ -518,17 +555,19 @@ function feed(force) {
   const week = {}; for (const d of days.slice(-7)) for (const s of d.sessions) week[s.project] = (week[s.project] || 0) + s.len; const by = Object.entries(week).filter(w => w[1] >= 1).sort((a, b) => b[1] - a[1]);
   put("byproject", `<h2>Últimos 7 días <span>${by.length || ""}</span></h2>` + (by.slice(0, 6).map(([p, m]) => `<button class="mate" data-only="${esc(p ? "=" + p : "all")}"><span class="ring ${live?.state === 1 && live.project === p ? "on" : ""}"><span class="av tilt" style="--h:${hue(p)}">${p ? esc([...p][0].toUpperCase()) : "·"}</span></span><span class="grow"><span>${named(p)}</span><small>${dur(m)} en sesión</small></span></button>`).join("") || "<small>Aún sin sesiones.</small>"));
   if (!force && $("posts").contains(document.activeElement) && document.activeElement.matches("textarea, input")) return; // se está escribiendo
-  const list = all.filter(p => only === "all" || (only === "liked" ? p.liked : p.s?.project === only.slice(1)));
+  const list = all.filter(p => only === "all" || (only === "liked" ? p.liked : p.s?.project === only.slice(1))).filter(p => !list0.length || matches(p, list0));
+  const hours = sum(list.map(p => p.len || 0)); $("feed").classList.toggle("searching", !!list0.length); $("found").hidden = !list0.length;
+  put("found", list0.length ? `<h1>${esc(query)}</h1><p>${list.length ? plural(list.length, "publicación", "publicaciones") + (hours >= 1 ? `, ${dur(hours)} en sesión` : "") : "Ninguna publicación"}${only === "all" ? "" : only === "liked" ? " en Celebradas" : ` en ${esc(only.slice(1))}`}</p>` : "");
   const lastSession = D.repos.git && !D.repos.asked && list.find(p => p.s); // se ofrece una sola vez, en la última
   put("posts", list.slice(0, shownPosts).map(p => {
     const over = p.s ? `<span class="on flag">${MARK}</span><span class="on handle">${handle()}</span><span class="on time"><b>${dur(p.len)}</b><small>${fmt(new Date(p.s.start), { weekday: "short", day: "numeric", month: "short" })}</small></span>` : "";
     const cover = p.s || p.image ? `<button class="cover ${p.image ? "" : "made"} ${p.s ? "" : "bare"}" style="--h:${hue(p.s?.project || "")}" data-photo title="${p.image ? "Cambiar foto" : "Poner una foto"}">${p.image ? `<img src="photo/${p.image}" alt="">` : ""}${over}</button>` : "", n = p.comments.length;
     return `<article class="post" data-ref="${p.ref}"><span class="av">${face()}</span><div class="grow"><header><b>${esc(D.me.name)}</b><time title="${esc(new Date(p.at).toLocaleString("es"))}">· ${ago(p.at)}</time><button class="round" data-more aria-label="Opciones" aria-haspopup="true">${DOTS}</button></header>`
-      + (p.text ? `<p class="say">${esc(p.text)}</p>` : p.s?.project ? `<p class="say">${esc(p.s.project)}</p>` : "") + cover
+      + (p.text ? `<p class="say">${rich(p.text)}</p>` : p.s?.project ? `<p class="say">${rich(p.s.project, false)}</p>` : "") + cover
       + (p.s ? `<div class="facts"><span title="Tiempo en sesión">${CLOCK}${dur(p.len)}</span><span title="XP ganado">${UP}${num(p.s.xp)} XP</span>${p.s.tasks ? `<span>${CHECK}${plural(p.s.tasks, "tarea", "tareas")}</span>` : ""}${p.text && p.s.project ? `<span>${esc(p.s.project)}</span>` : ""}${p.s.apps.length ? `<span>${p.s.apps.map(a => `<i style="font-style:normal" title="${esc(D.apps[a])}">${icon(a)}</i>`).join("")}</span>` : ""}</div>` + commitBox(p) + (p === lastSession ? askCommits() : "") : "")
       + `<div class="react"><button data-like aria-pressed="${p.liked}" aria-label="Celebrar" title="Celebrar"><span class="cheer">🎉</span>${p.liked ? 1 : ""}</button><button data-talk aria-label="Comentar" title="Comentar" aria-expanded="${openThread === p.ref}">${TALK}${n || ""}</button></div>`
-      + (openThread === p.ref ? p.comments.map(c => `<div class="comment"><p>${esc(c.text)}</p><time>${ago(c.at)}</time><button class="drop" data-uncomment="${c.id}" aria-label="Borrar comentario" title="Borrar">${CROSS}</button></div>`).join("") + '<input class="reply" maxlength="1000" autocomplete="off" placeholder="Añade un comentario y pulsa Enter" aria-label="Comentario">' : "") + "</div></article>";
-  }).join("") + (list.length > shownPosts ? '<button class="further" data-further>Ver anteriores</button>' : "") || `<p style="color:var(--ink2)">${only === "all" ? "Cuando termines una sesión, aparecerá aquí." : "No hay publicaciones con este filtro."}</p>`); blocks();
+      + p.comments.filter(c => openThread === p.ref || list0.length && list0.some(t => t[0] === "#" ? hasTag(new Set(tagsOf(c.text).map(fold)), t.slice(1)) : fold(c.text).includes(t))).map(c => `<div class="comment"><p>${rich(c.text)}</p><time>${ago(c.at)}</time><button class="drop" data-uncomment="${c.id}" aria-label="Borrar comentario" title="Borrar">${CROSS}</button></div>`).join("") + (openThread === p.ref ? '<input class="reply" maxlength="1000" autocomplete="off" placeholder="Añade un comentario y pulsa Enter" aria-label="Comentario">' : "") + "</div></article>";
+  }).join("") + (list.length > shownPosts ? '<button class="further" data-further>Ver anteriores</button>' : "") || `<p style="color:var(--ink2)">${list0.length ? "Prueba con otra palabra o con menos." : only === "all" ? "Cuando termines una sesión, aparecerá aquí." : "No hay publicaciones con este filtro."}</p>`); blocks();
 }
 async function post(cmd, body) { const code = await send(cmd, body); if (code !== 200) { toast(code === 400 ? "No se pudo guardar." : LOST); return false; } await load(); return true; }
 // La foto se reduce aquí antes de guardarla. side: lado máximo; square: recortada al centro.
@@ -594,7 +633,7 @@ const SOCIAL = {
 };
 let tab = "focus";
 const place = () => { const home = !$("me").hidden && tab === "activity" ? $("activity") : $("stream"); if ($("posts").parentElement !== home) home.append($("posts")); }; // la lista de publicaciones es una sola
-function showTab(t) { tab = t; if (t === "activity" && only !== "all") { only = "all"; feed(); } for (const b of $("tabs").children) { b.setAttribute("aria-pressed", b.dataset.tab === t); $(b.dataset.tab).hidden = b.dataset.tab !== t; } place(); if (t === "cards") cards(); cityGo(); blockGo(); }
+function showTab(t) { tab = t; if (t === "activity" && (only !== "all" || query)) { only = "all"; search(""); } for (const b of $("tabs").children) { b.setAttribute("aria-pressed", b.dataset.tab === t); $(b.dataset.tab).hidden = b.dataset.tab !== t; } place(); if (t === "cards") cards(); cityGo(); blockGo(); }
 function me() {
   const m = D.me, live = running(), own = D.posts.filter(p => !p.hidden), week = {}; for (const d of days.slice(-7)) for (const s of d.sessions) if (s.project) week[s.project] = (week[s.project] || 0) + s.len;
   const crew = Object.entries(week).sort((a, b) => b[1] - a[1])[0]?.[0], links = Object.keys(SOCIAL).filter(k => m[k]), n = D.progress.sessions, free = own.filter(p => !p.session).length, liked = own.filter(p => p.liked).length;
@@ -1296,7 +1335,7 @@ let timer; function toast(t, undo) { $("toast").textContent = t; if (undo) { con
 
 /* ---------- Navegación, tema y ayudas ---------- */
 function view(v) { for (const id of ["feed", "analysis", "tasks", "money", "me"]) $(id).hidden = id !== v; if (v === "tasks") $("task").focus(); if (v === "me") showTab(tab); else { place(); blockGo(); } if (v === "money") purse.show(); else if (v === "feed") purse.load(); closeMenu(); document.querySelectorAll("[data-view]").forEach(b => b.dataset.view === v ? b.setAttribute("aria-current", "page") : b.removeAttribute("aria-current")); scrollTo(0, 0); }
-const tabs = [...document.querySelectorAll("[data-view]")]; tabs.forEach((b, i) => { b.onclick = () => view(b.dataset.view); b.title = `${b.textContent || "Perfil"} (Ctrl+${i + 1})`; });
+const tabs = [...document.querySelectorAll("[data-view]")]; tabs.forEach((b, i) => { b.onclick = () => { if (b.dataset.view === "feed" && query && !$("feed").hidden) search(""); view(b.dataset.view); }; b.title = `${b.textContent || "Perfil"} (Ctrl+${i + 1})`; });
 document.addEventListener("keydown", e => { if (e.ctrlKey && tabs[e.key - 1] && !hi) { e.preventDefault(); view(tabs[e.key - 1].dataset.view); } });
 if (window.chrome?.webview) document.documentElement.classList.add("native");
 document.querySelectorAll("#modes button").forEach(b => b.onclick = () => { mode = b.dataset.mode; offset = 0; draw(); });

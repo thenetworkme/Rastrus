@@ -47,6 +47,8 @@ Lo primero que ves al abrir la ventana, al estilo de una red social pero solo pa
 - **Commits:** si eliges la carpeta de tus proyectos, cada sesión muestra los commits que hiciste en ella como bloques que caen, con un color por commit. Pasa el mouse por uno para resaltarlo. Las carpetas se cambian en tu perfil, pestaña **Proyectos**. Necesita Git; solo cuenta tus propios commits y no modifica nada.
 - **Ver tu día:** repite el día en unos 15 s, con una burbuja por app que crece según la usas. También está en Análisis, vista Día, para cualquier fecha con actividad.
 - **Publicaciones:** escribe arriba, con foto si quieres (también se puede pegar), y guarda con Ctrl+Enter. Se pueden editar, celebrar y comentar.
+- **Hashtags:** escribe `#fitness` en una publicación o en un comentario y se vuelve un enlace; al pulsarlo ves todas las que lo llevan. Da igual con mayúsculas, tildes o ñ. Los más usados salen a la derecha.
+- **Buscar:** arriba, o con Ctrl+F desde cualquier parte de la ventana. Busca palabras y hashtags en tus publicaciones, comentarios y nombres de proyecto; con varias, deben estar todas. Alcanza las sesiones del último año y todas las demás publicaciones.
 - Las fotos se guardan reducidas. Lo que borres se puede deshacer al momento y se elimina del todo la próxima vez que abras la ventana.
 
 ## Tipos de app y metas
