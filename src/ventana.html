@@ -200,6 +200,23 @@ textarea { font: inherit; letter-spacing: inherit; color: inherit; width: 100%; 
   .more { padding-left: 0; } .card { padding-inline: 18px; } .stats { grid-template-columns: 1fr 1fr; } .apps { grid-template-columns: 1fr; } .apps .first { border: 0; } .yearbox { overflow-x: auto; } .year { min-width: 720px; } .labels small { display: none; } .line { grid-template-columns: minmax(0, 130px) 1fr 66px; }
 }
 @media (prefers-reduced-motion: reduce) { *, #hello .halo::before { animation: none !important; transition: none !important; } }
+/* ---------- Ganancias ---------- */
+:root { --gain: light-dark(#0c9a68, #4fe0a6); --loss: light-dark(#dc4450, #ff7d80); }
+#money .total { font-variant-numeric: tabular-nums; } #money .status { margin-bottom: 24px; min-height: 25px; } #money .top { margin-bottom: 26px; }
+#money .hero { gap: 8px; } #money .side { background: none; color: var(--ink3); width: 40px; height: 40px; margin-top: 14px; } #money .side:hover { background: var(--raise); color: var(--ink); }
+.sources { display: flex; flex-wrap: wrap; gap: 4px 22px; margin-bottom: 10px; } .sources button { padding: 6px 0; color: var(--ink2); display: flex; align-items: center; gap: 8px; transition: color .15s, opacity .15s; } .sources button:hover, .sources button[aria-pressed=true] { color: var(--ink); } .sources i { width: 7px; height: 7px; border-radius: 50%; } .sources.one button[aria-pressed=false] { opacity: .5; }
+.tide { position: relative; margin: 0 -14px; touch-action: pan-y; } .tide canvas { display: block; width: 100%; } .tide .hit { position: absolute; border-radius: 12px; padding: 0; } .tide .hit:focus-visible { outline-offset: -2px; }
+#moneypanel { display: block; width: 100%; text-align: left; transition: background .15s; } #moneypanel:hover { background: var(--raise); } #moneypanel canvas { display: block; width: calc(100% + 36px); height: 62px; margin: 4px -18px -8px; }
+/* Anotar: se abre desde el día */
+.jot { position: absolute; z-index: 5; width: 316px; padding: 16px; border-radius: 22px; background: light-dark(#fff, #242525); box-shadow: 0 18px 50px rgba(0,0,0,.35), 0 0 0 1px var(--line); transform-origin: var(--ox) 0; animation: jot .2s cubic-bezier(.2,.9,.3,1.15); } .jot.up { transform-origin: var(--ox) 100%; } @keyframes jot { from { opacity: 0; scale: .94; } } @media (prefers-reduced-motion: reduce) { .jot { animation: none; } }
+.jot header { display: flex; justify-content: space-between; margin-bottom: 12px; font-weight: 500; } .jot header span { font-variant-numeric: tabular-nums; }
+.jot .row { display: flex; align-items: center; gap: 9px; min-height: 34px; font-size: 14.5px; } .jot .row i, .from i { width: 7px; height: 7px; border-radius: 50%; flex: none; } .jot .row small { color: var(--ink2); font-size: 13.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .jot .row em { margin-left: auto; white-space: nowrap; font-style: normal; font-variant-numeric: tabular-nums; } .jot .row small { min-width: 0; } .jot .rows { padding-bottom: 10px; margin-bottom: 12px; border-bottom: 1px solid var(--line); max-height: 146px; overflow: hidden auto; }
+.way { display: grid; width: 100%; grid-template-columns: 1fr 1fr; padding: 3px; border-radius: 13px; background: var(--page); position: relative; } .way button { height: 36px; border-radius: 10px; color: var(--ink2); position: relative; transition: color .2s; } .way::before { content: ""; position: absolute; inset: 3px 50% 3px 3px; border-radius: 10px; background: color-mix(in srgb, var(--tone) 18%, transparent); transition: translate .28s cubic-bezier(.3,1.3,.5,1), background .2s; } .way.minus::before { translate: 100%; } .way button[aria-pressed=true] { color: var(--tone); font-weight: 500; } .plus { --tone: var(--gain); } .minus { --tone: var(--loss); }
+.sum { display: flex; justify-content: center; align-items: baseline; gap: 2px; padding: 14px 0 12px; font-size: 42px; font-weight: 500; letter-spacing: -.04em; color: var(--tone); font-variant-numeric: tabular-nums; cursor: text; } .sum input { width: 1.2ch; min-width: 0; max-width: 200px; padding: 0; border: 0; background: none; color: inherit; font: inherit; letter-spacing: inherit; outline: none; caret-color: var(--ink); } .sum input::placeholder { color: var(--ink3); } .sum span.none { color: var(--ink3); }
+.from { display: flex; flex-wrap: wrap; gap: 6px; } .from button, .from input { height: 32px; padding: 0 12px; border-radius: 99px; background: var(--raise); color: var(--ink2); font-size: 14px; display: flex; align-items: center; gap: 7px; border: 0; } .from button[aria-pressed=true] { background: var(--ink); color: var(--page); } .from input { width: 132px; color: var(--ink); outline: 1.5px solid var(--live); }
+.jot .memo { width: 100%; height: 38px; margin: 10px 0; padding: 0 2px; border: 0; border-bottom: 1px solid var(--line); background: none; color: var(--ink); outline: none; } .jot .memo:focus { border-color: var(--ink3); } .jot .memo::placeholder { color: var(--ink3); } .jot .save { width: 100%; height: 42px; border-radius: 14px; background: var(--ink); color: var(--page); font-weight: 500; } .jot .save:disabled { opacity: .35; }
+.gain { color: var(--gain); } .loss { color: var(--loss); }
+@media (max-width: 760px) { #money .total { font-size: 52px; } }
 </style>
 </head>
 <body hidden>
@@ -208,6 +225,7 @@ textarea { font: inherit; letter-spacing: inherit; color: inherit; width: 100%; 
   <button data-view="feed"><svg viewBox="0 0 24 24"><path d="M10.700 3.500a2 2 0 0 1 2.600 0l6.500 5.500A3.400 3.400 0 0 1 21 11.600V18a3 3 0 0 1-3 3h-3v-5a1.500 1.500 0 0 0-1.500-1.500h-3A1.500 1.500 0 0 0 9 16v5H6a3 3 0 0 1-3-3v-6.400A3.400 3.400 0 0 1 4.200 9z"/></svg>Feed</button>
   <button data-view="analysis"><svg viewBox="0 0 24 24"><rect x="3" y="12" width="4.600" height="9" rx="1.600"/><rect x="9.700" y="3" width="4.600" height="18" rx="1.600"/><rect x="16.400" y="8" width="4.600" height="13" rx="1.600"/></svg>Análisis</button>
   <button data-view="tasks"><svg viewBox="0 0 24 24"><path fill-rule="evenodd" d="M12 2.500a9.500 9.500 0 1 0 0 19 9.500 9.500 0 0 0 0-19zm4.900 7.600-5.400 5.800a1.200 1.200 0 0 1-1.700 0l-2.700-2.700a1.200 1.200 0 0 1 1.700-1.700l1.800 1.800 4.500-4.900a1.200 1.200 0 0 1 1.800 1.700z"/></svg>Tareas</button>
+  <button data-view="money"><svg viewBox="0 0 24 24"><path d="M2.500 13.500c2.600 0 3.300-7.500 6.500-7.500s3.600 7.500 6.300 7.500c2.400 0 2.900-3.500 6.200-3.500V17a3.500 3.500 0 0 1-3.500 3.500H6A3.500 3.500 0 0 1 2.500 17z"/></svg>Ganancias</button>
   <button class="end" data-view="me" aria-label="Perfil"><span class="av" id="railme"></span><span id="raillevel"></span></button>
 </aside>
 <main>
@@ -228,12 +246,18 @@ textarea { font: inherit; letter-spacing: inherit; color: inherit; width: 100%; 
       <div id="news" hidden></div><div id="cardnews" hidden></div><div class="startbox" id="startbox"></div>
       <form class="compose" id="compose"><button type="button" class="av" data-avatar aria-label="Cambiar tu foto" title="Cambiar tu foto"></button><div class="grow"><textarea id="post" rows="1" maxlength="3900" placeholder="¿Qué estás haciendo?" aria-label="Nueva publicación"></textarea><div id="preview"></div><div class="tools"><button type="button" class="round" id="addphoto" aria-label="Añadir foto" title="Añadir foto"></button><button class="go">Publicar</button></div></div></form>
       <div id="posts"></div>
-    </div><aside class="side-col"><div class="panel"><div class="cap2">HOY</div><div class="big"><b id="today"></b><span id="streak"></span></div><button class="again" id="againtoday" data-replay="today" hidden><svg class="ico" viewBox="0 0 24 24"><path d="M8 5.500v13l10.500-6.500z" fill="currentColor"/></svg>Ver tu día</button></div><div class="panel" id="ai" hidden><div class="airow"><div id="aistack"></div><div class="aiend"><span id="ainum"></span><span id="ailabel"></span></div></div><div class="aibox"><svg viewBox="0 0 270 96" preserveAspectRatio="none" aria-hidden="true"><path id="aiwave"/></svg><div id="ailim" aria-hidden="true"></div></div></div><div class="panel" id="mine"></div><div class="panel" id="byproject"></div></aside></div>
+    </div><aside class="side-col"><div class="panel"><div class="cap2">HOY</div><div class="big"><b id="today"></b><span id="streak"></span></div><button class="again" id="againtoday" data-replay="today" hidden><svg class="ico" viewBox="0 0 24 24"><path d="M8 5.500v13l10.500-6.500z" fill="currentColor"/></svg>Ver tu día</button></div><div class="panel" id="ai" hidden><div class="airow"><div id="aistack"></div><div class="aiend"><span id="ainum"></span><span id="ailabel"></span></div></div><div class="aibox"><svg viewBox="0 0 270 96" preserveAspectRatio="none" aria-hidden="true"><path id="aiwave"/></svg><div id="ailim" aria-hidden="true"></div></div></div><button class="panel" id="moneypanel" hidden><div class="cap2">GANANCIAS DE HOY</div><div class="big"><b id="feedday"></b><span id="feedweek"></span></div><canvas id="feedsea" aria-hidden="true"></canvas></button><div class="panel" id="mine"></div><div class="panel" id="byproject"></div></aside></div>
   </div>
   <div class="view" id="tasks" hidden>
     <div class="top"><h1>Tareas</h1></div>
     <form class="add" id="add"><input id="task" maxlength="120" autocomplete="off" placeholder="¿Qué vas a hacer?" aria-label="Nueva tarea"><span id="addpick" style="display:contents"></span><button class="go">Añadir</button></form>
     <div class="chips" id="filters"></div><div id="tasklist"></div>
+  </div>
+  <div class="view" id="money" hidden>
+    <div class="top"><h1>Ganancias</h1><div class="group"><button class="step" id="moneyback" aria-label="Anterior"><svg class="ico" viewBox="0 0 24 24"><path d="m14 6-6 6 6 6"/></svg></button><output id="moneywhen"></output><button class="step" id="moneynext" aria-label="Siguiente"><svg class="ico" viewBox="0 0 24 24"><path d="m10 6 6 6-6 6"/></svg></button></div><div class="group"><button data-span="month">Mes</button><button data-span="year">Año</button></div></div>
+    <div class="hero"><div class="total" id="moneytotal"></div><button class="side" id="veil" aria-pressed="false" aria-label="Ocultar montos" title="Ocultar montos"><svg class="ico" viewBox="0 0 24 24"><path d="M2.500 12S6 5.500 12 5.500 21.500 12 21.500 12 18 18.500 12 18.500 2.500 12 2.500 12z"/><circle cx="12" cy="12" r="2.800"/></svg></button></div>
+    <p class="status" id="moneysay"></p><div class="sources" id="sources"></div>
+    <div class="tide"><canvas id="sea" aria-hidden="true"></canvas><div id="seahits"></div></div>
   </div>
   <div class="view" id="me" hidden>
     <div class="banner" id="banner"></div>
@@ -1135,11 +1159,134 @@ document.addEventListener("click", async e => {
   if (code === 200) { if ("repoadd" in b.dataset) toast("Listo. Tus commits aparecen en cada sesión."); await load(); } else if (code === 409) toast("Esa carpeta no tiene repositorios de Git."); else if (code !== 202) toast(LOST);
 });
 
+/* ---------- Ganancias: cada día es una ola sobre el horizonte de su semana ---------- */
+const purse = (() => {
+const HUES = ["#f2b33d", "#8b93ff", "#3fc1dd", "#f58bb6", "#b59bff", "#ff9a62", "#a3cc5a"], IDEAS = ["Trabajo", "Inversiones", "Cripto", "Apuestas"], MONTHS = "enero febrero marzo abril mayo junio julio agosto septiembre octubre noviembre diciembre".split(" "), WEEK = "lunes martes miércoles jueves viernes sábado domingo".split(" ");
+const dk = d => d.getFullYear() * 1e4 + (d.getMonth() + 1) * 100 + d.getDate(), midnight = () => { const d = new Date(); return new Date(d.getFullYear(), d.getMonth(), d.getDate()); };
+let T0 = midnight(), book = {}, sources = [], recent = []; // sources: por orden de aparición, para que cada uno conserve su color
+function read() {
+  const kept = sources[only1]?.n; book = {}; sources = []; recent = []; for (const [id, day, v, n, t] of D.money) { let s = sources.findIndex(o => o.n === n); if (s < 0) s = sources.push({ n, c: HUES[sources.length % HUES.length] }) - 1; (book[day] ??= []).push({ id, s, v, t }); recent = [s, ...recent.filter(x => x !== s)]; }
+  only1 = kept ? sources.findIndex(s => s.n === kept) : -1; veil = D.moneyhide;
+}
+let month = new Date(T0.getFullYear(), T0.getMonth(), 1), picked = T0, only1 = -1, veil = false, span = "month";
+const of = d => (book[dk(d)] || []).filter(e => only1 < 0 || e.s === only1), net = d => sum(of(d).map(e => e.v)), cash = v => veil ? "•••" : (v < 0 ? "−" : v > 0 ? "+" : "") + "$" + (Math.abs(v) / 100).toLocaleString("en-US", { minimumFractionDigits: v % 100 ? 2 : 0, maximumFractionDigits: 2 }), tone = v => v > 0 ? "gain" : v < 0 ? "loss" : "";
+const cap = s => s[0].toUpperCase() + s.slice(1), plus = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
+
+/* Una marea: filas de puntos sobre su horizonte. El agua en calma es gris; sube en verde y baja en coral. */
+function curve(xs, ys) { // monótona: las crestas quedan justo en cada día, sin rebasarlas
+  const n = xs.length, d = [], m = []; for (let i = 0; i < n - 1; i++) d[i] = (ys[i + 1] - ys[i]) / (xs[i + 1] - xs[i]); m[0] = m[n - 1] = 0; for (let i = 1; i < n - 1; i++) m[i] = d[i - 1] * d[i] <= 0 ? 0 : 2 * d[i - 1] * d[i] / (d[i - 1] + d[i]);
+  return x => { let i = 0; while (i < n - 2 && x > xs[i + 1]) i++; const h = xs[i + 1] - xs[i], t = Math.max(0, Math.min(1, (x - xs[i]) / h)), a = t * t, b = a * t; return (2 * b - 3 * a + 1) * ys[i] + (b - 2 * a + t) * h * m[i] + (3 * a - 2 * b) * ys[i + 1] + (b - a) * h * m[i + 1]; };
+}
+const rgb = (n, el) => { const p = document.createElement("i"); p.style.color = `var(${n})`; el.append(p); const c = getComputedStyle(p).color.match(/[\d.]+/g).slice(0, 3).map(Number); p.remove(); return c; }, ink = (c, a) => `rgba(${c.map(Math.round)},${a})`, blend = (a, b, k) => a.map((v, i) => v + (b[i] - v) * k);
+function paper(cv, h) { const w = cv.clientWidth, r = devicePixelRatio || 1; if (cv.width !== Math.round(w * r) || cv.height !== Math.round(h * r)) { cv.width = Math.round(w * r); cv.height = Math.round(h * r); cv.style.height = h + "px"; } const g = cv.getContext("2d"); g.setTransform(r, 0, 0, r, 0, 0); g.clearRect(0, 0, w, h); return g; }
+function wave(g, o) { // o: from, to, y, tall, xs, ys (de -1 a 1), pal, t, dim, thick, water
+  const xs = [o.from], ys = [0]; o.xs.forEach((x, i) => { if (i) { const a = o.ys[i - 1], b = o.ys[i]; if (a * b > 0) { xs.push((x + o.xs[i - 1]) / 2); ys.push(Math.sign(a) * Math.min(Math.abs(a), Math.abs(b)) * .38); } } xs.push(x); ys.push(o.ys[i]); }); xs.push(o.to); ys.push(0); // entre dos días buenos el agua baja un poco: cada día es una ola
+  const f = curve(xs, ys), n = Math.ceil((o.to - o.from) / 2.5), pts = [], { gain, loss, calm } = o.pal;
+  for (let i = 0; i <= n; i++) { const x = o.from + (o.to - o.from) * i / n, v = f(x), sway = still.matches ? 0 : (Math.sin(x * .021 + o.t * .9 + o.y) * .6 + Math.sin(x * .013 - o.t * .6) * .4) * (.012 + Math.abs(v) * .035); pts.push([x, v + sway]); }
+  const hue = v => blend(calm, v > 0 ? gain : loss, Math.min(1, Math.abs(v) * 5)), edge = x => Math.min(1, (x - o.from) / 34, (o.to - x) / 34) ** .8, line = g.createLinearGradient(o.from, 0, o.to, 0), stops = Math.min(90, n);
+  for (let i = 0; i <= stops; i++) { const [x, v] = pts[Math.round(i / stops * n)]; line.addColorStop(i / stops, ink(hue(v), Math.max(0, edge(x)) * (.42 + .58 * Math.min(1, Math.abs(v) * 4)) * o.dim)); }
+  const path = (k, close) => { g.beginPath(); pts.forEach(([x, v], i) => g[i ? "lineTo" : "moveTo"](x, o.y - v * o.tall * k)); if (close) { g.lineTo(o.to, o.y); g.lineTo(o.from, o.y); g.closePath(); } };
+  const side = (up, k, c, a) => { const s = up ? -1 : 1, e = o.y + s * o.tall * 1.12 * Math.abs(k); g.save(); g.beginPath(); g.rect(o.from, up ? e : o.y, o.to - o.from, Math.abs(e - o.y)); g.clip(); const q = g.createLinearGradient(0, o.y, 0, e); q.addColorStop(0, ink(c, k < 0 ? a : 0)); q.addColorStop(1, ink(c, k < 0 ? 0 : a)); g.fillStyle = q; path(k, true); g.fill(); g.restore(); };
+  side(true, 1, gain, .6 * o.dim); side(false, 1, loss, .55 * o.dim); if (o.water) { g.save(); g.beginPath(); g.rect(o.from, o.y, o.to - o.from, o.tall); g.clip(); const q = g.createLinearGradient(0, o.y, 0, o.y + o.tall * .3); q.addColorStop(0, ink(gain, .17 * o.dim)); q.addColorStop(1, ink(gain, 0)); g.fillStyle = q; path(-.4, true); g.fill(); g.restore(); } // reflejo bajo el horizonte
+  g.lineJoin = g.lineCap = "round"; g.strokeStyle = line; path(1); for (const [k, a] of [[11, .022], [7.5, .035], [5, .05], [3, .075]]) { g.globalAlpha = a; g.lineWidth = o.thick * k; g.stroke(); } g.globalAlpha = 1; g.lineWidth = o.thick; g.stroke(); return f;
+}
+
+/* La vista */
+const tide = { cells: [], now: [], vel: [], lens: null, x: 0, y: 0, born: 0, stir: null }, LINE = 86;
+function layout() {
+  const w = $("sea").clientWidth, pad = 14, W = w - pad * 2; tide.cells = []; tide.rows = [];
+  if (span === "month") {
+    const lead = (month.getDay() + 6) % 7, n = new Date(month.getFullYear(), month.getMonth() + 1, 0).getDate(), c = W / 7;
+    for (let i = 0; i < n; i++) { const d = plus(month, i), r = Math.floor((lead + i) / 7); tide.cells.push({ d, r, x: pad + ((lead + i) % 7 + .5) * c, y: 30 + r * LINE + 46, w: c, h: LINE, v: net(d), later: d > T0, label: String(i + 1) }); }
+    tide.tall = 40; tide.high = 30 + (Math.floor((lead + n - 1) / 7) + 1) * LINE;
+  } else {
+    const c = W / 12; for (let i = 0; i < 12; i++) { const a = new Date(month.getFullYear(), i, 1), n = new Date(month.getFullYear(), i + 1, 0).getDate(); let v = 0; for (let k = 0; k < n; k++) v += net(plus(a, k)); tide.cells.push({ d: a, r: 0, x: pad + (i + .5) * c, y: 170, w: c, h: 300, v, later: a > T0, label: MONTHS[i].slice(0, 3) }); }
+    tide.tall = 118; tide.high = 300;
+  }
+  const top = Math.max(1, ...tide.cells.map(c => Math.abs(c.v))); tide.cells.forEach(c => c.to = c.v ? Math.sign(c.v) * (.12 + .88 * Math.pow(Math.abs(c.v) / top, .8)) * (c.v < 0 && span === "month" ? .6 : 1) : 0); // las bajadas no llegan al número del día
+  const n = tide.cells.length; while (tide.now.length < n) { tide.now.push(0); tide.vel.push(0); } if (still.matches) tide.cells.forEach((c, i) => tide.now[i] = c.to);
+}
+const same = (a, b) => dk(a) === dk(b), chosen = c => span === "month" ? same(c.d, picked) : false;
+let pal, light; const palette = el => ({ gain: rgb("--gain", el), loss: rgb("--loss", el), calm: rgb("--ink3", el), ink: rgb("--ink", el), ink2: rgb("--ink2", el), page: rgb("--page", el), live: rgb("--live", el) });
+const colors = () => { if (light !== !dark) { pal = palette(document.body); light = !dark; } };
+let last = 0, raf = 0; const go = () => { if (!raf && D && !$("money").hidden && !document.hidden) raf = requestAnimationFrame(flow); };
+function flow(ms) { // solo mientras se ve; en reposo bastan unos 20 cuadros por segundo
+  raf = 0; if ($("money").hidden || document.hidden) return; if (!still.matches) go(); if (tide.rest && ms - last * 1000 < 45) return;
+  const t = ms / 1000, dt = Math.min(.033, t - last); last = t; colors();
+  const g = paper($("sea"), tide.high), w = $("sea").clientWidth, C = tide.cells, mid = tide.lens ?? C.find(chosen);
+  if (!still.matches) C.forEach((c, i) => { const go = t - tide.born > c.r * .07 + (c.x / w) * .22; let f = ((go ? c.to : 0) - tide.now[i]) * 95 - tide.vel[i] * 13; if (tide.stir) { const a = t - tide.stir.t, q = (Math.hypot(c.x - tide.stir.x, (c.y - tide.stir.y) * 1.6) - a * 640) / 70; if (a < 1.4) f += Math.exp(-q * q - a * 2) * 13 * (c.to >= 0 ? 1 : -1) * (c.later ? 0 : 1); } tide.vel[i] += f * dt; tide.now[i] += tide.vel[i] * dt; });
+  tide.rest = !tide.lens && !tide.vel.some((v, i) => i < C.length && (Math.abs(v) > .004 || Math.abs(C[i].to - tide.now[i]) > .004));
+  g.textAlign = "center"; g.textBaseline = "middle"; g.font = '13px "DM Sans"'; if (span === "month") { const c = (w - 28) / 7; for (let i = 0; i < 7; i++) { g.fillStyle = ink(pal.ink2, i === (T0.getDay() + 6) % 7 && month.getMonth() === T0.getMonth() ? 1 : .7); g.fillText("LMXJVSD"[i], 14 + (i + .5) * c, 9); } }
+  const rows = {}; C.forEach((c, i) => (rows[c.r] ??= []).push(i)); let glide = null;
+  for (const r in rows) { const all = rows[r], seen = all.filter(i => !C[i].later), y = C[all[0]].y, A = C[all[0]].x - C[all[0]].w / 2, Z = C[all.at(-1)].x + C[all[0]].w / 2, focus = !tide.lens || span !== "month" || tide.lens.r === +r; tide["d" + r] = (tide["d" + r] ?? 1) + ((focus ? 1 : .38) - (tide["d" + r] ?? 1)) * (still.matches ? 1 : Math.min(1, dt * 9)); const dim = tide["d" + r];
+    if (seen.length < all.length) { const q = g.createLinearGradient(A, 0, Z, 0), a = seen.length ? (C[seen.at(-1)].x - A) / (Z - A) : 0; q.addColorStop(0, ink(pal.calm, seen.length ? 0 : .28)); q.addColorStop(Math.min(1, a + .02), ink(pal.calm, .28)); q.addColorStop(1, ink(pal.calm, 0)); g.strokeStyle = q; g.lineWidth = 1; g.beginPath(); g.moveTo(A, y); g.lineTo(Z, y); g.stroke(); }
+    if (seen.length) { const E = C[seen.at(-1)].x + C[all[0]].w / 2, f = wave(g, { from: A, to: E, y, tall: tide.tall, xs: seen.map(i => C[i].x), ys: seen.map(i => tide.now[i]), pal, t, dim, thick: 1.9, water: true }); if (mid && mid.r === +r && !mid.later) glide = f; }
+    for (const i of all) { const c = C[i], on = c === mid, now = span === "month" ? same(c.d, T0) : c.d.getMonth() === T0.getMonth() && c.d.getFullYear() === T0.getFullYear(); if (on && !c.later && span === "month") continue; g.font = `${now ? 600 : 400} 12.5px "DM Sans"`; g.fillStyle = now ? ink(pal.live, 1) : ink(pal.ink2, (c.later ? .32 : .62) * dim); g.fillText(c.label, c.x, span === "month" ? c.y + 36 : 284); }
+  }
+  if (mid && glide) { // el punto se desliza por la ola hasta el día señalado
+    if (tide.row !== mid.r || still.matches) { tide.row = mid.r; tide.x = tide.lens && !still.matches ? tide.x : mid.x; } tide.x += (mid.x - tide.x) * (still.matches ? 1 : Math.min(1, dt * 15)); const v = glide(tide.x), y = mid.y - v * tide.tall, c = blend(pal.calm, v >= 0 ? pal.gain : pal.loss, Math.min(1, Math.abs(v) * 5)), h = g.createRadialGradient(tide.x, y, 0, tide.x, y, 22); h.addColorStop(0, ink(c, .38)); h.addColorStop(1, ink(c, 0)); g.fillStyle = h; g.beginPath(); g.arc(tide.x, y, 22, 0, 7); g.fill(); g.fillStyle = ink(pal.page, 1); g.beginPath(); g.arc(tide.x, y, 6.5, 0, 7); g.fill(); g.fillStyle = ink(c, 1); g.beginPath(); g.arc(tide.x, y, 4, 0, 7); g.fill();
+    if (span === "month") { g.font = '500 14px "DM Sans"'; const s = mid.v ? cash(mid.v) : "", a = String(mid.d.getDate()), sw = s ? g.measureText(s).width : 0, aw = g.measureText(a).width, x = Math.max(14, Math.min(w - 14 - aw - sw - 8, tide.x - (aw + (s ? sw + 7 : 0)) / 2)); g.textAlign = "left"; g.fillStyle = ink(pal.ink, 1); g.fillText(a, x, mid.y + 36); if (s) { g.fillStyle = ink(mid.v > 0 ? pal.gain : pal.loss, 1); g.fillText(s, x + aw + 7, mid.y + 36); } }
+    else { g.font = '500 15px "DM Sans"'; g.textAlign = "center"; g.fillStyle = ink(mid.v > 0 ? pal.gain : mid.v < 0 ? pal.loss : pal.ink2, 1); g.fillText(mid.v ? cash(mid.v) : "", Math.max(50, Math.min(w - 50, tide.x)), y + (v >= 0 ? -24 : 24)); }
+  }
+}
+function small(cv, t, high, p) { const g = paper(cv, high), w = cv.clientWidth, o = only1; only1 = -1; const v = Array.from({ length: 7 }, (_, i) => net(plus(T0, i - 6))); only1 = o; const top = Math.max(1, ...v.map(Math.abs)); wave(g, { from: 0, to: w, y: high * .58, tall: high * .42, xs: v.map((_, i) => w * (i + .5) / 7), ys: v.map(x => Math.sign(x) * Math.pow(Math.abs(x) / top, .72)), pal: p, t, dim: 1, thick: 1.8, water: true }); }
+
+let had = 0; function count(to) { const a = had, t0 = performance.now(), el = $("moneytotal"); had = to; el.hush = veil; const f = t => { if (had !== to || el.hush !== veil) return; const k = still.matches ? 1 : Math.min(1, (t - t0) / 650), v = a + (to - a) * (1 - (1 - k) ** 4); el.textContent = cash(k < 1 ? Math.round(v / 100) * 100 : to); if (k < 1) requestAnimationFrame(f); }; f(t0); }
+function money(rise) {
+  if ($("money").hidden) return panel();
+  layout(); if (rise) { tide.born = performance.now() / 1000; if (!still.matches) { tide.now.fill(0); tide.vel.fill(0); } }
+  const thisM = month.getMonth() === T0.getMonth() && month.getFullYear() === T0.getFullYear(), C = tide.cells, total = sum(C.map(c => c.v)), up = C.filter(c => c.v > 0).length, down = C.filter(c => c.v < 0).length, best = C.reduce((a, c) => c.v > (a?.v || 0) ? c : a, null), what = span === "month" ? ["día", "días"] : ["mes", "meses"];
+  $("moneywhen").textContent = span === "month" ? cap(MONTHS[month.getMonth()]) + (month.getFullYear() === T0.getFullYear() ? "" : " " + month.getFullYear()) : month.getFullYear(); $("moneynext").disabled = span === "month" ? thisM : month.getFullYear() === T0.getFullYear(); count(total); document.querySelectorAll("[data-span]").forEach(b => b.setAttribute("aria-pressed", b.dataset.span === span));
+  $("moneysay").innerHTML = up + down ? `${plural(up, ...what)} en verde y ${down} en rojo.${best ? ` El mejor, ${span === "month" ? "el " + best.d.getDate() : MONTHS[best.d.getMonth()]}: <b>${cash(best.v)}</b>` : ""}` : "Agua en calma. Pulsa un día para anotar lo que ganaste o perdiste.";
+  const used = sources.map((s, i) => i).filter(i => Object.values(book).some(l => l.some(e => e.s === i))); put("sources", used.length > 1 ? `<button data-src="-1" aria-pressed="${only1 < 0}">Todo</button>` + used.map(i => `<button data-src="${i}" aria-pressed="${only1 === i}"><i style="background:${sources[i].c}"></i>${esc(sources[i].n)}</button>`).join("") : ""); $("sources").classList.toggle("one", only1 >= 0);
+  const box = $("seahits"), sign = JSON.stringify([veil, C.map(c => [c.x, c.y, +c.d, c.v])]); if (box.was !== sign) { box.was = sign; box.replaceChildren(...C.filter(c => !c.later).map(c => { const b = document.createElement("button"); b.className = "hit"; b.style.cssText = `left:${c.x - c.w / 2}px;top:${span === "month" ? c.y - 46 : 0}px;width:${c.w}px;height:${c.h}px`; b.setAttribute("aria-label", (span === "month" ? `${c.d.getDate()} de ` : "") + MONTHS[c.d.getMonth()] + ": " + (c.v ? cash(c.v) : "nada anotado")); b.onpointerenter = b.onfocus = () => { tide.lens = c; tide.rest = false; go(); }; b.onpointerleave = b.onblur = () => { tide.lens = null; tide.rest = false; go(); }; b.onclick = () => { if (span === "year") { month = c.d; span = "month"; picked = same(new Date(T0.getFullYear(), T0.getMonth(), 1), c.d) ? new Date(T0) : c.d; tide.lens = null; money(true); } else { openDay(c); } }; return b; })); } // sin cambios no se tocan, para no perder el foco
+  panel(); go();
+}
+/* Anotar: ganancia o pérdida, cuánto y de dónde. Nada de signos que escribir. */
+const digits = s => { const q = s.replace(/[^\d.,]/g, ""), n = /^\d{1,3}(,\d{3})+(\.\d*)?$/.test(q) ? q.replace(/,/g, "") : q.replace(",", "."); return +n > 0 && isFinite(+n) ? Math.round(+n * 100) / 100 : 0; };
+async function keep(line) { const ok = await send("moneyadd", line) === 200; if (!ok) toast(LOST); else await load(); return ok; }
+function jot(host, day, sign, done) {
+  const use = recent.length ? recent.slice(0, 8).map(i => sources[i]) : IDEAS.map((n, i) => ({ n, c: HUES[i] })); if (only1 >= 0 && !use.includes(sources[only1])) use.push(sources[only1]); let from = only1 >= 0 ? sources[only1].n : use[0].n, fresh = false; const l = book[dk(day)] || [], v = sum(l.map(e => e.v)), title = same(day, T0) ? "Hoy" : cap(WEEK[(day.getDay() + 6) % 7]) + " " + day.getDate();
+  host.innerHTML = (`<header><b>${title}</b>${l.length ? `<span class="${tone(v)}">${cash(v)}</span>` : ""}</header>${l.length ? `<div class="rows">${l.map(e => `<div class="row"><i style="background:${sources[e.s].c}"></i>${esc(sources[e.s].n)}${e.t ? `<small>${esc(e.t)}</small>` : ""}<em class="${tone(e.v)}">${cash(e.v)}</em><button type="button" class="drop" data-undo="${e.id}" aria-label="Quitar" title="Quitar">${CROSS}</button></div>`).join("")}</div>` : ""}`) +
+    `<form><div class="way"><button type="button" data-sign="1">Ganancia</button><button type="button" data-sign="-1">Pérdida</button></div><label class="sum"><span>$</span><input inputmode="decimal" autocomplete="off" maxlength="14" placeholder="0" aria-label="Monto"></label><div class="from"></div><input class="memo" maxlength="80" autocomplete="off" placeholder="Nota (opcional)" aria-label="Nota"><button class="save">Guardar</button></form>`;
+  const q = s => host.querySelector(s), amount = q(".sum input"), kind = () => { q(".way").className = "way " + (sign > 0 ? "plus" : "minus"); q(".sum").className = "sum " + (sign > 0 ? "plus" : "minus"); host.querySelectorAll("[data-sign]").forEach(b => b.setAttribute("aria-pressed", +b.dataset.sign === sign)); };
+  const ready = () => { amount.style.width = Math.max(1.2, amount.value.length + .3) + "ch"; q(".sum span").className = amount.value ? "" : "none"; q(".save").disabled = !digits(amount.value) || (fresh && !q(".from input").value.trim()); };
+  const chips = () => { q(".from").innerHTML = use.map((s, i) => `<button type="button" data-from="${i}" aria-pressed="${!fresh && from === s.n}"><i style="background:${s.c}"></i>${esc(s.n)}</button>`).join("") + (fresh ? `<input maxlength="24" autocomplete="off" placeholder="Nombre" aria-label="Nuevo origen">` : `<button type="button" data-from="new">+ Otro</button>`); if (fresh) q(".from input").focus(); };
+  kind(); chips(); ready(); host.oninput = ready;
+  host.onclick = async e => { const b = e.target.closest("button"); if (!b) return; if (b.dataset.sign) { sign = +b.dataset.sign; kind(); amount.focus(); } else if (b.dataset.from) { fresh = b.dataset.from === "new"; if (!fresh) { from = use[+b.dataset.from].n; } chips(); if (!fresh) amount.focus(); ready(); } else if (b.dataset.undo) { const e = l.find(e => e.id === +b.dataset.undo), back = `${dk(day)}|${e.v}|${sources[e.s].n}|${e.t}`; if (await send("moneydel", e.id) !== 200) return toast(LOST); await load(); if (host.isConnected) { const typed = amount.value; jot(host, day, sign, done); const a = host.querySelector(".sum input"); a.value = typed; a.dispatchEvent(new Event("input", { bubbles: true })); } toast("Quitado", () => keep(back)); } };
+  q("form").onsubmit = async e => {
+    e.preventDefault(); const save = q(".save"); if (save.disabled) return; save.disabled = true; const flat = s => s.replace(/\|/g, " ").trim(), n = fresh ? cap(flat(q(".from input").value) || " ") : from;
+    if (only1 >= 0 && sources[only1].n !== n) only1 = -1; if (!await keep(`${dk(day)}|${sign * Math.round(digits(amount.value) * 100)}|${n}|${cap(flat(q(".memo").value) || " ").trim()}`)) { ready(); return; }
+    done(); const c = tide.cells.find(c => same(c.d, day)); if (c && span === "month") tide.stir = { x: c.x, y: c.y, t: performance.now() / 1000 }; tide.rest = false;
+  };
+  amount.focus({ preventScroll: true });
+}
+const shut = () => { $("jot")?.remove(); };
+function openDay(c) {
+  shut(); picked = c.d; const p = document.createElement("div"); p.id = "jot"; p.className = "jot"; p.setAttribute("role", "dialog"); p.setAttribute("aria-label", "Anotar"); const box = document.querySelector(".tide"), w = box.clientWidth, x = Math.max(14, Math.min(w - 330, c.x - 158)); p.style.left = x + "px"; p.style.setProperty("--ox", c.x - x + "px"); box.append(p); jot(p, c.d, 1, shut); go();
+  p.style.top = c.y + 48 + "px"; const r = p.getBoundingClientRect(); if (r.bottom > innerHeight - 12) { const up = c.y - 50 - r.height; if (box.getBoundingClientRect().top + up > 8) { p.style.top = up + "px"; p.classList.add("up"); } else p.scrollIntoView({ block: "nearest", behavior: still.matches ? "auto" : "smooth" }); }
+}
+document.addEventListener("pointerdown", e => { if ($("jot") && !e.target.closest("#jot, .hit")) shut(); }); document.addEventListener("keydown", e => { if (e.key === "Escape") { const b = $("jot"); shut(); if (b) { e.stopPropagation(); $("seahits").querySelector(`[aria-label^="${picked.getDate()} de "]`)?.focus(); } } }, true);
+/* El panel del feed: solo cuando ya hay algo anotado, y quieto. */
+function panel() {
+  const o = only1; only1 = -1; const v = net(T0), week = sum(Array.from({ length: 7 }, (_, i) => net(plus(T0, i - 6)))); only1 = o; $("moneypanel").hidden = !sources.length; if ($("moneypanel").hidden) return;
+  $("feedday").textContent = cash(v); $("feedweek").textContent = cash(week) + " en 7 días"; if ($("feedsea").clientWidth) { colors(); small($("feedsea"), 0, 62, pal); }
+}
+const turn = n => { shut(); month = span === "month" ? new Date(month.getFullYear(), month.getMonth() + n, 1) : new Date(month.getFullYear() + n, month.getMonth(), 1); picked = same(month, new Date(T0.getFullYear(), T0.getMonth(), 1)) ? new Date(T0) : new Date(month); tide.lens = null; money(true); }; $("moneyback").onclick = () => turn(-1); $("moneynext").onclick = () => turn(1);
+$("veil").onclick = async () => { shut(); if (await send("moneyhide", veil ? "0" : "1") === 200) await load(); else toast(LOST); };
+document.addEventListener("click", e => { const b = e.target.closest?.("[data-src],[data-span],#moneypanel"); if (!b) return; if (b.id === "moneypanel") return view("money"); shut(); if (b.dataset.src) { only1 = +b.dataset.src; money(); } else if (b.dataset.span && span !== b.dataset.span) { span = b.dataset.span; tide.lens = null; money(true); } });
+addEventListener("resize", () => { if (D) { shut(); money(); } }); document.addEventListener("visibilitychange", go);
+return {
+  load() { const now = midnight(), was = T0; T0 = now; if (+was !== +now && same(picked, was)) { picked = now; if (month.getMonth() === was.getMonth() && month.getFullYear() === was.getFullYear()) month = new Date(now.getFullYear(), now.getMonth(), 1); } read(); $("veil").setAttribute("aria-pressed", veil); $("veil").title = veil ? "Mostrar montos" : "Ocultar montos"; money(); },
+  show() { shut(); money(true); }, paint() { light = null; if (D) money(); },
+};
+})();
+
 let shown = "";
 async function load() {
   const text = await (await fetch("data")).text(); D = JSON.parse(text); loadedAt = performance.now(); build();
   if (!document.activeElement?.matches("#goal input, #rows input")) { goal = D.goal; draw(); }
-  taskList(); feed(); aiPanel(); progress(); me(); repoList(); cards(); rail(); liveBox(); if ($("cloud").open && step === "on" && D.cloud.on && !$("cloudbox").querySelector(":disabled")) cloudBox(); if (!shown) { dark = D.theme ? D.theme === "dark" : matchMedia("(prefers-color-scheme: dark)").matches; paint(); view("feed"); document.body.hidden = false; shown = "x"; }
+  taskList(); feed(); aiPanel(); progress(); me(); repoList(); cards(); rail(); liveBox(); purse.load(); if ($("cloud").open && step === "on" && D.cloud.on && !$("cloudbox").querySelector(":disabled")) cloudBox(); if (!shown) { dark = D.theme ? D.theme === "dark" : matchMedia("(prefers-color-scheme: dark)").matches; paint(); view("feed"); document.body.hidden = false; shown = "x"; }
   hello();
 }
 let wait; const changed = () => { wait ??= setTimeout(() => { wait = null; load().catch(() => { }); }, 1500); };
@@ -1148,13 +1295,13 @@ setInterval(changed, 60000);
 let timer; function toast(t, undo) { $("toast").textContent = t; if (undo) { const b = document.createElement("button"); b.textContent = "Deshacer"; b.onclick = () => { $("toast").hidden = true; undo(); }; $("toast").append(b); } $("toast").hidden = false; clearTimeout(timer); timer = setTimeout(() => $("toast").hidden = true, 3500); }
 
 /* ---------- Navegación, tema y ayudas ---------- */
-function view(v) { for (const id of ["feed", "analysis", "tasks", "me"]) $(id).hidden = id !== v; if (v === "tasks") $("task").focus(); if (v === "me") showTab(tab); else { place(); blockGo(); } closeMenu(); document.querySelectorAll("[data-view]").forEach(b => b.dataset.view === v ? b.setAttribute("aria-current", "page") : b.removeAttribute("aria-current")); scrollTo(0, 0); }
+function view(v) { for (const id of ["feed", "analysis", "tasks", "money", "me"]) $(id).hidden = id !== v; if (v === "tasks") $("task").focus(); if (v === "me") showTab(tab); else { place(); blockGo(); } if (v === "money") purse.show(); else if (v === "feed") purse.load(); closeMenu(); document.querySelectorAll("[data-view]").forEach(b => b.dataset.view === v ? b.setAttribute("aria-current", "page") : b.removeAttribute("aria-current")); scrollTo(0, 0); }
 const tabs = [...document.querySelectorAll("[data-view]")]; tabs.forEach((b, i) => { b.onclick = () => view(b.dataset.view); b.title = `${b.textContent || "Perfil"} (Ctrl+${i + 1})`; });
 document.addEventListener("keydown", e => { if (e.ctrlKey && tabs[e.key - 1] && !hi) { e.preventDefault(); view(tabs[e.key - 1].dataset.view); } });
 if (window.chrome?.webview) document.documentElement.classList.add("native");
 document.querySelectorAll("#modes button").forEach(b => b.onclick = () => { mode = b.dataset.mode; offset = 0; draw(); });
 $("back").onclick = () => { offset--; draw(); }; $("next").onclick = () => { offset++; draw(); };
-let dark = true; function paint() { document.documentElement.style.colorScheme = dark ? "dark" : "light"; blockGo(true); }
+let dark = true; function paint() { document.documentElement.style.colorScheme = dark ? "dark" : "light"; blockGo(true); purse.paint(); }
 document.addEventListener("pointermove", e => { const t = e.target.closest?.("[data-tip]"), tip = $("tip"); tip.hidden = !t; if (!t) return; tip.textContent = t.dataset.tip; tip.style.left = Math.max(8, Math.min(e.clientX + 14, innerWidth - tip.offsetWidth - 8)) + "px"; tip.style.top = e.clientY - 38 + "px"; });
 load();
 </script>

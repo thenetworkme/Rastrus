@@ -9,7 +9,7 @@ sealed partial class Pill
         public AppKind Kind { get; init; }
     }
 
-    const uint Glass = 0xF2282929, Alert = 0xF2A3262B, Panel = 0xF82A2B2B, Card = 0xFF1B1C1C, Border = 0x24FFFFFF, Ink = 0xFFF7F7F5, Ink2 = 0xFFA6A7A3, Ink3 = 0xFF747571, Soft = 0x18FFFFFF, SoftHover = 0x30FFFFFF, Dark = 0xFF161717, Live = 0xFF58A6F7, Track = 0x22FFFFFF, Green = 0xFF3DD17A, Red = 0xFFE5484D;
+    const uint Glass = 0xF2282929, Alert = 0xF2A3262B, Panel = 0xF82A2B2B, Card = 0xFF1B1C1C, Border = 0x24FFFFFF, Ink = 0xFFF7F7F5, Ink2 = 0xFFA6A7A3, Ink3 = 0xFF747571, Soft = 0x18FFFFFF, SoftHover = 0x30FFFFFF, Dark = 0xFF161717, Live = 0xFF58A6F7, Track = 0x22FFFFFF, Green = 0xFF3DD17A, Red = 0xFFE5484D, Loss = 0xFFFF7D80;
     const float Wide = 400, Short = 226, Idle = 196, High = 42, Margin = 8;
     const int HideAfter = 6_000, Clock = 1, Hide = 2, Slide = 3, Motion = 4, Number = 5, MaxTasks = 5;
     const int SessionTab = 0, TasksTab = 1, RaceTab = 2, SoundTab = 3;
@@ -22,6 +22,7 @@ sealed partial class Pill
     readonly Func<string[]> projects;
     readonly Func<(double focus, List<AppShare> apps)> today;
     readonly Func<List<TaskRow>> loadTasks;
+    readonly Func<(long cents, List<string> sources, bool hide)> loadMoney;
     readonly Action<string, string> act;
     readonly Action<Exception> log;
     readonly nint hwnd;
@@ -45,10 +46,10 @@ sealed partial class Pill
     int hover = -1;
     bool open, visible, covered = true; // oculta hasta saber qué hay al frente
 
-    public Pill(Session session, Pomodoro pomodoro, Func<string[]> projects, Func<(double, List<AppShare>)> today, Func<List<TaskRow>> tasks, Action<string, string> act, Action<Exception> log, Sound sound)
+    public Pill(Session session, Pomodoro pomodoro, Func<string[]> projects, Func<(double, List<AppShare>)> today, Func<List<TaskRow>> tasks, Func<(long, List<string>, bool)> money, Action<string, string> act, Action<Exception> log, Sound sound)
     {
         self = this;
-        (this.session, this.pomodoro, this.projects, this.today, loadTasks, this.act, this.log) = (session, pomodoro, projects, today, tasks, act, log);
+        (this.session, this.pomodoro, this.projects, this.today, loadTasks, loadMoney, this.act, this.log) = (session, pomodoro, projects, today, tasks, money, act, log);
         (this.sound, shape) = (sound, new Shape(sound));
         shape.Step();
         hwnd = Create();
@@ -135,6 +136,35 @@ sealed partial class Pill
         Update();
     }
 
+    // Anotar una ganancia (1) o una pérdida (-1); 0: no se está anotando.
+    (long cents, List<string> sources, bool hide) money = (0, [], false);
+    int sign;
+    string amount = "", source = ""; // lo escrito y el origen elegido
+
+    static readonly string[] Ideas = ["Trabajo", "Inversiones", "Cripto", "Apuestas"]; // hasta que haya orígenes propios
+    IEnumerable<string> Sources => money.sources.Count == 0 ? Ideas : money.sources.Take(6);
+
+    void Noting(int value)
+    {
+        if (sign == 0) (amount, source) = ("", Sources.First());
+        sign = value;
+        if (value == 0) { draft = ""; StopTyping(); Update(); }
+        else if (field == "moneynew" && typing) Update();
+        else Type("money");
+    }
+
+    /// <summary>Guarda lo anotado si ya tiene monto y origen. Lo que falta por escribir recibe el cursor.</summary>
+    void SaveMoney()
+    {
+        if (field == "money") amount = draft;
+        else if (field == "moneynew" && Store.OneLine(draft, Money.MaxSource).Replace("|", " ").Trim() is { Length: > 0 } name) source = name;
+        long cents = Money.Cents(amount);
+        if (cents == 0) { Type("money"); draft = amount; Update(); return; }
+        string line = $"{Money.Today}|{sign * cents}|{source}|";
+        Noting(0);
+        act("moneyadd", line);
+    }
+
     /// <summary>La píldora nunca toma el foco, salvo mientras se escribe una tarea o un proyecto.</summary>
     void Type(string command)
     {
@@ -158,6 +188,11 @@ sealed partial class Pill
 
     void Key(char k)
     {
+        if (field is "money" or "moneynew" && k is '\r' or '\x1b')
+        {
+            if (k == '\r') SaveMoney(); else Noting(0);
+            return;
+        }
         switch (k)
         {
             case '\r' when draft.Trim().Length > 0:
@@ -174,7 +209,8 @@ sealed partial class Pill
             case '\x16': draft += Clipboard(); break; // Ctrl+V
             default: if (char.IsControl(k)) return; draft += k; break;
         }
-        int max = field == "taskadd" ? Program.MaxTask : Program.MaxProject;
+        if (field == "money") draft = string.Concat(draft.Where(d => char.IsAsciiDigit(d) || d is '.' or ','));
+        int max = field switch { "taskadd" => Program.MaxTask, "money" => 12, "moneynew" => Money.MaxSource, _ => Program.MaxProject };
         if (draft.Length > max) draft = draft[..max];
         Update();
     }
@@ -201,7 +237,7 @@ sealed partial class Pill
     public void Refresh()
     {
         if (!session.Active) return;
-        if (open) ((focus, shares), tasks) = (today(), loadTasks());
+        if (open) ((focus, shares), tasks, money) = (today(), loadTasks(), loadMoney());
         Update();
     }
 
@@ -210,6 +246,7 @@ sealed partial class Pill
         sound.Sync(session.State == SessionState.Running && !pomodoro.Break, Warn, session.Active ? session.Elapsed(Program.Now) : 0);
         bool show = !covered;
         if (!session.Active) open = false;
+        if (!open) sign = 0;
         if (!open && typing) { StopTyping(); return; } // vuelve a llamar aquí
         if (show) Draw();
         if (show && !visible && !hidden) Timer(Hide, HideAfter);
@@ -367,9 +404,26 @@ sealed partial class Pill
         float High2(TaskRow t) => filter == null && t.Project.Length > 0 ? 48 : Row; // con el proyecto debajo
         string? next = tasks.Find(t => t.Done == 0)?.Text;
         float useHigh = 70 + Math.Max(1, shares.Count) * 30 + 8, taskHigh = (next == null ? 44 : 70) + 8 + Input + 6, projectHigh = 60 + chipsHigh, pomodoroHigh = 60;
+        var origins = new List<(string? name, float x, float y, float w)>(); // null: uno nuevo
+        float moneyHigh = 60;
+        if (open && tab == SessionTab && sign != 0)
+        {
+            using var probe = new Canvas(1, 1);
+            float cx = Pad, cy = 0;
+            string[] all = [.. Sources];
+            if (!all.Contains(source)) all = [source, .. all];
+            foreach (string? p in (string?[])[.. all, null])
+            {
+                float cw = p == null ? field == "moneynew" ? 160 : probe.Measure("+  Otro", 14) + 28 : Math.Min(Wide - Pad * 2, probe.Measure(p, 14) + 28);
+                if (cx + cw > Wide - Pad) { cx = Pad; cy += 41; }
+                origins.Add((p, cx, cy, cw));
+                cx += cw + 7;
+            }
+            moneyHigh = 172 + cy + Input + 12 + 44 + 12;
+        }
         float listHigh = 8 + (listed.Count == 0 ? 36 : listed.Sum(High2)) + 4 + Input + 8 + (more > 0 ? 28 : 0);
         float stepHigh = 4 + 50 * ((reached >= 0 ? 1 : 0) + (reached + 1 < Progress.Steps.Length ? 1 : 0)), doneHigh = 44 + (showDone ? done.TakeLast(MaxTasks).Sum(High2) + 8 : 0);
-        float h = !open ? High : top0 + 12 + (tab == RaceTab ? RaceHigh : tab == SoundTab ? SoundHigh : tab == TasksTab ? chipsHigh + listHigh + stepHigh + doneHigh + Gap * 2 : useHigh + taskHigh + projectHigh + pomodoroHigh + Gap * 3);
+        float h = !open ? High : top0 + 12 + (tab == RaceTab ? RaceHigh : tab == SoundTab ? SoundHigh : tab == TasksTab ? chipsHigh + listHigh + stepHigh + doneHigh + Gap * 2 : sign != 0 ? moneyHigh : useHigh + taskHigh + projectHigh + moneyHigh + pomodoroHigh + Gap * 4);
         float w = open ? Wide : small;
 
         hits.Clear();
@@ -455,6 +509,63 @@ sealed partial class Pill
         Box(right + 186, 6, 30, 30, 15, Over() ? SoftHover : Soft);
         float k = open ? -1 : 1, ax = right + 201;
         Stroke(Ink, 1.8f, ax - 5, 21 - 2.5f * k, ax, 21 + 2.5f * k, ax + 5, 21 - 2.5f * k);
+
+        // Lo de hoy y, al pulsar Ganancia o Pérdida, el monto y de dónde viene.
+        void MoneyCard(float y)
+        {
+            Box(Left, y, Inner, moneyHigh, 18, Card);
+            Text("Ganancias de hoy", Pad, y + 9, 160, 14.5f, Ink);
+            Text(money.hide ? "•••" : Money.Say(money.cents), Pad, y + 29, 160, 13.5f, money.cents > 0 && !money.hide ? Green : money.cents < 0 && !money.hide ? Loss : Ink2);
+            if (sign == 0)
+            {
+                foreach (int side in (int[])[1, -1])
+                {
+                    float bx = side > 0 ? 194 : 287;
+                    Hit(bx, y + 13, 87, 34, "money", side.ToString());
+                    Box(bx, y + 13, 87, 34, 17, Over() ? SoftHover : Soft);
+                    Text(side > 0 ? "Ganancia" : "Pérdida", bx, y + 19, 87, 14, side > 0 ? Green : Loss, 1);
+                }
+                return;
+            }
+            uint tone = sign > 0 ? Green : Loss;
+            Hit(338, y + 13, 34, 34, "money", "0");
+            Box(338, y + 13, 34, 34, 17, Over() ? SoftHover : Soft);
+            Stroke(Ink2, 1.7f, 350, y + 25, 360, y + 35);
+            Stroke(Ink2, 1.7f, 360, y + 25, 350, y + 35);
+            const float Half = (Wide - Pad * 2) / 2;
+            Box(Pad, y + 60, Half * 2, 40, 13, Soft);
+            foreach (int side in (int[])[1, -1])
+            {
+                float bx = side > 0 ? Pad : Pad + Half;
+                Hit(bx, y + 60, Half, 40, "money", side.ToString());
+                if (side == sign) Box(bx + 3, y + 63, Half - 6, 34, 10, tone & 0xFFFFFF | 0x30000000);
+                Text(side > 0 ? "Ganancia" : "Pérdida", bx, y + 69, Half, 14.5f, side == sign ? tone : Over() ? Ink : Ink2, 1, side == sign);
+            }
+            bool active = typing && field == "money";
+            string shown = active ? draft : amount, text = "$" + (shown.Length == 0 ? "0" : shown);
+            Hit(Pad, y + 106, Half * 2, 58, "money", sign.ToString());
+            float wide = c.Measure(text, 36 * s, true) / s, start = (Wide - wide) / 2;
+            c.Text(text, start * s, (y + 110) * s, (wide + 4) * s, 50 * s, 36 * s, shown.Length == 0 ? Ink3 : tone, 0, true);
+            if (active)
+            {
+                float caret = shown.Length == 0 ? start + c.Measure("$", 36 * s, true) / s : start + wide + 2;
+                Stroke(Ink, 1.6f, caret, y + 118, caret, y + 152);
+            }
+            foreach (var (name, x, dy, cw) in origins)
+            {
+                float cy = y + 172 + dy;
+                if (name == null) { Field("moneynew", x, cy, cw, 17, "+  Otro", "Nombre"); continue; }
+                bool chosen = name == source && field != "moneynew";
+                Hit(x, cy, cw, Input, "moneysource", name);
+                Box(x, cy, cw, Input, 17, chosen ? Ink : Over() ? SoftHover : Soft);
+                Text(name, x + 8, cy + 6, cw - 16, 14, chosen ? Dark : Ink2, 1);
+            }
+            bool ready = Money.Cents(active ? draft : amount) > 0;
+            float by = y + moneyHigh - 56;
+            Hit(Pad, by, Half * 2, 44, "moneysave");
+            Box(Pad, by, Half * 2, 44, 14, ready ? Ink : Soft);
+            Text("Guardar", Pad, by + 11, Half * 2, 14.5f, ready ? Dark : Ink3, 1, true);
+        }
 
         // Campo para escribir. Se mide con un carácter extra porque los espacios finales no cuentan.
         void Field(string command, float x, float y, float fw, float radius, string label, string hint, bool bare = false)
@@ -649,6 +760,7 @@ sealed partial class Pill
                 float dy2 = y + 44;
                 if (showDone) foreach (var t in done.TakeLast(MaxTasks)) dy2 += TaskLine(t, dy2);
             }
+            else if (sign != 0) MoneyCard(y);
             else
             {
                 Box(Left, y, Inner, useHigh, 18, Card);
@@ -694,6 +806,9 @@ sealed partial class Pill
                 }
                 if (choosing) Field("projectnew", newX, y + 60 + newY, newW, 17, "+  Nuevo", "Nombre y Enter");
                 y += projectHigh + Gap;
+
+                MoneyCard(y);
+                y += moneyHigh + Gap;
 
                 Box(Left, y, Inner, pomodoroHigh, 18, Card);
                 Hit(Left, y, Inner, pomodoroHigh, "pomodoro");
@@ -844,7 +959,10 @@ sealed partial class Pill
         else if (cmd == "tab") { StopTyping(); tab = int.Parse(arg); hover = -1; Update(); }
         else if (cmd == "choose") { StopTyping(); choosing = !choosing; Update(); }
         else if (cmd == "project") { choosing = false; act(cmd, arg); }
-        else if (cmd == "type") Type(arg);
+        else if (cmd == "money") { if (field == "money") amount = draft; Noting(int.Parse(arg)); }
+        else if (cmd == "moneysource") { if (field == "money") amount = draft; source = arg; Type("money"); draft = amount; Update(); }
+        else if (cmd == "moneysave") SaveMoney();
+        else if (cmd == "type") { if (field == "money") amount = draft; Type(arg); }
         else act(cmd, arg);
     }
 }

@@ -40,6 +40,7 @@ public sealed unsafe partial class Store : ISink, ISessionSink, IDisposable
         Run("CREATE TABLE IF NOT EXISTS post(id INTEGER PRIMARY KEY, session_id INTEGER NOT NULL DEFAULT 0, parent INTEGER NOT NULL DEFAULT 0, at_utc INTEGER NOT NULL, text TEXT NOT NULL DEFAULT '', image TEXT NOT NULL DEFAULT '', liked INTEGER NOT NULL DEFAULT 0, hidden INTEGER NOT NULL DEFAULT 0)");
         Run("CREATE TABLE IF NOT EXISTS cloud(kind TEXT NOT NULL, uid TEXT NOT NULL, id INTEGER NOT NULL, hash TEXT NOT NULL, PRIMARY KEY(kind,uid)) WITHOUT ROWID"); // ver CloudStore.cs
         Run("CREATE TABLE IF NOT EXISTS work_commit(hash TEXT PRIMARY KEY, repo TEXT NOT NULL, at_utc INTEGER NOT NULL, subject TEXT NOT NULL, added INTEGER NOT NULL, removed INTEGER NOT NULL) WITHOUT ROWID"); // no se sincroniza
+        Run("CREATE TABLE IF NOT EXISTS money(id INTEGER PRIMARY KEY, day INTEGER NOT NULL, cents INTEGER NOT NULL, source TEXT NOT NULL, note TEXT NOT NULL DEFAULT '', created_utc INTEGER NOT NULL)");
         Column("app", "path", "TEXT NOT NULL DEFAULT ''");
         Column("app", "kind", "INTEGER NOT NULL DEFAULT -1"); // -1: sin elegir
         Column("token", "tool", "INTEGER NOT NULL DEFAULT 0"); // los de antes son de Claude Code
@@ -384,6 +385,48 @@ public sealed unsafe partial class Store : ISink, ISessionSink, IDisposable
         var r = new List<(long, long)>();
         Query("SELECT done_utc,session_id FROM task WHERE done_utc<>0", s => r.Add((Int(s, 0), Int(s, 1))));
         return r;
+    }
+
+    // --- Ganancias ---
+
+    /// <summary>Sin distinguir mayúsculas, un origen ya usado conserva cómo se escribió la primera vez.</summary>
+    public long AddMoney(MoneyRow m, long now)
+    {
+        string source = MoneySources().Find(s => Same(s, m.Source)) ?? m.Source;
+        Run("INSERT INTO money(day,cents,source,note,created_utc) VALUES(?,?,?,?,?)", m.Day, m.Cents, source, m.Note, now);
+        return Native.sqlite3_last_insert_rowid(db);
+    }
+
+    public void DeleteMoney(long id) => Run("DELETE FROM money WHERE id=?", id);
+
+    /// <summary>En el orden en que se anotaron.</summary>
+    public List<MoneyRow> MoneyRows()
+    {
+        var r = new List<MoneyRow>();
+        Query("SELECT id,day,cents,source,note FROM money ORDER BY created_utc,id", s => r.Add(new(Int(s, 0), (int)Int(s, 1), Int(s, 2), Text(s, 3), Text(s, 4))));
+        return r;
+    }
+
+    public long MoneyOn(int day)
+    {
+        long r = 0;
+        Query("SELECT IFNULL(SUM(cents),0) FROM money WHERE day=?", s => r = Int(s, 0), day);
+        return r;
+    }
+
+    /// <summary>De dónde vienen, los usados más recientemente primero.</summary>
+    public List<string> MoneySources()
+    {
+        var r = new List<string>();
+        Query("SELECT source FROM money GROUP BY source ORDER BY MAX(created_utc) DESC,MAX(id) DESC", s => r.Add(Text(s, 0)));
+        return r;
+    }
+
+    /// <summary>En una línea, sin espacios de más y con un largo máximo.</summary>
+    public static string OneLine(string s, int max)
+    {
+        s = string.Join(' ', s.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+        return s.Length > max ? s[..max].TrimEnd() : s;
     }
 
     // --- Ajustes ---

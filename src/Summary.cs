@@ -152,6 +152,19 @@ public static class Summary
                 w.WriteEndObject();
             }
             w.WriteEndArray();
+            w.WriteBoolean("moneyhide", store.Get("moneyhide") == "1");
+            w.WriteStartArray("money");
+            foreach (var m in store.MoneyRows())
+            {
+                w.WriteStartArray();
+                w.WriteNumberValue(m.Id);
+                w.WriteNumberValue(m.Day);
+                w.WriteNumberValue(m.Cents);
+                w.WriteStringValue(m.Source);
+                w.WriteStringValue(m.Note);
+                w.WriteEndArray();
+            }
+            w.WriteEndArray();
             w.WriteStartArray("posts");
             var posts = store.Posts();
             var comments = posts.Where(p => p.Parent != 0).ToLookup(p => p.Parent);

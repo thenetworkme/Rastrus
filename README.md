@@ -30,7 +30,7 @@ Los dos usan los mismos datos, en `~/.local/share/rastro`, que se conservan al q
 ## Sesiones
 Rastro registra todo el día. Una sesión marca además el rato en que trabajas a propósito, y es lo que cuenta para la meta, los récords y la racha.
 
-- Se inicia desde la píldora, la ventana o el menú. La píldora, siempre visible arriba al centro, pasa a mostrar el reloj; la flecha abre un panel con sus pestañas: **Sesión** (tiempo en sesión y apps de hoy, siguiente tarea, proyecto y pomodoro), **Tareas** y **Sonido**. Se arrastra a los lados y no aparece con apps a pantalla completa.
+- Se inicia desde la píldora, la ventana o el menú. La píldora, siempre visible arriba al centro, pasa a mostrar el reloj; la flecha abre un panel con sus pestañas: **Sesión** (tiempo en sesión y apps de hoy, siguiente tarea, proyecto, ganancias de hoy y pomodoro), **Tareas** y **Sonido**. Se arrastra a los lados y no aparece con apps a pantalla completa.
 - Tras 6 s sin el mouse encima se esconde y deja una minibarra en el borde superior. Con sesión muestra el ícono de la app al frente y el tiempo en minutos, con un punto azul en marcha y gris en pausa; sin sesión es solo una línea oscura. Detén el mouse sobre ella y la píldora vuelve. La chincheta del panel lo deja fijo.
 - Se pausa sola si te ausentas 3 min, bloqueas o suspendes la PC, descontando desde tu última actividad, y sigue al volver. Tras más de 1 h de ausencia se cierra donde quedó. Una pausa manual solo la quitas tú.
 - Las de menos de 1 min no se guardan. Una sesión **larga** dura 90 min o más. La **racha** son días seguidos con al menos 10 min.
@@ -63,6 +63,13 @@ No tienen página propia: el proyecto es un dato de cada sesión.
 - Una tarea anotada en la píldora va al proyecto del filtro o, si ves todas, al de la sesión.
 - **En la píldora:** con una sesión en marcha, abre la flecha y anótala en **Sesión** o en **Tareas**. Enter guarda y deja escribir otra; Esc termina. Solo mientras escribes la píldora toma el teclado; después lo devuelve a tu app. Muestra hasta 5, y aparte las hechas en la sesión.
 - **En la ventana:** en **Tareas** están todas, más las completadas de los últimos 7 días. Solo se borran las pendientes, porque las completadas cuentan para retos y logros.
+
+## Ganancias
+Para anotar lo que ganas o pierdes cada día, venga de donde venga: trabajo, inversiones, cripto, apuestas o lo que quieras.
+- **Anotar:** pulsa un día del calendario, elige **Ganancia** o **Pérdida**, escribe el monto y de dónde viene. La nota es opcional. Con una sesión en marcha también puedes anotar lo de hoy desde la píldora, en **Sesión**.
+- **El calendario:** cada día es una ola, verde si ganaste y coral si perdiste. **Año** junta los doce meses en una sola. Los orígenes de arriba muestran solo lo de uno.
+- **Quitar:** pulsa el día y la × de la fila; el aviso permite deshacerlo.
+- El ojo oculta los montos en la ventana y en la píldora. Nunca salen en tu perfil, tus cards ni tus publicaciones, ni con la píldora cerrada.
 
 ## Perfil
 Reúne lo que antes estaba en Progreso y Mi año.
@@ -120,7 +127,7 @@ Agrupan el tiempo del reporte por app o título y no dependen de los proyectos d
 
 ## Cuenta y sincronización
 La primera vez, Rastro te pide entrar con GitHub en tu navegador y elegir tu meta semanal. Sin cuenta no se puede usar la ventana ni iniciar sesiones; el registro de apps funciona igual y se queda en tu PC. Si la sesión caduca no pierdes el acceso: vuelve a entrar desde tu perfil, en **···** > **Cuenta y sincronización**. Rastro nunca ve tu contraseña, y de GitHub solo recibe tu perfil y tu correo. Tus datos se copian en la nube (Supabase) y aparecen en tus otros PC.
-- **Se sube:** sesiones terminadas, tareas, proyectos, metas, perfil, publicaciones, comentarios y sus fotos.
+- **Se sube:** sesiones terminadas, tareas, proyectos, metas, perfil, publicaciones, comentarios y sus fotos, y tus ganancias con sus notas.
 - **Se queda en tu PC:** títulos de ventana, tiempo por app, tipos de app, tokens y límites de Claude Code y Codex, los commits y sus carpetas, y `config.json`.
 - **Cuándo:** al terminar una sesión, cada 15 min, y al abrir la ventana y cada 5 min mientras siga abierta. Una vez dentro, sin internet todo funciona igual y se sube después.
 - **Si cambias lo mismo en dos PC** antes de sincronizar, queda lo del último que sincronice.
@@ -166,6 +173,7 @@ C# sin WinForms ni WPF: API de Windows directa, SQLite del propio sistema y una 
 | `src/Pill.cs`, `src/Pill.Windows.cs`, `src/Canvas.Windows.cs` | La píldora y su panel, y cómo se dibujan |
 | `src/Sound.cs`, `src/Synth.cs`, `src/Shape.cs`, `src/Speaker.Windows.cs`, `src/Chime.cs` | El sonido de las sesiones: cuándo suena, cómo se genera, la forma que se mueve con él y la salida de audio; y la campana del pomodoro |
 | `src/Phone.cs` | Los avisos del pomodoro en el teléfono, con ntfy |
+| `src/Money.cs` | Leer y escribir los montos de Ganancias |
 | `src/Store.cs` | Base de datos, y las columnas nuevas al actualizar |
 | `src/Update.cs` | Buscar, comprobar y descargar versiones nuevas |
 | `src/Cloud.cs` | Cuenta y conexión con Supabase |

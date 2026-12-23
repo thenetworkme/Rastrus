@@ -574,8 +574,24 @@ string View(Store s) => string.Join(";", s.Sessions(0).Select(x => $"{x.Project}
     + "|" + string.Join(";", s.Tasks(0, 0).Select(t => $"{t.Text}:{t.Project}:{t.Done}").Order())
     + "|" + string.Join(";", s.Projects().Select(p => $"{p.name}:{s.Goals()[p.id]}").Order())
     + "|" + string.Join(";", s.Posts().Where(p => p.Parent == 0).Select(p => $"{p.Text}:{(p.Session == 0 ? "" : s.Sessions(0).Single(x => x.Id == p.Session).Project)}:{p.Image}:{p.Liked}({string.Join(",", s.Posts().Where(c => c.Parent == p.Id).Select(c => c.Text))})").Order())
-    + "|" + s.Get("bio") + s.Get("goal");
+    + "|" + s.Get("bio") + s.Get("goal") + string.Join(";", s.MoneyRows().Select(m => $"{m.Day}:{m.Cents}:{m.Source}:{m.Note}").Order());
 
+Test("ganancias: montos, orígenes y lo que se rechaza", () =>
+{
+    foreach (var (text, cents) in new[] { ("150", 15000L), ("1,250.50", 125050), ("12,5", 1250), ("$ 7", 700), ("1,250", 125000), ("0.005", 1), (".5", 50), ("0", 0), ("-5", 0), ("+5", 0), ("abc", 0), ("", 0), ("1e9", 0), ("999999999999999", 0) }) Eq(cents, Money.Cents(text));
+    Eq("+$1,250.50", Money.Say(125050)); Eq("−$40", Money.Say(-4000)); Eq("$0", Money.Say(0));
+    int today = Money.Today; foreach (string bad in new[] { "", "20261221|100|X", "20261340|100|X|", "20261221|0|X|", "20261221|1.5|X|", "20261221|100|  |", "20261221|99999999999999|X|", "29990101|100|X|", new string('1', 400) }) Eq(null, Money.Read(bad));
+    Eq(new MoneyRow(0, 20261221, -4050, "Mi cripto", "vendí | todo"), Money.Read("20261221|-4050|  Mi   cripto |vendí | todo ")); Eq(24, Money.Read($"{today}|1|{new string('x', 60)}|")!.Source.Length);
+    using var s = new Store(Path.Combine(dir, "money.db")); s.AddMoney(new(0, 20261221, 500, "Cripto", ""), 1); long b = s.AddMoney(new(0, 20261221, -200, "Polymarket", "Fed"), 2); s.AddMoney(new(0, 20261222, 100, "cripto", ""), 3);
+    Eq(300L, s.MoneyOn(20261221)); Eq(0L, s.MoneyOn(20261220)); Eq("Cripto,Polymarket", string.Join(",", s.MoneySources())); s.DeleteMoney(b); Eq(500L, s.MoneyOn(20261221)); Eq(2, s.MoneyRows().Count);
+    using var doc = JsonDocument.Parse(Summary.Build(s, DateTime.Now)); Eq("""[[1,20261221,500,"Cripto",""],[3,20261222,100,"Cripto",""]]""", doc.RootElement.GetProperty("money").GetRawText());
+});
+Test("nube: las ganancias van y vuelven, y borrarlas no deja rastro", () =>
+{
+    var f = new FakeCloud(); var (c1, a, _) = Pc(f, "m1"); var (c2, b, _) = Pc(f, "m2"); a.AddMoney(new(0, 20261221, 12850, "Cripto", "nota ñ"), T); b.AddMoney(new(0, 20261220, -3500, "Polymarket", ""), T + 1);
+    Enter(c1, c2); c1.Sync(); Eq(View(a), View(b)); Eq(2, a.MoneyRows().Count); int before = f.Log.Count(l => l.StartsWith("POST rest")); c1.Sync(); c2.Sync(); Eq(before, f.Log.Count(l => l.StartsWith("POST rest")));
+    b.DeleteMoney(b.MoneyRows().Single(m => m.Source == "Cripto").Id); c2.Sync(); c1.Sync(); Eq(View(a), View(b)); Eq(-3500L, a.MoneyRows().Single().Cents); Eq(false, Sent(f).Contains("nota")); a.Dispose(); b.Dispose();
+});
 Test("teléfono: programa la vuelta, la cancela si te saltas el descanso y no repite", () =>
 {
     using var s = new Store(Path.Combine(dir, "tel.db")); var f = new FakeNtfy(); long now = T; var p = new Phone(f, ms => now += ms, () => now); string Sync() { f.Log.Clear(); p.Sync(s); return string.Join(" ", f.Log); }

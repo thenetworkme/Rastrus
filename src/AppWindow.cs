@@ -246,6 +246,15 @@ static class AppWindow
             case "commentdel" when long.TryParse(body, out long comment):
                 lock (gate) if (store.Post(comment) is { Parent: not 0 }) store.DeletePost(comment);
                 return 200;
+            case "moneyadd" when Money.Read(body) is { } entry:
+                lock (gate) store.AddMoney(entry, Program.Now);
+                return 200;
+            case "moneydel" when long.TryParse(body, out long noted):
+                lock (gate) store.DeleteMoney(noted);
+                return 200;
+            case "moneyhide" when body is "0" or "1":
+                lock (gate) store.Set(path, body);
+                return 200;
             case "profile" when body.Split('\n') is { Length: 6 } fields && fields.All(x => x.Length <= 160) && fields[0].Trim().Length is > 0 and <= 40:
                 lock (gate)
                     foreach (var (key, value) in ((string[])["name", "bio", "instagram", "linkedin", "github", "web"]).Zip(fields)) store.Set(key, value.Trim());

@@ -19,6 +19,7 @@ public sealed unsafe partial class Store
         ("task", ["id", "text", "done_utc", "session_id", "project", "deleted"]),
         ("post", ["id", "session_id", "at_utc", "text", "image", "liked", "hidden", "deleted"]),
         ("comment", ["id", "post_id", "at_utc", "text", "deleted"]),
+        ("money", ["id", "day", "cents", "source", "note", "created_utc", "deleted"]),
     ];
 
     static readonly string[] CloudSettings = ["name", "bio", "instagram", "linkedin", "github", "web", "photo", "banner", "goal"];
@@ -64,6 +65,7 @@ public sealed unsafe partial class Store
         "setting" => Body(kind, uid, "", true),
         "task" => Body(kind, uid, "", 0, null, "", true),
         "post" => Body(kind, uid, null, 0, "", "", false, false, true),
+        "money" => Body(kind, uid, 0, 0, "", "", 0, true),
         _ => Body(kind, uid, null, 0, "", true),
     };
 
@@ -113,6 +115,10 @@ public sealed unsafe partial class Store
         }
         foreach (var c in rows.Where(p => p.Parent != 0))
             if (posts.TryGetValue(c.Parent, out var post) && Uid("comment", c.Id) is { } uid) all["comment"][uid] = Body("comment", uid, post, c.At, c.Text, false);
+        var money = new List<(long id, long day, long cents, string source, string note, long created)>();
+        Query("SELECT id,day,cents,source,note,created_utc FROM money", s => money.Add((Int(s, 0), Int(s, 1), Int(s, 2), Text(s, 3), Text(s, 4), Int(s, 5))));
+        foreach (var m in money)
+            if (Uid("money", m.id) is { } uid) all["money"][uid] = Body("money", uid, m.day, m.cents, m.source, m.note, m.created, false);
         return all;
     }
 
@@ -235,6 +241,11 @@ public sealed unsafe partial class Store
                 if (parent == 0) return false; // su publicación se borró
                 if (id == 0) id = AddPost(Num("at_utc"), "", parent: parent);
                 Run("UPDATE post SET parent=?,at_utc=?,text=? WHERE id=?", parent, Num("at_utc"), Str("text"), id);
+                break;
+            case "money":
+                if (deleted) { DeleteMoney(id); return false; }
+                if (id == 0) id = AddMoney(new(0, 0, 0, "", ""), 0);
+                Run("UPDATE money SET day=?,cents=?,source=?,note=?,created_utc=? WHERE id=?", Num("day"), Num("cents"), Str("source"), Str("note"), Num("created_utc"), id);
                 break;
         }
         Link(kind, uid, kind is "project" or "setting" ? 0 : id, "");

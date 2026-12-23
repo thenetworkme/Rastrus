@@ -89,7 +89,7 @@ static partial class Program
             store.Set("pomodoro_now", ""); // pudo quedar de un cierre inesperado
             session = new Session(store);
             sound.Saved = store.Get("sound") ?? "";
-            pill = new Pill(session, pomodoro, Projects, Today, () => store.Tasks(session.Id), (c, a) => Act(c, a), Log, sound);
+            pill = new Pill(session, pomodoro, Projects, Today, () => store.Tasks(session.Id), () => (store.MoneyOn(Money.Today), store.MoneySources(), store.Get("moneyhide") == "1"), (c, a) => Act(c, a), Log, sound);
             Start(id);
             Timer(MainTimer, 15_000);
             Refresh();
@@ -315,6 +315,10 @@ static partial class Program
                 if (session.Active && session.Id == target) session.SetProject(arg);
                 else store.SetProject(target, arg);
                 break;
+            case "moneyadd": // día|céntimos|origen|nota
+                if (Money.Read(arg) is not { } entry) return 0;
+                store.AddMoney(entry, Now);
+                break;
             case "taskadd":
                 string[] line = arg.Split('\n', 2); // proyecto y texto
                 if ((arg = OneLine(line[^1], MaxTask)).Length == 0) return 0;
@@ -350,16 +354,12 @@ static partial class Program
         SyncPomodoro();
         if (command is "start" or "stop" or "cutgo") SetRace();
         if (command is "start" or "stop" or "cutgo") pill?.Reveal();
-        else if (command.StartsWith("task")) pill?.Refresh();
+        else if (command.StartsWith("task") || command == "moneyadd") pill?.Refresh();
         else pill?.Update();
         return result;
     }
 
-    static string OneLine(string s, int max)
-    {
-        s = string.Join(' ', s.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
-        return s.Length > max ? s[..max].TrimEnd() : s;
-    }
+    static string OneLine(string s, int max) => Store.OneLine(s, max);
 
     static string[] Projects()
     {
