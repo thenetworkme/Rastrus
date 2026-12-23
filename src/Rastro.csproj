@@ -4,7 +4,7 @@
     <TargetFramework>net10.0-windows</TargetFramework>
     <RootNamespace>Rastro</RootNamespace>
     <AssemblyName>Rastro</AssemblyName>
-    <Version>0.4.6</Version>
+    <Version>0.4.7</Version>
     <Product>Rastro</Product>
     <Company>Rastro</Company>
     <AssemblyTitle>Rastro</AssemblyTitle>
