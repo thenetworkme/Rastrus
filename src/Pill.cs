@@ -194,10 +194,10 @@ sealed partial class Pill
         Animate();
     }
 
-    /// <summary>La forma del sonido solo se mueve si se ve: fluida en su pestaña y más despacio en la píldora cerrada.</summary>
+    /// <summary>La forma del sonido solo se mueve si se ve: fluida en su pestaña y más despacio en la píldora cerrada y la minibarra.</summary>
     void Animate()
     {
-        if (visible && !Mini && session.Active && shape.Awake && (!open || tab == SoundTab || sound.On)) Timer(Motion, open && tab == SoundTab ? 33 : 66);
+        if (visible && session.Active && shape.Awake && (!open || tab == SoundTab || sound.On)) Timer(Motion, open && tab == SoundTab ? 33 : 66);
         else StopTimer(Motion);
     }
 
@@ -207,7 +207,7 @@ sealed partial class Pill
         if (visible)
             if (still == null) Draw();
             else Frame();
-        if (!shape.Awake || Mini || !session.Active) StopTimer(Motion);
+        if (!shape.Awake || !session.Active) StopTimer(Motion);
     }
 
     // Lo que no se mueve se dibuja una vez por segundo; entre medias solo se pinta la forma encima.
@@ -702,12 +702,14 @@ sealed partial class Pill
         float text;
         using (var probe = new Canvas(1, 1)) text = probe.Measure(time, Size * s, true) / s;
         float left = current != null ? 35 : 19, w = left + text + 10;
-        using var c = new Canvas((int)MathF.Ceiling(w * s), (int)MathF.Ceiling(Tall * s));
+        var c = still = new Canvas((int)MathF.Ceiling(w * s), (int)MathF.Ceiling(Tall * s));
         c.Round(.5f, -10 * s, w * s - 1, (Tall + 10) * s - 1, 7 * s, Warn ? Alert : Glass, Border); // la parte de arriba queda fuera
-        c.Round(9 * s, 5.5f * s, 5 * s, 5 * s, 2.5f * s, Warn ? Ink : Dot);
+        if (sound.On) moving = to => shape.Tiny(to, w * s, s);
+        if (!sound.On || sound.Style == 0) c.Round(9 * s, 5.5f * s, 5 * s, 5 * s, 2.5f * s, Warn ? Ink : Dot);
         if (current != null) Icon(c, current, 19, 2, 12, s);
         c.Text(time, left * s, 0, (text + 4) * s, 16 * s, Size * s, Counting ? Ink : Ink2, 0, true);
-        c.Present(hwnd, x - (int)(w * s / 2), y);
+        spot = (x - (int)(w * s / 2), y);
+        Frame();
     }
 
     static string Hour(long at) => $"{DateTimeOffset.FromUnixTimeMilliseconds(at).LocalDateTime:H:mm}";

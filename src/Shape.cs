@@ -72,13 +72,26 @@ sealed class Shape(Sound sound)
     public void Small(Canvas c, float x, float w, float s)
     {
         if (sound.Style == 0) { Thread(c, x + 14 * s, x + w - 14 * s, 36.5f * s, 5.5f * s, 1, 1.5f * s); return; }
-        if (sound.Style == 1) { Ring(c, x + 20 * s, 21 * s, 6.4f * s, 1.5f * s, false); return; }
+        if (sound.Style == 1) Ring(c, x + 20 * s, 21 * s, 6.4f * s, 1.5f * s, false);
+        else Grid(c, x + 20 * s, 21 * s, 5 * s, 1.15f, 1, s);
+    }
+
+    /// <summary>En la minibarra, con la píldora escondida.</summary>
+    public void Tiny(Canvas c, float w, float s)
+    {
+        if (sound.Style == 0) Thread(c, 6 * s, w - 6 * s, 14.6f * s, 3 * s, 1, 1.1f * s);
+        else if (sound.Style == 1) Ring(c, 11.5f * s, 8 * s, 4.2f * s, .85f * s, false);
+        else Grid(c, 11.5f * s, 8 * s, 3.7f * s, .9f, .75f, s);
+    }
+
+    void Grid(Canvas c, float x, float y, float gap, float small, float grow, float s)
+    {
         for (int j = 0; j < 3; j++)
             for (int i = 0; i < 3; i++)
             {
                 int l = (i + j) % 4;
                 float v = Math.Max(.12f * on, live[l] * (.25f + .75f * kick[l]));
-                Dot(c, x + (15 + i * 5) * s, (16 + j * 5) * s, (1.15f + v) * s, Color(l, .4f + .6f * v));
+                Dot(c, x + (i - 1) * gap, y + (j - 1) * gap, (small + v * grow) * s, Color(l, .4f + .6f * v));
             }
     }
 
