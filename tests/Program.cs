@@ -298,6 +298,15 @@ Test("cards: XP y racha de cada semana", () =>
     Eq(string.Join(" ", ["07/12:2", "14/12:3", "21/12:1"]), string.Join(" ", p.Weeks.Select(w => $"{w.day:dd'/'MM}:{w.streak}")));
     Eq(p.Xp, p.Weeks.Sum(w => w.xp)); Eq(p.WeekXp, p.Weeks[^1].xp); Eq(180, p.Weeks[0].xp);
 });
+Test("distracción: avisa a los 5 min en apps rojas y se quita al salir", () =>
+{
+    var d = new Distraction(); long t = T; bool Go(bool red, long ms, long id = 1) { bool r = false; for (long end = t + ms; t < end;) { t += 15 * S; r = d.See(id, red, t); } return r; }
+    d.See(1, true, t); Eq(false, Go(true, 4 * M + 45 * S)); Eq(true, Go(true, 15 * S)); // entre dos apps rojas la cuenta sigue
+    Eq(false, Go(false, 15 * S)); Eq(true, Go(true, 15 * S)); // asomarse a otra app no la borra
+    Eq(false, Go(false, 2 * M)); Eq(false, Go(true, 4 * M)); // un minuto fuera, sí
+    Eq(false, Go(true, 15 * S, 0)); Eq(false, Go(true, 4 * M)); Eq(true, Go(true, 2 * M)); // la pausa y el descanso empiezan de cero
+    Eq(false, Go(true, 4 * M, 2)); t += 60 * M; Eq(false, d.See(2, true, t)); // otra sesión; suspendido no cuenta
+});
 Test("pomodoro: trabajo, descanso en pausa y descanso largo al cuarto", () =>
 {
     using var s = new Store(Path.Combine(dir, "pomo1.db")); var x = new Session(s); var p = new Pomodoro(); x.Start("P", T); p.Start(x, T);
@@ -476,8 +485,8 @@ Test("feed: apps y XP de cada sesión", () =>
 });
 Test("tipo de app: por defecto y elegido; una base anterior se actualiza", () =>
 {
-    string f = Path.Combine(dir, "a1.db"); using (var s = new Store(f)) { long d = s.IdOf(new("discord", "Discord")), x = s.IdOf(new("x", "X")); Eq(AppKind.Distraction, s.Kinds()[d]); Eq(AppKind.Neutral, s.Kinds()[x]); s.SetKind(d, AppKind.Neutral); s.SetKind(x, AppKind.Focus); }
-    using (var s = new Store(f)) { Eq("Neutral,Focus", string.Join(",", s.Kinds().Values)); s.IdOf(new("discord", "Discord 2")); Eq(AppKind.Neutral, s.Kinds()[1]); }
+    string f = Path.Combine(dir, "a1.db"); using (var s = new Store(f)) { long d = s.IdOf(new("steam", "Steam")), x = s.IdOf(new("x", "X")); Eq(AppKind.Distraction, s.Kinds()[d]); Eq(AppKind.Neutral, s.Kinds()[x]); s.SetKind(d, AppKind.Neutral); s.SetKind(x, AppKind.Focus); }
+    using (var s = new Store(f)) { Eq("Neutral,Focus", string.Join(",", s.Kinds().Values)); s.IdOf(new("steam", "Steam 2")); Eq(AppKind.Neutral, s.Kinds()[1]); Eq(AppKind.Neutral, Kind.Default("discord")); Eq(AppKind.Neutral, Kind.Default("telegram")); }
 });
 
 // --- Nube: dos PC contra un Supabase en memoria ---

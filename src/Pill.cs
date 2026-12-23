@@ -9,7 +9,7 @@ sealed partial class Pill
         public AppKind Kind { get; init; }
     }
 
-    const uint Glass = 0xF2282929, Panel = 0xF82A2B2B, Card = 0xFF1B1C1C, Border = 0x24FFFFFF, Ink = 0xFFF7F7F5, Ink2 = 0xFFA6A7A3, Ink3 = 0xFF747571, Soft = 0x18FFFFFF, SoftHover = 0x30FFFFFF, Dark = 0xFF161717, Live = 0xFF58A6F7, Track = 0x22FFFFFF, Green = 0xFF3DD17A, Red = 0xFFE5484D;
+    const uint Glass = 0xF2282929, Alert = 0xF2A3262B, Panel = 0xF82A2B2B, Card = 0xFF1B1C1C, Border = 0x24FFFFFF, Ink = 0xFFF7F7F5, Ink2 = 0xFFA6A7A3, Ink3 = 0xFF747571, Soft = 0x18FFFFFF, SoftHover = 0x30FFFFFF, Dark = 0xFF161717, Live = 0xFF58A6F7, Track = 0x22FFFFFF, Green = 0xFF3DD17A, Red = 0xFFE5484D;
     const float Wide = 400, Short = 226, Idle = 196, High = 42, Margin = 8;
     const int HideAfter = 6_000, Clock = 1, Hide = 2, Slide = 3, MaxTasks = 5;
     const int SessionTab = 0, TasksTab = 1;
@@ -65,6 +65,17 @@ sealed partial class Pill
     {
         if (app?.Id == current?.Id) return;
         current = app;
+        Update();
+    }
+
+    bool distracted;
+    bool Warn => distracted && session.State == SessionState.Running && !pomodoro.Break; // al pausar se quita sin esperar
+
+    /// <summary>Se tiñe de rojo si llevas un rato en apps de distracción. No se despliega ni suena.</summary>
+    public void SetDistracted(bool value)
+    {
+        if (distracted == value) return;
+        distracted = value;
         Update();
     }
 
@@ -286,8 +297,8 @@ sealed partial class Pill
             return high;
         }
 
-        c.Round(x0 * s + .5f, .5f, Short * s - 1, High * s - 1, High * s / 2, Glass, Border);
-        Box(x0 + 16, 17, 8, 8, 4, Dot);
+        c.Round(x0 * s + .5f, .5f, Short * s - 1, High * s - 1, High * s / 2, Warn ? Alert : Glass, Border);
+        Box(x0 + 16, 17, 8, 8, 4, Warn ? Ink : Dot);
         c.Digits(pomodoro.On ? Countdown(left) : $"{sec / 3600}:{sec / 60 % 60:00}:{sec % 60:00}", (x0 + 33) * s, 0, High * s, 15.5f * s, Counting ? Ink : Ink2);
         if (current != null) Icon(c, current, x0 + 116, 11, 20, s);
         Toggle(x0 + 150, 6, 30);
@@ -506,8 +517,8 @@ sealed partial class Pill
         using (var probe = new Canvas(1, 1)) text = probe.Measure(time, Size * s, true) / s;
         float left = current != null ? 35 : 19, w = left + text + 10;
         using var c = new Canvas((int)MathF.Ceiling(w * s), (int)MathF.Ceiling(Tall * s));
-        c.Round(.5f, -10 * s, w * s - 1, (Tall + 10) * s - 1, 7 * s, Glass, Border); // la parte de arriba queda fuera
-        c.Round(9 * s, 5.5f * s, 5 * s, 5 * s, 2.5f * s, Dot);
+        c.Round(.5f, -10 * s, w * s - 1, (Tall + 10) * s - 1, 7 * s, Warn ? Alert : Glass, Border); // la parte de arriba queda fuera
+        c.Round(9 * s, 5.5f * s, 5 * s, 5 * s, 2.5f * s, Warn ? Ink : Dot);
         if (current != null) Icon(c, current, 19, 2, 12, s);
         c.Text(time, left * s, 0, (text + 4) * s, 16 * s, Size * s, Counting ? Ink : Ink2, 0, true);
         c.Present(hwnd, x - (int)(w * s / 2), y);

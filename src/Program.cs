@@ -19,6 +19,7 @@ static partial class Program
     static Config config = null!;
     static DateTime configStamp;
     static int ticks;
+    static readonly Distraction distraction = new();
 
     static string ConfigFile => Path.Combine(dir, "config.json");
     public static long Now => DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
@@ -135,6 +136,8 @@ static partial class Program
             if (app != front && app != null) pill.SetApp(Share(store.IdOf(app), app.Name, app.Path, 0));
             front = app;
         }
+        bool counts = session.State == SessionState.Running && !pomodoro.Break;
+        pill?.SetDistracted(distraction.See(counts ? session.Id : 0, counts && app != null && store.Kinds()[store.IdOf(app)] == AppKind.Distraction, Now));
         if (tracker.TitlePending || retry) Timer(RecheckTimer, 2000);
     }
 
