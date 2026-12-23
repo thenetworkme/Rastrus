@@ -304,6 +304,12 @@ Test("carrera: ventaja frente a la mejor semana, al mismo momento", () =>
     var cross = Ses(20, 23, 2); Eq(60L * M, Race.Build([Ses(14, 9, 2), cross], 0, now)!.Mine(now, 0)); // la que cruza al lunes se reparte
     Eq("Vas igual", Race.Say(59_000)); Eq("Vas 25 min por delante", Race.Say(25 * M)); Eq("Vas 1 h 5 min por detrás", Race.Say(-65 * M)); Eq("Vas 2 h por delante", Race.Say(120 * M));
 });
+Test("repetición: tramos de un día, unidos y cortados a medianoche", () =>
+{
+    using var s = new Store(Path.Combine(dir, "dia.db")); var day = new DateTime(2026, 12, 20); long z = Ms(day);
+    s.SetEnd(s.Open(A, "x", z - 30 * M), z + 30 * M); s.SetEnd(s.Open(A, "y", z + 30 * M), z + 45 * M); s.SetEnd(s.Open(B, "x", z + 60 * M), z + 70 * M); s.SetEnd(s.Open(A, "x", z + 1430 * M), z + 1500 * M);
+    Eq("[[1,0,45],[2,60,70],[1,1430,1440]]", System.Text.Encoding.UTF8.GetString(Summary.Day(s, day))); Eq("[]", System.Text.Encoding.UTF8.GetString(Summary.Day(s, day.AddDays(5))));
+});
 Test("cards: XP y racha de cada semana", () =>
 {
     var now = new DateTime(2026, 12, 23, 23, 0, 0); Eq(0, Progress.Build([], [], now).Weeks.Count);

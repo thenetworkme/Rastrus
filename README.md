@@ -43,6 +43,7 @@ Rastro registra todo el día. Una sesión marca además el rato en que trabajas 
 ## Feed
 Lo primero que ves al abrir la ventana, al estilo de una red social pero solo para ti: nadie más lo ve.
 - **Sesiones:** cada una se publica sola al terminar, con su tiempo, XP, tareas y apps. En **···** le pones texto o foto, o la ocultas; sus horas se conservan.
+- **Ver tu día:** repite el día en unos 15 s, con una burbuja por app que crece según la usas. También está en Análisis, vista Día, para cualquier fecha con actividad.
 - **Publicaciones:** escribe arriba, con foto si quieres (también se puede pegar), y guarda con Ctrl+Enter. Se pueden editar, celebrar y comentar.
 - Las fotos se guardan reducidas. Lo que borres se puede deshacer al momento y se elimina del todo la próxima vez que abras la ventana.
 

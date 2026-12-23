@@ -180,8 +180,15 @@ textarea { font: inherit; letter-spacing: inherit; color: inherit; width: 100%; 
 #pomo .plan { display: flex; align-items: center; gap: 8px; } #pomo .plan b { flex: 1; height: 26px; border-radius: 8px; background: light-dark(rgba(0,0,0,.07), rgba(255,255,255,.12)); display: grid; place-items: center; font-weight: 500; font-size: 14px; } #pomo .plan b.is { background: var(--live); color: var(--page); } #pomo .plan i, #pomo .key i { flex: none; width: 13px; height: 3px; background: repeating-linear-gradient(90deg, var(--go) 0 5px, transparent 5px 8px); } #pomo .plan i.long { width: 61px; mask: linear-gradient(90deg, #000 40%, rgba(0,0,0,.25)); } #pomo .plan i.is { height: 6px; }
 #pomo .key { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-top: 14px; color: var(--ink2); font-size: 13px; } #pomo .key span { display: flex; align-items: center; gap: 7px; } #pomo .key .sq { width: 12px; height: 12px; border-radius: 4px; background: light-dark(rgba(0,0,0,.12), rgba(255,255,255,.16)); }
 
+/* Dibujos animados: repetición del día. */
+.stage { position: relative; border-radius: 24px; overflow: hidden; color: #fff; } .stage canvas { display: block; width: 100%; } .hud { position: absolute; inset: 22px 28px auto; display: flex; align-items: start; gap: 30px; pointer-events: none; text-shadow: 0 1px 14px rgba(0,0,0,.35); font-variant-numeric: tabular-nums; } .hud > div:not(.big) { white-space: nowrap; } .hud .big, .hud .push { margin-right: auto; } .hud b { display: block; font-size: 23px; font-weight: 500; letter-spacing: -.03em; line-height: 1.2; } .hud .big { font-size: 54px; font-weight: 500; letter-spacing: -.06em; line-height: 1; } .hud .big small { display: block; font-size: 16px; font-weight: 400; letter-spacing: -.01em; margin-top: 8px; }
+.hud button { pointer-events: auto; height: 38px; padding: 0 16px; border-radius: 99px; background: rgba(11,15,21,.6); color: #fff; }
+#replay { width: min(1040px, calc(100vw - 40px), calc((100vh - 60px) * 1.67)); padding: 0; border: 0; border-radius: 24px; overflow: hidden; } #replay .ctl { position: absolute; inset: auto 28px 20px 24px; display: flex; align-items: center; gap: 16px; } #replay .ctl button { width: 46px; height: 46px; padding: 0; border-radius: 50%; background: #fff; color: #161717; display: grid; place-items: center; flex: none; } #replay .ctl button.shut { background: rgba(11,15,21,.6); color: #fff; } #replay input { flex: 1; min-width: 0; width: auto; height: 24px; margin: 0; padding: 0; border: 0; background: none; accent-color: #fff; }
+.again { display: flex; align-items: center; gap: 8px; height: 38px; margin: 0 0 26px; padding: 0 16px 0 12px; border-radius: 99px; background: var(--card); color: var(--ink); } .again:hover { background: var(--raise); } .panel .again { margin: 12px 0 0; width: 100%; justify-content: center; background: var(--raise); } .panel .again:hover { background: var(--d0); } .again .ico { width: 16px; height: 16px; }
+
 @media (max-width: 940px) { main { padding-inline: 24px; } .bar { margin-inline: -24px; padding-inline: 24px; } .banner { margin-inline: -24px; } .feed { grid-template-columns: minmax(0, 1fr) 230px; gap: 24px; } }
 @media (max-width: 720px) {
+  .hud { inset: 14px 16px auto; gap: 16px; font-size: 13px; } .hud b { font-size: 17px; } .hud .big { font-size: 34px; } .hud .big small { font-size: 13px; margin-top: 4px; } .hud button { height: 32px; padding: 0 12px; } #replay .ctl { inset: auto 14px 10px; } #replay .ctl button { width: 36px; height: 36px; }
   #cardbox { padding: 24px 16px; } #cardin > .hold { margin: 0 auto; } #cardin > .round { top: -20px; right: -12px; }
   main { padding-inline: 16px; } .bar { margin-inline: -16px; padding-inline: 16px; } .banner { margin-inline: -16px; } .feed { grid-template-columns: 1fr; } .side-col { display: none; } .card.profile { grid-template-columns: 1fr 1fr; } .profile > :nth-child(3) { border: 0; } .leagues { grid-template-columns: repeat(3, 1fr); } .wide .line { grid-template-columns: minmax(0, 120px) 1fr 130px; } summary { grid-template-columns: 1fr 16px; gap: 2px 12px; padding: 12px 0; } summary > :nth-child(2) { grid-row: 2; } summary > svg:not(.chev) { display: none; } summary .chev { grid-column: 2; grid-row: 1 / 3; }
   .more { padding-left: 0; } .card { padding-inline: 18px; } .stats { grid-template-columns: 1fr 1fr; } .apps { grid-template-columns: 1fr; } .apps .first { border: 0; } .yearbox { overflow-x: auto; } .year { min-width: 720px; } .labels small { display: none; } .line { grid-template-columns: minmax(0, 130px) 1fr 66px; }
@@ -205,7 +212,7 @@ textarea { font: inherit; letter-spacing: inherit; color: inherit; width: 100%; 
       <div class="group" id="modes"><button data-mode="day">Día</button><button data-mode="week">Semana</button><button data-mode="month">Mes</button></div>
     </div>
     <div class="hero"><div class="total" id="total"></div><div class="goal" id="goal"></div><div class="live" id="live"></div></div>
-    <p class="status" id="status"></p>
+    <p class="status" id="status"></p><button class="again" id="again" data-replay="day" hidden><svg class="ico" viewBox="0 0 24 24"><path d="M8 5.500v13l10.500-6.500z" fill="currentColor"/></svg>Ver cómo fue el día</button>
     <div class="chart" id="chart"></div><div class="labels" id="labels"></div>
     <div class="card" id="rows"></div>
   </div>
@@ -215,7 +222,7 @@ textarea { font: inherit; letter-spacing: inherit; color: inherit; width: 100%; 
       <div id="news" hidden></div><div id="cardnews" hidden></div><div class="startbox" id="startbox"></div>
       <form class="compose" id="compose"><button type="button" class="av" data-avatar aria-label="Cambiar tu foto" title="Cambiar tu foto"></button><div class="grow"><textarea id="post" rows="1" maxlength="3900" placeholder="¿Qué estás haciendo?" aria-label="Nueva publicación"></textarea><div id="preview"></div><div class="tools"><button type="button" class="round" id="addphoto" aria-label="Añadir foto" title="Añadir foto"></button><button class="go">Publicar</button></div></div></form>
       <div id="posts"></div>
-    </div><aside class="side-col"><div class="panel"><div class="cap2">HOY</div><div class="big"><b id="today"></b><span id="streak"></span></div></div><div class="panel" id="ai" hidden><div class="airow"><div id="aistack"></div><div class="aiend"><span id="ainum"></span><span id="ailabel"></span></div></div><div class="aibox"><svg viewBox="0 0 270 96" preserveAspectRatio="none" aria-hidden="true"><path id="aiwave"/></svg><div id="ailim" aria-hidden="true"></div></div></div><div class="panel" id="mine"></div><div class="panel" id="byproject"></div></aside></div>
+    </div><aside class="side-col"><div class="panel"><div class="cap2">HOY</div><div class="big"><b id="today"></b><span id="streak"></span></div><button class="again" id="againtoday" data-replay="today" hidden><svg class="ico" viewBox="0 0 24 24"><path d="M8 5.500v13l10.500-6.500z" fill="currentColor"/></svg>Ver tu día</button></div><div class="panel" id="ai" hidden><div class="airow"><div id="aistack"></div><div class="aiend"><span id="ainum"></span><span id="ailabel"></span></div></div><div class="aibox"><svg viewBox="0 0 270 96" preserveAspectRatio="none" aria-hidden="true"><path id="aiwave"/></svg><div id="ailim" aria-hidden="true"></div></div></div><div class="panel" id="mine"></div><div class="panel" id="byproject"></div></aside></div>
   </div>
   <div class="view" id="tasks" hidden>
     <div class="top"><h1>Tareas</h1></div>
@@ -246,6 +253,7 @@ textarea { font: inherit; letter-spacing: inherit; color: inherit; width: 100%; 
   <div class="tools"><button type="button" id="editno">Cancelar</button><button class="go">Guardar</button></div></form></dialog>
 <dialog id="cloud" aria-labelledby="cloudtitle"><form id="cloudform"><h2 id="cloudtitle">Cuenta y sincronización</h2><div id="cloudbox"></div></form></dialog>
 <dialog id="cardbox" aria-label="Card de la semana"><div id="cardin"></div></dialog>
+<dialog id="replay" aria-label="Repetición del día"><div class="stage"><canvas aria-hidden="true"></canvas><div class="hud"><div class="big"><span id="replayhour"></span><small id="replayapp"></small></div><div><b id="replaytime"></b>en sesión</div><div><b id="replayxp"></b>XP</div></div><div class="ctl"><button id="replayplay"></button><input type="range" id="replayat" step="any" aria-label="Hora del día"><button class="shut" id="replayshut" aria-label="Cerrar" title="Cerrar"></button></div></div></dialog>
 <div id="hello" hidden><canvas aria-hidden="true"></canvas><div id="hellobox"></div></div>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs id="tones"></defs></svg><div id="tip" hidden></div>
 <script>
@@ -357,7 +365,7 @@ function draw() {
   ];
   $("rows").innerHTML = rows.map(r => `<details ${r[0] === open ? "open" : ""} data-row="${r[0]}" ><summary><span>${r[0]}</span><span>${r[1]}</span>${r[2]}${CHEV}</summary><div class="more">${r[3]}</div></details>`).join("") || `<p style="color:var(--ink2)">No hay actividad registrada en este periodo.</p>`;
   $("rows").querySelectorAll("details").forEach(d => d.ontoggle = () => { if (d.open) { open = d.dataset.row; $("rows").querySelectorAll("details").forEach(o => { if (o !== d) o.open = false; }); } else if (open === d.dataset.row) open = null; });
-  year();
+  $("again").hidden = mode !== "day" || !canReplay(list[0]); year();
 }
 
 /* ---------- Metas de la semana, tipos de app y racha ---------- */
@@ -474,7 +482,7 @@ function feed(force) {
   if (only[0] === "=" && !names.includes(only.slice(1))) only = "all";
   put("bar", chip("all", "Todo") + chip("liked", "Celebradas") + (names.length ? "<hr>" + names.map(n => chip("=" + n, esc(n))).join("") : "") + (live ? `<button class="dot ${live.state === 1 ? "" : "off"}" data-go title="Sesión en curso"><span id="barclock"></span></button>` : "")); tick();
   document.querySelector("#compose .av").innerHTML = face(); $("addphoto").innerHTML = PHOTO;
-  $("today").textContent = dur(focus(days.at(-1))); $("streak").textContent = `Racha de ${plural(streaks().now, "día", "días")}`;
+  $("today").textContent = dur(focus(days.at(-1))); $("againtoday").hidden = !canReplay(days.at(-1)); $("streak").textContent = `Racha de ${plural(streaks().now, "día", "días")}`;
   put("mine", `<h2>${live ? live.state === 1 ? "Trabajando ahora" : "En pausa" : "Tu perfil"}</h2><div class="mate"><span class="ring ${live?.state === 1 ? "on" : ""}"><button class="av" data-avatar title="Cambiar tu foto" aria-label="Cambiar tu foto">${face()}</button></span><button class="grow" data-profile style="text-align:left;padding:0" title="Ver tu perfil"><span>${esc(D.me.name)}</span><small>${live ? `${dur(sum(live.parts.map(([a, b]) => b - a)) / 60000)} en ${live.project ? esc(live.project) : "sesión"}` : `Nivel ${D.progress.level}, liga ${D.progress.leagues.findLast(l => D.progress.recent >= l.hours).name}`}</small></button><button class="round" data-edit aria-label="Editar perfil" title="Editar perfil">${PEN}</button></div>`);
   const week = {}; for (const d of days.slice(-7)) for (const s of d.sessions) week[s.project] = (week[s.project] || 0) + s.len; const by = Object.entries(week).filter(w => w[1] >= 1).sort((a, b) => b[1] - a[1]);
   put("byproject", `<h2>Últimos 7 días <span>${by.length || ""}</span></h2>` + (by.slice(0, 6).map(([p, m]) => `<button class="mate" data-only="${esc(p ? "=" + p : "all")}"><span class="ring ${live?.state === 1 && live.project === p ? "on" : ""}"><span class="av tilt" style="--h:${hue(p)}">${p ? esc([...p][0].toUpperCase()) : "·"}</span></span><span class="grow"><span>${named(p)}</span><small>${dur(m)} en sesión</small></span></button>`).join("") || "<small>Aún sin sesiones.</small>"));
@@ -879,6 +887,92 @@ function aiStep() { // avanza hacia el valor nuevo y se detiene al llegar
 }
 const aiPick = e => { const k = e.target.closest?.("[data-ai]")?.dataset.ai || ""; if (k !== aiHot) { aiHot = k; aiGo(); } };
 $("ai").addEventListener("pointerover", aiPick); $("ai").addEventListener("focusin", aiPick); $("ai").addEventListener("pointerleave", () => aiPick({ target: $("ai") })); $("ai").addEventListener("focusout", () => aiPick({ target: $("ai") }));
+
+/* ---------- Dibujos animados: lo común ---------- */
+const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), soft = v => (v = clamp(v)) * v * (3 - 2 * v), FONT = '"DM Sans", "Segoe UI", sans-serif';
+const rgbOf = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)), blend = (a, b, k) => { const x = rgbOf(a), y = rgbOf(b); return "#" + x.map((v, i) => Math.round(v + (y[i] - v) * k).toString(16).padStart(2, "0")).join(""); }, tone = (c, f) => f < 0 ? blend(c, "#0a1024", -f) : blend(c, "#ffffff", f);
+const drop1 = document.createElement("canvas").getContext("2d", { willReadFrequently: true }), hexes = {}; // un color cualquiera de CSS, en hexadecimal
+const hexOf = css => hexes[css] ??= (drop1.fillStyle = css, drop1.fillRect(0, 0, 1, 1), "#" + [...drop1.getImageData(0, 0, 1, 1).data].slice(0, 3).map(v => v.toString(16).padStart(2, "0")).join(""));
+const dice = seed => { let s = (Math.imul(seed ^ seed >>> 15, 0x9e3779b1) >>> 0) % 2147483646 + 1; return () => (s = s * 16807 % 2147483647) / 2147483647; }; // azar que se repite igual
+/** Un lienzo que se dibuja como si midiera 940 de ancho. */
+function fit(cv, high) {
+  const wide = cv.clientWidth, r = Math.min(2, devicePixelRatio || 1), s = wide / 940, w = Math.round(wide * r), h = Math.round(high * s * r);
+  if (cv.width !== w || cv.height !== h) { cv.style.height = high * s + "px"; cv.width = w; cv.height = h; }
+  const g = cv.getContext("2d"); g.setTransform(r * s, 0, 0, r * s, 0, 0); return g;
+}
+const spot = (cv, e) => { const b = cv.getBoundingClientRect(); return [(e.clientX - b.left) * 940 / b.width, (e.clientY - b.top) * 940 / b.width]; };
+const poly = (g, p, fill) => { g.fillStyle = fill; g.beginPath(); p.forEach((a, i) => i ? g.lineTo(...a) : g.moveTo(...a)); g.fill(); };
+const disc = (g, x, y, r) => { g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); };
+const sheet = (g, h, a, b) => { const l = g.createLinearGradient(0, 0, 0, h); l.addColorStop(0, a); l.addColorStop(1, b); g.fillStyle = l; g.fillRect(0, 0, 940, h); };
+
+/* ---------- Repetición del día: una burbuja por app ---------- */
+const BUBBLES = ["#4b9dff", "#ff7f5c", "#22c3b0", "#f3b43f", "#a08cff", "#f0709a", "#7fcf5f", "#5fc7ee", "#d99a6c", "#a9b3c2"];
+const SKY = [[5, "#141a40", "#2b2a5c"], [6.5, "#33417a", "#f59a78"], [8.5, "#6db7ee", "#ffd9ab"], [12, "#3f9fea", "#bfe6fb"], [15.5, "#4f9fe0", "#ffe0ae"], [17.5, "#7a5fb0", "#ff9a70"], [19, "#1c2350", "#7b4a86"], [20.5, "#0f1536", "#2b2a5c"]]; // hora, arriba y abajo
+const skyAt = h => { let i = 0; while (i < SKY.length - 2 && h > SKY[i + 1][0]) i++; const [a, b] = [SKY[i], SKY[i + 1]], k = clamp((h - a[0]) / (b[0] - a[0])); return [blend(a[1], b[1], k), blend(a[2], b[2], k)]; };
+const xpAt = m => Math.floor(m * (m >= 90 ? 1.2 : 1)) + sum([[25, 10], [50, 20], [90, 30], [120, 40], [180, 50], [240, 60]].map(([k, v]) => m >= k ? v : 0)); // como Progress.SessionXp
+const canReplay = d => d && (d.sessions.length > 0 || used(d) >= 5);
+let film = null;
+async function openReplay(d) {
+  let segs; try { segs = await (await fetch("day/" + key(d.date))).json(); } catch { return toast(LOST); }
+  const sessions = d.sessions.map(s => { let before = 0; for (const [a, b] of s.of.parts) before += Math.max(0, Math.min(b, +d.date) - a) / 60000; return { parts: s.parts, before }; }), parts = sessions.flatMap(s => s.parts);
+  if (!segs.length && !parts.length) return toast("Ese día no tiene actividad.");
+  const from = Math.floor(Math.min(...[...segs.map(s => s[1]), ...parts.map(p => p[0])])), to = Math.max(from + 1, Math.ceil(Math.max(...segs.map(s => s[2]), ...parts.map(p => p[1]))));
+  const total = {}; for (const [a, x, y] of segs) total[a] = (total[a] || 0) + y - x;
+  const order = Object.keys(total).sort((a, b) => total[b] - total[a]), lead = order.slice(0, order.length > 10 ? 9 : 10), all = sum(Object.values(total));
+  const list = lead.map(a => ({ name: D.apps[a] || "?", app: a })); if (order.length > lead.length) list.push({ name: "Otras" });
+  const slot = a => { const i = lead.indexOf(String(a)); return i < 0 ? lead.length : i; };
+  list.forEach((b, i) => { b.c = BUBBLES[i]; b.x = 470 + Math.cos(i * 1.05) * 230; b.y = 275 + Math.sin(i * 1.05) * 110; b.vx = b.vy = b.r = b.min = 0; if (b.app) { b.img = new Image(); b.img.src = "icon/" + b.app; } });
+  // En cada fotograma pasan varios minutos: al frente va la app que más se usó en ese trozo del día. Los huecos largos se pasan deprisa.
+  const N = 90, step = (to - from) / N, front = Array.from({ length: N }, () => ({})); for (const [a, x, y] of segs) for (let i = Math.floor((x - from) / step); i < N && from + i * step < y; i++) front[i][slot(a)] = (front[i][slot(a)] || 0) + Math.min(y, from + (i + 1) * step) - Math.max(x, from + i * step);
+  const main = front.map(f => { const [i, m] = Object.entries(f).sort((a, b) => b[1] - a[1])[0] || [-1, 0]; return m > step * .15 ? +i : -1; }), busy = main.map((m, i) => m >= 0 || parts.some(([a, b]) => a < from + (i + 1) * step && b > from + i * step));
+  const quick = busy.map((b, i) => !b && (i ? !busy[i - 1] : true) && (i < N - 1 ? !busy[i + 1] : true)), pace = i => quick[i] ? 7 : 1;
+  film = { d, segs: segs.map(([a, x, y]) => [slot(a), x, y]), sessions, parts, from, to, list, main, step, pace, speed: sum(quick.map((_, i) => step / pace(i))) / 15, grow: 6.9 * Math.sqrt(480 / Math.max(480, all)), t: from, on: false, sparks: [], due: 0, last: performance.now() };
+  $("replayat").min = from; $("replayat").max = to; $("replay").showModal(); play(!still.matches); if (still.matches) { film.t = to; settle(); }
+  film.raf = requestAnimationFrame(drawReplay);
+}
+function play(on) { if (on && film.t >= film.to) { film.t = film.from; film.sparks = []; } film.on = on; const b = $("replayplay"); b.innerHTML = on ? PAUSE : PLAY; b.setAttribute("aria-label", on ? "Pausar" : "Reproducir"); }
+function minutes() { const f = film; for (const b of f.list) b.min = 0; for (const [i, x, y] of f.segs) { if (x >= f.t) break; f.list[i].min += Math.min(y, f.t) - x; } }
+function settle() { minutes(); for (let i = 0; i < 400; i++) bubbles(.016, i * .016, -1); }
+function bubbles(dt, n, act) {
+  const B = film.list;
+  B.forEach((b, i) => {
+    const r = b.min > .05 ? 16 + Math.sqrt(b.min) * film.grow : 0, c = i === act ? 5.5 : 1.1; b.r += (r - b.r) * Math.min(1, dt * 7);
+    b.vx += ((470 - b.x) * c + Math.sin(n * .9 + i * 2) * 26) * dt; b.vy += ((282 - b.y) * c * 1.3 + Math.cos(n * .8 + i * 3) * 26) * dt; b.vx *= 1 - 2.6 * dt; b.vy *= 1 - 2.6 * dt; b.x += b.vx * dt; b.y += b.vy * dt;
+  });
+  for (let k = 0; k < 4; k++) for (let i = 0; i < B.length; i++) for (let j = i + 1; j < B.length; j++) {
+    const p = B[i], q = B[j]; if (p.r < 3 || q.r < 3) continue; const dx = q.x - p.x, dy = q.y - p.y, d = Math.hypot(dx, dy) || 1, o = p.r + q.r + 5 - d; if (o <= 0) continue;
+    const w = q.r * q.r / (p.r * p.r + q.r * q.r), x = dx / d * o * .5, y = dy / d * o * .5; p.x -= x * w; p.y -= y * w; q.x += x * (1 - w); q.y += y * (1 - w); // la pequeña se aparta más
+  }
+  for (const b of B) { b.x = clamp(b.x, b.r + 14, 926 - b.r); b.y = clamp(b.y, b.r + 30, 476 - b.r); }
+}
+function drawReplay(now) {
+  const f = film; if (!f) return; f.raf = requestAnimationFrame(drawReplay); const dt = Math.min(.05, (now - f.last) / 1000), n = still.matches ? 0 : now / 1000; f.last = now; if (still.matches && !f.on && f.drawn === f.t) return; // quieto no gasta
+  const slot = () => clamp(Math.floor((f.t - f.from) / f.step), 0, f.main.length - 1);
+  if (f.on) { f.t += dt * f.speed * f.pace(slot()); if (f.t >= f.to) { f.t = f.to; play(false); } }
+  const t = f.t, over = t >= f.to, act = over ? -1 : f.main[slot()], inside = !over && f.parts.some(([a, b]) => t >= a && t < b), lens = f.sessions.map(s => sum(s.parts.map(([a, b]) => Math.max(0, Math.min(b, t) - a)))), xp = sum(f.sessions.map((s, i) => xpAt(s.before + lens[i] + 1e-6) - xpAt(s.before)));
+  minutes(); if (still.matches && f.drawn !== t) settle(); else bubbles(dt, n, act); f.drawn = t;
+  if (document.activeElement !== $("replayat") || f.on) $("replayat").value = t; $("replayat").setAttribute("aria-valuetext", hm(t)); const text = (id, v) => { if ($(id).textContent !== v) $(id).textContent = v; };
+  text("replayhour", t >= 1440 ? "24:00" : hm(t)); text("replayapp", over ? fmt(f.d.date, { weekday: "long", day: "numeric", month: "long" }) : act < 0 ? "Descanso" : f.list[act].name); text("replaytime", dur(sum(lens))); text("replayxp", num(xp));
+  const g = fit($("replay").querySelector("canvas"), 560), [top, low] = skyAt(t / 60); sheet(g, 560, blend(top, "#141a3a", .35), blend(low, "#5b3f8f", .25));
+  for (let i = 0; i < 3; i++) { const x = 470 + Math.sin(n * .22 + i * 2.1) * 330, y = 300 + Math.cos(n * .19 + i * 1.7) * 150, l = g.createRadialGradient(x, y, 0, x, y, 280); l.addColorStop(0, ["#ffffff2e", "#7bd3ff30", "#ffb98a2e"][i]); l.addColorStop(1, "#ffffff00"); g.fillStyle = l; g.fillRect(0, 0, 940, 560); }
+  if (f.on && inside && act >= 0) { f.due += dt * 26; for (; f.due > 1; f.due--) { const b = f.list[act], a = Math.random() * 7; f.sparks.push({ x: b.x + Math.cos(a) * b.r, y: b.y + Math.sin(a) * b.r, vx: Math.cos(a) * 90, vy: Math.sin(a) * 90, age: 0 }); } }
+  f.list.forEach((b, i) => {
+    if (b.r < 2) return; const mine = i === act, r = b.r * (mine ? 1 + Math.sin(n * 5) * .012 : 1);
+    if (mine) { const l = g.createRadialGradient(b.x, b.y, r * .8, b.x, b.y, r * 1.55); l.addColorStop(0, b.c + "88"); l.addColorStop(1, b.c + "00"); g.fillStyle = l; disc(g, b.x, b.y, r * 1.55); }
+    const l = g.createRadialGradient(b.x - r * .35, b.y - r * .4, r * .1, b.x, b.y, r); l.addColorStop(0, tone(b.c, .45)); l.addColorStop(.55, b.c); l.addColorStop(1, tone(b.c, -.22)); g.globalAlpha = mine || act < 0 ? 1 : .86; g.fillStyle = l; disc(g, b.x, b.y, r); g.fillStyle = "#ffffff70"; g.beginPath(); g.ellipse(b.x - r * .42, b.y - r * .52, r * .2, r * .11, -.7, 0, 7); g.fill(); g.globalAlpha = 1;
+    if (mine && inside) { g.strokeStyle = "#fff"; g.lineWidth = 3; g.lineCap = "round"; g.setLineDash([2, 9]); g.lineDashOffset = -n * 26; g.beginPath(); g.arc(b.x, b.y, r + 8, 0, 7); g.stroke(); g.setLineDash([]); }
+    const ready = b.img?.complete && b.img.naturalWidth; if (r < 34) { if (r > 12 && ready) g.drawImage(b.img, b.x - r * .5, b.y - r * .5, r, r); return; } // en las pequeñas solo cabe el ícono
+    g.fillStyle = "#0d1428"; g.textAlign = "center"; g.textBaseline = "middle"; const icon = ready && r > 62 ? r * .42 : 0; let size = clamp(r * .27, 11, 27), name = b.name; g.font = `500 ${size}px ${FONT}`;
+    while (g.measureText(name).width > r * 1.7 && size > Math.max(10, r * .19)) g.font = `500 ${--size}px ${FONT}`; if (g.measureText(name).width > r * 1.7) { while (name.length > 2 && g.measureText(name + "…").width > r * 1.7) name = name.slice(0, -1); name += "…"; }
+    if (icon) g.drawImage(b.img, b.x - icon / 2, b.y - icon * 1.28, icon, icon); g.fillText(name, b.x, b.y - size * .42 + icon * .3); g.font = `400 ${Math.max(10, size * .76)}px ${FONT}`; g.fillText(dur(b.min), b.x, b.y + size * .74 + icon * .3);
+  });
+  g.fillStyle = "#fff2b0"; f.sparks = f.sparks.filter(p => { // vuelan hasta el contador de XP
+    p.age += dt; const k = clamp(p.age / 1.1); p.vx += (880 - p.x) * 12 * dt * k; p.vy += (45 - p.y) * 12 * dt * k; p.vx *= 1 - 1.5 * dt; p.vy *= 1 - 1.5 * dt; p.x += p.vx * dt; p.y += p.vy * dt; g.globalAlpha = 1 - clamp((p.age - 1) / .5); disc(g, p.x, p.y, 3.2); return p.age < 1.5 && Math.hypot(p.x - 880, p.y - 45) > 24;
+  }); g.globalAlpha = 1;
+}
+$("replayplay").onclick = () => play(!film.on); $("replayat").oninput = e => { play(false); film.t = +e.target.value; film.sparks = []; }; $("replayshut").innerHTML = CROSS; $("replayshut").onclick = () => $("replay").close();
+$("replay").addEventListener("close", () => { cancelAnimationFrame(film?.raf); film = null; }); $("replay").onclick = e => { if (e.target === $("replay")) $("replay").close(); };
+document.addEventListener("click", e => { const b = e.target.closest?.("[data-replay]"); if (b) openReplay(b.dataset.replay === "today" ? days.at(-1) : period(offset)[0]); });
 
 let shown = "";
 async function load() {

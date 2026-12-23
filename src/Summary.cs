@@ -219,6 +219,36 @@ public static class Summary
         return ms.ToArray();
     }
 
+    /// <summary>Los tramos de un día, en minutos desde medianoche: app, inicio y fin. Los seguidos de la misma app van juntos.</summary>
+    public static byte[] Day(Store store, DateTime day)
+    {
+        static long Utc(DateTime d) => new DateTimeOffset(DateTime.SpecifyKind(d, DateTimeKind.Unspecified)).ToUnixTimeMilliseconds();
+        long from = Utc(day.Date), to = Utc(day.Date.AddDays(1));
+        var all = new List<(long app, long start, long end)>();
+        store.EachSegment(from, (app, s, e) =>
+        {
+            (s, e) = (Math.Max(s, from), Math.Min(e, to));
+            if (s >= e) return;
+            if (all.Count > 0 && all[^1] is var last && last.app == app && s - last.end < 5000) all[^1] = (app, last.start, e);
+            else all.Add((app, s, e));
+        });
+        using var ms = new MemoryStream();
+        using (var w = new Utf8JsonWriter(ms))
+        {
+            w.WriteStartArray();
+            foreach (var (app, s, e) in all)
+            {
+                w.WriteStartArray();
+                w.WriteNumberValue(app);
+                w.WriteNumberValue(Math.Round((s - from) / 60_000d, 2));
+                w.WriteNumberValue(Math.Round((e - from) / 60_000d, 2));
+                w.WriteEndArray();
+            }
+            w.WriteEndArray();
+        }
+        return ms.ToArray();
+    }
+
     /// <summary>La parte abierta se guarda cada minuto; aquí llega hasta ahora.</summary>
     static void Extend(SessionRow s, long clock)
     {

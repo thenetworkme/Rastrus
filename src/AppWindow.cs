@@ -173,6 +173,7 @@ static class AppWindow
                 else if (path == "") await Reply(s, 200, "text/html; charset=utf-8", Page());
                 else if (path == "data") await Reply(s, 200, "application/json", Data());
                 else if (path == "events") await Events(s);
+                else if (path.StartsWith("day/") && DateTime.TryParseExact(path[4..], "yyyy-MM-dd", null, System.Globalization.DateTimeStyles.None, out var day)) await Reply(s, 200, "application/json", DayData(day));
                 else if (path.StartsWith("icon/") && long.TryParse(path[5..], out long app))
                 {
                     string? png;
@@ -326,6 +327,11 @@ static class AppWindow
         var font = new byte[f.Length];
         f.ReadExactly(font);
         return Encoding.UTF8.GetBytes(Encoding.UTF8.GetString(b).Replace("/*FONT*/", $"@font-face{{font-family:\"DM Sans\";font-weight:400 600;src:url(data:font/woff2;base64,{Convert.ToBase64String(font)}) format(\"woff2\")}}").Replace("{LOGOS}", $"{{ {Logo("claude")}, {Logo("codex")} }}").Replace("{VERSION}", typeof(AppWindow).Assembly.GetName().Version!.ToString(3)));
+    }
+
+    static byte[] DayData(DateTime day)
+    {
+        lock (gate) return Summary.Day(store, day);
     }
 
     static byte[] Data()
