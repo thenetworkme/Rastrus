@@ -91,6 +91,7 @@ static partial class Program
             Start(id);
             Timer(MainTimer, 15_000);
             Refresh();
+            SetRace();
             pill.SetCut(store.Cut(Now));
             if (args.Contains("--open")) Do(Command.Open);
         }
@@ -147,6 +148,7 @@ static partial class Program
         Refresh();
         SyncPomodoro();
         pill?.Refresh();
+        if (ticks % 40 == 0 || race?.Current(DateTime.Now) == false) SetRace(); // otra semana, o llegaron sesiones de otro PC
         if (ticks % 1440 == 8) StartUpdate(); // a los 2 min de abrir y cada 6 h
         if (++ticks % 4 != 0) return;
 
@@ -162,6 +164,11 @@ static partial class Program
             store.AddOpenMinute(n.Year * 10000 + n.Month * 100 + n.Day, WindowInfo.OpenApps().Where(a => !config.Excludes(a)).DistinctBy(a => a.Key));
         }
     }
+
+    static Race? race;
+
+    /// <summary>Contra qué semana se corre. Solo hay que calcularlo cuando cambian las sesiones guardadas.</summary>
+    static void SetRace() => pill?.SetRace(race = Race.Build(store.Sessions(0), session.Id, DateTime.Now));
 
     /// <summary>La sesión se detiene sola cuando no estás y sigue cuando vuelves.</summary>
     static void SyncSession()
@@ -297,6 +304,7 @@ static partial class Program
         if (session.Active && store.Get("cut") is { Length: > 0 }) store.Set("cut", "");
         pill?.SetCut(session.Active ? null : store.Cut(Now));
         SyncPomodoro();
+        if (command is "start" or "stop" or "cutgo") SetRace();
         if (command is "start" or "stop" or "cutgo") pill?.Reveal();
         else if (command.StartsWith("task")) pill?.Refresh();
         else pill?.Update();

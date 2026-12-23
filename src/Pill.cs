@@ -12,7 +12,7 @@ sealed partial class Pill
     const uint Glass = 0xF2282929, Alert = 0xF2A3262B, Panel = 0xF82A2B2B, Card = 0xFF1B1C1C, Border = 0x24FFFFFF, Ink = 0xFFF7F7F5, Ink2 = 0xFFA6A7A3, Ink3 = 0xFF747571, Soft = 0x18FFFFFF, SoftHover = 0x30FFFFFF, Dark = 0xFF161717, Live = 0xFF58A6F7, Track = 0x22FFFFFF, Green = 0xFF3DD17A, Red = 0xFFE5484D;
     const float Wide = 400, Short = 226, Idle = 196, High = 42, Margin = 8;
     const int HideAfter = 6_000, Clock = 1, Hide = 2, Slide = 3, MaxTasks = 5;
-    const int SessionTab = 0, TasksTab = 1;
+    const int SessionTab = 0, TasksTab = 1, RaceTab = 2;
     const string All = "\n"; // filtro "Todas"; no puede ser el nombre de un proyecto
 
     static Pill self = null!;
@@ -78,6 +78,11 @@ sealed partial class Pill
         distracted = value;
         Update();
     }
+
+    Race? race;
+
+    /// <summary>La carrera contra tu mejor semana; null si aún no hay contra qué correr.</summary>
+    public void SetRace(Race? value) => race = value; // se ve al redibujar, que es enseguida
 
     /// <summary>Con una app en pantalla completa la píldora estorba.</summary>
     public void SetCovered(bool value)
@@ -198,7 +203,10 @@ sealed partial class Pill
         float s = Scale;
         bool on = session.State == SessionState.Running;
         const float Left = 12, Inner = Wide - 24, Pad = 28, Gap = 10; // tarjetas: borde, ancho, margen del texto
-        const float Input = 34, Row = 32;
+        const float Input = 34, Row = 32, TrackWide = 84, RaceHigh = 296;
+        float shift = race == null ? 0 : TrackWide, small = Short + shift; // la pista de la carrera va entre el reloj y los botones
+        long lead = race?.Lead(DateTime.Now, ms) ?? 0;
+        if (race == null && tab == RaceTab) tab = SessionTab;
         float tabs = pomodoro.On ? 218 : 172, top0 = tabs + 56; // el pomodoro añade una fila con sus bloques
 
         // Primero se calcula el alto: las etiquetas de proyecto y las tareas ocupan varias filas.
@@ -248,12 +256,12 @@ sealed partial class Pill
         float useHigh = 70 + Math.Max(1, shares.Count) * 30 + 8, taskHigh = (next == null ? 44 : 70) + 8 + Input + 6, projectHigh = 60 + chipsHigh, pomodoroHigh = 60;
         float listHigh = 8 + (listed.Count == 0 ? 36 : listed.Sum(High2)) + 4 + Input + 8 + (more > 0 ? 28 : 0);
         float stepHigh = 4 + 50 * ((reached >= 0 ? 1 : 0) + (reached + 1 < Progress.Steps.Length ? 1 : 0)), doneHigh = 44 + (showDone ? done.TakeLast(MaxTasks).Sum(High2) + 8 : 0);
-        float h = !open ? High : top0 + 12 + (tab == TasksTab ? chipsHigh + listHigh + stepHigh + doneHigh + Gap * 2 : useHigh + taskHigh + projectHigh + pomodoroHigh + Gap * 3);
-        float w = open ? Wide : Short;
+        float h = !open ? High : top0 + 12 + (tab == RaceTab ? RaceHigh : tab == TasksTab ? chipsHigh + listHigh + stepHigh + doneHigh + Gap * 2 : useHigh + taskHigh + projectHigh + pomodoroHigh + Gap * 3);
+        float w = open ? Wide : small;
 
         hits.Clear();
         using var c = new Canvas((int)MathF.Ceiling(w * s), (int)MathF.Ceiling(h * s));
-        float x0 = (w - Short) / 2;
+        float x0 = (w - small) / 2;
         void Hit(float x, float y, float hw, float hh, string cmd, string arg = "") => hits.Add((x, y, hw, hh, cmd, arg));
         bool Over() => hover == hits.Count - 1;
         void Text(string t, float x, float y, float tw, float size, uint color, int align = 0, bool bold = false) => c.Text(t, x * s, y * s, tw * s, 22 * s, size * s, color, align, bold);
@@ -282,6 +290,22 @@ sealed partial class Pill
             else c.Triangle(Ink, (m - 4 * u) * s, (n - 6 * u) * s, (m - 4 * u) * s, (n + 6 * u) * s, (m + 6.5f * u) * s, n * s);
         }
 
+        // Fantasma de 13 por 14 (por size), apoyado en y y centrado en x. eyes: el color del fondo.
+        void Ghost(float x, float y, float size, uint eyes)
+        {
+            const uint Sheet = 0xFFD9DAD6;
+            float l = x - 6 * size, t = y - 14 * size;
+            Box(l, t, 12 * size, 13 * size, 6 * size, Sheet);
+            Box(l, t + 7 * size, 12 * size, 4.6f * size, 0, Sheet);
+            for (int i = 0; i < 3; i++)
+            {
+                float a = l + i * 4 * size;
+                c.Triangle(Sheet, a * s, (t + 11 * size) * s, (a + 4 * size) * s, (t + 11 * size) * s, (a + 2 * size) * s, (t + 14.5f * size) * s);
+            }
+            Box(l + 3 * size, t + 5 * size, 2 * size, 2.4f * size, size, eyes);
+            Box(l + 7 * size, t + 5 * size, 2 * size, 2.4f * size, size, eyes);
+        }
+
         float TaskLine(TaskRow t, float y)
         {
             const float Tx = Pad + 30, Tw = Wide - Pad - Tx;
@@ -297,14 +321,24 @@ sealed partial class Pill
             return high;
         }
 
-        c.Round(x0 * s + .5f, .5f, Short * s - 1, High * s - 1, High * s / 2, Warn ? Alert : Glass, Border);
+        c.Round(x0 * s + .5f, .5f, small * s - 1, High * s - 1, High * s / 2, Warn ? Alert : Glass, Border);
         Box(x0 + 16, 17, 8, 8, 4, Warn ? Ink : Dot);
         c.Digits(pomodoro.On ? Countdown(left) : $"{sec / 3600}:{sec / 60 % 60:00}:{sec % 60:00}", (x0 + 33) * s, 0, High * s, 15.5f * s, Counting ? Ink : Ink2);
-        if (current != null) Icon(c, current, x0 + 116, 11, 20, s);
-        Toggle(x0 + 150, 6, 30);
-        Hit(x0 + 186, 6, 30, 30, "open");
-        Box(x0 + 186, 6, 30, 30, 15, Over() ? SoftHover : Soft);
-        float k = open ? -1 : 1, ax = x0 + 201;
+        if (race != null)
+        {
+            float from = x0 + 112, mid = from + 38, apart = Math.Clamp(lead / 60_000f * .35f, -30, 30); // cada uno se aleja del centro
+            Hit(from - 4, 4, TrackWide, 34, "race");
+            Box(from, 28, 76, 2, 1, Over() ? Ink3 : Track);
+            Ghost(mid - apart, 26, 1, Warn ? Alert : Glass);
+            Box(mid + apart - 5, 22, 10, 10, 5, Warn ? Alert : Glass);
+            Box(mid + apart - 3.5f, 23.5f, 7, 7, 3.5f, Warn ? Ink : Live);
+        }
+        float right = x0 + shift;
+        if (current != null) Icon(c, current, right + 116, 11, 20, s);
+        Toggle(right + 150, 6, 30);
+        Hit(right + 186, 6, 30, 30, "open");
+        Box(right + 186, 6, 30, 30, 15, Over() ? SoftHover : Soft);
+        float k = open ? -1 : 1, ax = right + 201;
         Stroke(Ink, 1.8f, ax - 5, 21 - 2.5f * k, ax, 21 + 2.5f * k, ax + 5, 21 - 2.5f * k);
 
         // Campo para escribir. Se mide con un carácter extra porque los espacios finales no cuentan.
@@ -379,17 +413,41 @@ sealed partial class Pill
             Text("Terminar", 307, 119, 70, 14.5f, Ink, 0, true);
 
             Box(Left, tabs, Inner, 46, 15, Card);
-            for (int i = 0; i < 2; i++)
+            int many = race == null ? 2 : 3;
+            for (int i = 0; i < many; i++)
             {
                 bool chosen = tab == i;
-                float tx = Left + 4 + i * (Inner - 8) / 2, tw = (Inner - 8) / 2;
+                float tx = Left + 4 + i * (Inner - 8) / many, tw = (Inner - 8) / many;
                 Hit(tx, tabs + 4, tw, 38, "tab", i.ToString());
                 if (chosen) Box(tx, tabs + 4, tw, 38, 12, SoftHover);
-                Text(i == 0 ? "Sesión" : pending > 0 ? $"Tareas  {pending}" : "Tareas", tx, tabs + 12, tw, 14.5f, chosen || Over() ? Ink : Ink2, 1, chosen);
+                Text(i == 0 ? "Sesión" : i == RaceTab ? "Carrera" : pending > 0 ? $"Tareas  {pending}" : "Tareas", tx, tabs + 12, tw, 14.5f, chosen || Over() ? Ink : Ink2, 1, chosen);
             }
 
             float y = top0;
-            if (tab == TasksTab)
+            if (tab == RaceTab)
+            {
+                // La línea de puntos es el fantasma; la tuya va por encima cuando ganas.
+                Box(Left, y, Inner, RaceHigh, 18, Card);
+                Text("Frente a tu mejor semana", Pad, y + 14, 300, 14, Ink2);
+                c.Text(Race.Say(lead), Pad * s, (y + 34) * s, (Wide - Pad * 2) * s, 34 * s, 25 * s, Ink, 0, true);
+                const float GraphLeft = Pad + 22, GraphWide = Wide - Pad - GraphLeft, Half = 62;
+                float zero = y + 150;
+                var line = race!.Line(DateTime.Now, ms);
+                float top = Math.Max(60 * 60_000f, line.Max(p => Math.Abs((float)p.lead)));
+                for (float gx = GraphLeft; gx < GraphLeft + GraphWide - 1; gx += 7) Box(gx, zero - 1, 2, 2, 1, Ink3);
+                Ghost(Pad + 6, zero + 7, 1, Card);
+                var xy = new float[line.Count * 2];
+                for (int i = 0; i < line.Count; i++) (xy[i * 2], xy[i * 2 + 1]) = (GraphLeft + line[i].at * GraphWide, zero - line[i].lead / top * Half);
+                if (line.Count > 1) Stroke(Live, 2.4f, xy);
+                Box(xy[^2] - 6.5f, xy[^1] - 6.5f, 13, 13, 6.5f, Card);
+                Box(xy[^2] - 4.5f, xy[^1] - 4.5f, 9, 9, 4.5f, Live);
+                int weekday = ((int)DateTime.Now.DayOfWeek + 6) % 7;
+                for (int i = 0; i < 7; i++) Text("LMXJVSD"[i].ToString(), GraphLeft + i * GraphWide / 7, y + 219, GraphWide / 7, 13, i == weekday ? Ink : Ink3, 1);
+                Stroke(Track, 1, Pad, y + 249, Wide - Pad, y + 249);
+                Text($"Mejor semana, {Hours(race.Total)}", Pad, y + 261, 190, 13.5f, Ink2);
+                Text($"Esta semana, {Hours(race.Mine(DateTime.Now, ms))}", 200, y + 261, 172, 13.5f, Ink2, 2);
+            }
+            else if (tab == TasksTab)
             {
                 foreach (var (name, x, dy, cw) in rows)
                 {
@@ -532,6 +590,8 @@ sealed partial class Pill
         return m < 60 ? $"{m} min" : $"{m / 60} h {m % 60:00}";
     }
 
+    static string Hours(long ms) => ms < 3_600_000 ? $"{ms / 60_000} min" : ms / 60_000 % 60 == 0 || ms >= 36_000_000 ? $"{ms / 3_600_000d:0} h" : Minutes(ms);
+
     int Top(int edge, float s) => edge + (int)((Margin - slide * slide * (High + Margin)) * s);
 
     void DrawIdle()
@@ -607,6 +667,7 @@ sealed partial class Pill
     {
         var (_, _, _, _, cmd, arg) = hits[i];
         if (cmd == "open") { open = !open; tab = SessionTab; choosing = showDone = false; filter = null; hover = -1; Refresh(); }
+        else if (cmd == "race") { bool shut = open && tab == RaceTab; open = !shut; tab = shut ? SessionTab : RaceTab; hover = -1; Refresh(); } // la pista lleva a su pestaña
         else if (cmd == "pin") { pinned = !pinned; if (!pinned) Timer(Hide, HideAfter); Update(); }
         else if (cmd == "filter") { filter = arg == All ? null : arg; Update(); }
         else if (cmd == "showdone") { showDone = !showDone; Update(); }

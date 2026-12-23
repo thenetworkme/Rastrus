@@ -36,6 +36,7 @@ Rastro registra todo el día. Una sesión marca además el rato en que trabajas 
 - Las de menos de 1 min no se guardan. Una sesión **larga** dura 90 min o más. La **racha** son días seguidos con al menos 10 min.
 - Desde la ventana empieza con el proyecto elegido junto a **Iniciar sesión**; desde la píldora o el menú, en **Sin proyecto**. Se cambia cuando quieras.
 - **Distracciones:** si en una sesión llevas 5 min seguidos en apps de distracción, la píldora y su minibarra se ponen rojas, sin sonido ni ventanas. Vuelven a su color al cambiar de app. En pausa y en los descansos no cuenta. Qué apps lo son se elige en Análisis > **Apps**.
+- **Carrera:** en cuanto tienes una semana anterior con al menos 1 h, la píldora muestra una pista: el fantasma es tu mejor semana y el punto azul eres tú, a la misma altura de la semana. Púlsala, o abre la pestaña **Carrera** del panel, para ver cuánto vas por delante o por detrás.
 - **Pomodoro:** cuatro bloques de trabajo con descansos, y uno largo tras el cuarto. En el **Feed**, el botón **Pomodoro** elige los tiempos (25 / 5, 50 / 10 o los tuyos) y, si lo dejas encendido, todas las sesiones empiezan con él. Para una sola sesión, inícialo con el cronómetro de la píldora o, con una sesión en marcha, desde el panel. La píldora muestra lo que falta; el panel, además, los bloques completados y la hora del próximo descanso. Avisa con un sonido al cambiar. En los descansos la sesión queda en pausa, así que no suman; pulsa reanudar para saltarte uno. Si pausas o te ausentas, el bloque también se detiene.
 - **Si la PC se apaga de golpe** o Rastro se cierra sin terminar la sesión, se guarda sola y se pierde como máximo el último minuto. Al volver a abrirlo, la píldora y el Feed ofrecen **seguirla** durante 12 h: continúa la misma sesión y el tiempo apagado no cuenta. Si no quieres, queda terminada como estaba. Al apagar Windows o salir de Rastro con normalidad no se pierde nada.
 
@@ -156,7 +157,7 @@ C# sin WinForms ni WPF: API de Windows directa, SQLite del propio sistema y una 
 | --- | --- |
 | `src/Program.cs` | Arranque, opciones, ícono junto al reloj y órdenes |
 | `src/Tracker.cs`, `src/WindowInfo.Windows.cs` | Qué app y ventana está al frente |
-| `src/Session.cs`, `src/Pomodoro.cs`, `src/Distraction.cs` | Sesiones: pausa, ausencia y cierre; bloques y descansos; aviso de distracción |
+| `src/Session.cs`, `src/Pomodoro.cs`, `src/Distraction.cs`, `src/Race.cs` | Sesiones: pausa, ausencia y cierre; bloques y descansos; aviso de distracción; carrera contra tu mejor semana |
 | `src/Pill.cs`, `src/Pill.Windows.cs`, `src/Canvas.Windows.cs` | La píldora y su panel, y cómo se dibujan |
 | `src/Store.cs` | Base de datos, y las columnas nuevas al actualizar |
 | `src/Update.cs` | Buscar, comprobar y descargar versiones nuevas |

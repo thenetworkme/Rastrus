@@ -291,6 +291,19 @@ Test("actualización: solo instala una versión nueva con la firma de Rastro", (
     }
     Eq(true, Update.Newer("0.10.0", "0.9.0")); Eq(false, Update.Newer("", "0.1.0")); Eq(false, Update.Newer("0.1.0", "0.1.0"));
 });
+Test("carrera: ventaja frente a la mejor semana, al mismo momento", () =>
+{
+    var now = new DateTime(2026, 12, 23, 12, 0, 0); // miércoles; Ses(día, hora, horas)
+    Eq(null, Race.Build([Ses(21, 9, 2)], 0, now)); Eq(null, Race.Build([Ses(15, 9, 0.5)], 0, now)); // sin semana anterior, o con muy poco
+    List<SessionRow> all = [Ses(7, 9, 1), Ses(14, 9, 2), Ses(16, 11, 2), Ses(18, 9, 1), Ses(21, 9, 1.5)];
+    var r = Race.Build(all, 0, now)!; Eq(new DateTime(2026, 12, 14), r.Best); Eq(5L * 60 * M, r.Total);
+    Eq(-90L * M, r.Lead(now, 0)); Eq(90L * M, r.Mine(now, 0)); Eq(true, r.Current(now)); Eq(false, r.Current(now.AddDays(7))); // el fantasma llevaba 3 h
+    var line = r.Line(now, 0); Eq(0L, line[0].lead); Eq(-90L * M, line[^1].lead); Eq(-30L * M, line.Single(p => p.at == 1 / 7f).lead);
+    all.Add(new(99, "", Ms(now.AddHours(-2)), SessionState.Running, [(Ms(now.AddHours(-2)), Ms(now))]));
+    Eq(30L * M, Race.Build(all, 99, now)!.Lead(now, 120 * M)); Eq(30L * M, Race.Build(all, 0, now)!.Lead(now, 0)); // en curso o ya guardada, lo mismo
+    var cross = Ses(20, 23, 2); Eq(60L * M, Race.Build([Ses(14, 9, 2), cross], 0, now)!.Mine(now, 0)); // la que cruza al lunes se reparte
+    Eq("Vas igual", Race.Say(59_000)); Eq("Vas 25 min por delante", Race.Say(25 * M)); Eq("Vas 1 h 5 min por detrás", Race.Say(-65 * M)); Eq("Vas 2 h por delante", Race.Say(120 * M));
+});
 Test("cards: XP y racha de cada semana", () =>
 {
     var now = new DateTime(2026, 12, 23, 23, 0, 0); Eq(0, Progress.Build([], [], now).Weeks.Count);
@@ -423,6 +436,7 @@ Test("tareas: completar, reabrir y borrar", () =>
     s.ReopenTask(1); s.DeleteTask(3); Eq("a", Show(0));
 });
 long At(int d, double h) => new DateTimeOffset(new DateTime(2026, 12, d).AddHours(h)).ToUnixTimeMilliseconds();
+long Ms(DateTime d) => new DateTimeOffset(d).ToUnixTimeMilliseconds();
 SessionRow Ses(int d, double from, double hours, string project = "") => new(0, project, At(d, from), SessionState.Ended, [(At(d, from), At(d, from + hours))]);
 Test("progreso: XP, extra por sesión larga y niveles", () =>
 {
