@@ -367,6 +367,20 @@ Test("pomodoro: tiempos elegidos, y los no válidos", () =>
     p.Use("25,5,15"); Eq(15 * M, p.Left(x, T + 270 * M)); // vale para el bloque en curso
     foreach (string? bad in new[] { null, "", "50", "0,5,15", "25,5,61", "181,5,15", "a,b,c", "25,5,15,1" }) Eq(null, Pomodoro.Times(bad)); p.Use("roto"); Eq(25 * M, p.Focus);
 });
+Test("pomodoro: qué dice al cambiar de fase, y cómo suena", () =>
+{
+    using var s = new Store(Path.Combine(dir, "pomo6.db")); var x = new Session(s); var p = new Pomodoro(); x.Start("P", T); p.Start(x, T); var said = new List<string>();
+    for (long n = T; n <= T + 116 * M; n += 15 * S) if (p.Tick(x, n)) { var (title, text) = p.Notice(n); said.Add(title + "|" + text); }
+    string At(int m) => DateTimeOffset.FromUnixTimeMilliseconds(T + m * M).LocalDateTime.ToString("H:mm");
+    Eq($"Hora de descansar|Completaste el bloque 1 de 4. Descansa 5 min, hasta las {At(30)}.", said[0]); Eq("Terminó el descanso|Empieza el bloque 2 de 4: 25 min.", said[1]);
+    Eq($"Hora del descanso largo|Completaste el bloque 4 de 4. Descansa 15 min, hasta las {At(130)}.", said[^1]);
+    foreach (bool rest in new[] { true, false })
+    {
+        var w = Chime.Wav(rest); Eq(w.Length - 8, BitConverter.ToInt32(w, 4)); Eq(w.Length - 44, BitConverter.ToInt32(w, 40)); int Peak(int from, int to) => Enumerable.Range(from, to - from).Max(i => Math.Abs((int)BitConverter.ToInt16(w, 44 + i * 2)));
+        int all = (w.Length - 44) / 2; Eq(true, Peak(0, all) is > 19_000 and < 20_000); Eq(true, Peak(all - 20, all) < 50); // se oye, no satura y no acaba en seco
+    }
+    Eq(false, Chime.Wav(true).AsSpan().SequenceEqual(Chime.Wav(false)));
+});
 Test("pomodoro: la ventana recibe los tiempos y lo que falta", () =>
 {
     using var s = new Store(Path.Combine(dir, "pomo5.db")); var now = new DateTime(2026, 12, 21, 12, 0, 0); long n = new DateTimeOffset(now).ToUnixTimeMilliseconds();

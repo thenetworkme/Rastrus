@@ -189,7 +189,9 @@ static partial class Program
     {
         if (pomodoro.Tick(session, Now))
         {
-            Beep();
+            var (title, text) = pomodoro.Notice(Now);
+            Ring(Chime.Wav(pomodoro.Break));
+            Notify(title, text);
             pill?.Reveal();
             if (session.State == SessionState.Running) SyncSession(); // terminó el descanso, pero quizá no hay nadie
         }

@@ -73,5 +73,13 @@ public sealed class Pomodoro
         return true;
     }
 
+    /// <summary>Qué decir al cambiar de fase.</summary>
+    public (string title, string text) Notice(long now)
+    {
+        if (!Break) return ("Terminó el descanso", $"Empieza el bloque {Round} de {Rounds}: {Focus / 60_000} min.");
+        string until = DateTimeOffset.FromUnixTimeMilliseconds(now + Length).LocalDateTime.ToString("H:mm");
+        return (Round == Rounds ? "Hora del descanso largo" : "Hora de descansar", $"Completaste el bloque {Round} de {Rounds}. Descansa {Length / 60_000} min, hasta las {until}.");
+    }
+
     void Work(Session s, long now) => (Break, Round, from) = (false, Round % Rounds + 1, s.Elapsed(now));
 }

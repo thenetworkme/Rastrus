@@ -7,6 +7,8 @@ sealed unsafe class Tray(nint hwnd)
     public const uint Message = Native.WM_APP + 1;
     readonly nint icon = Native.LoadImageW(Native.GetModuleHandleW(0), 32512, 1, Native.GetSystemMetrics(49), Native.GetSystemMetrics(50), 0);
 
+    readonly nint big = Native.LoadImageW(Native.GetModuleHandleW(0), 32512, 1, Native.GetSystemMetrics(11), Native.GetSystemMetrics(12), 0);
+
     readonly Dictionary<string, nint> icons = [];
     bool light = LightTaskbar();
 
@@ -46,9 +48,23 @@ sealed unsafe class Tray(nint hwnd)
         return icons[name] = h == 0 ? icon : h;
     }
 
+    /// <summary>Notificación de Windows, sin su sonido: Rastro pone el suyo.</summary>
+    public void Notify(string title, string text, bool paused)
+    {
+        var d = Data(paused);
+        d.uFlags = 0x10; // solo la notificación; el ícono se queda como está
+        d.dwInfoFlags = 0x4 | 0x10 | 0x20; // con el ícono de Rastro, sin sonido y en grande
+        d.hBalloonIcon = big;
+        title.AsSpan(0, Math.Min(title.Length, 63)).CopyTo(new Span<char>(d.szInfoTitle, 64));
+        text.AsSpan(0, Math.Min(text.Length, 255)).CopyTo(new Span<char>(d.szInfo, 256));
+        Native.Shell_NotifyIconW(1, &d);
+    }
+
+    Native.NOTIFYICONDATA Data(bool paused) => new() { cbSize = (uint)sizeof(Native.NOTIFYICONDATA), hWnd = hwnd, uID = 1, uFlags = 7, uCallbackMessage = Message, hIcon = Icon(paused) };
+
     int Send(uint op, string tip, bool paused)
     {
-        var d = new Native.NOTIFYICONDATA { cbSize = (uint)sizeof(Native.NOTIFYICONDATA), hWnd = hwnd, uID = 1, uFlags = 7, uCallbackMessage = Message, hIcon = Icon(paused) };
+        var d = Data(paused);
         tip.AsSpan(0, Math.Min(tip.Length, 127)).CopyTo(new Span<char>(d.szTip, 128));
         return Native.Shell_NotifyIconW(op, &d);
     }

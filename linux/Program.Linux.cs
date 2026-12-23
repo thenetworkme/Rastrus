@@ -127,12 +127,20 @@ static unsafe partial class Program
         finally { own.Delete(true); }
     }
 
-    static void Beep()
+    /// <summary>Suena con el primer reproductor que haya; si no hay ninguno, el pitido del sistema.</summary>
+    static void Ring(byte[] wav)
     {
-        const string sound = "/usr/share/sounds/freedesktop/stereo/complete.oga";
-        if (File.Exists("/usr/bin/canberra-gtk-play")) Sys.Start("/usr/bin/canberra-gtk-play", "-i", "complete");
-        else if (File.Exists("/usr/bin/paplay") && File.Exists(sound)) Sys.Start("/usr/bin/paplay", sound);
+        string file = Path.Combine(Sys.Runtime, "aviso.wav");
+        File.WriteAllBytes(file, wav);
+        foreach (string player in (string[])["/usr/bin/paplay", "/usr/bin/pw-play", "/usr/bin/aplay"])
+            if (File.Exists(player) && Sys.Start(player, file)) return;
+        if (File.Exists("/usr/bin/canberra-gtk-play")) Sys.Start("/usr/bin/canberra-gtk-play", "-f", file);
         else Gtk.gdk_display_beep(Gtk.gdk_display_get_default());
+    }
+
+    static void Notify(string title, string text)
+    {
+        if (File.Exists("/usr/bin/notify-send")) Sys.Start("/usr/bin/notify-send", "-a", "Rastro", "-i", "rastro", title, text);
     }
 
     /// <summary>Deja la carpeta de datos solo para este usuario.</summary>

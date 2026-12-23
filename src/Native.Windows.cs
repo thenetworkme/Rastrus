@@ -59,6 +59,7 @@ static unsafe partial class Native
     [LibraryImport("user32")] public static partial int ShowWindow(nint h, int cmd);
     [LibraryImport("user32")] public static partial int IsIconic(nint h);
     [LibraryImport("user32")] public static partial int MessageBeep(uint type);
+    [LibraryImport("winmm")] public static partial int PlaySoundW(nint sound, nint module, uint flags);
     [LibraryImport("user32")] public static partial uint GetDpiForWindow(nint h);
     [LibraryImport("user32")] public static partial nint LoadCursorW(nint inst, nint name);
     [LibraryImport("user32")] public static partial int GetWindowRect(nint h, RECT* r);

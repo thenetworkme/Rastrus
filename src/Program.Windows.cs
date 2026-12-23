@@ -39,7 +39,20 @@ static unsafe partial class Program
     static void Timer(int id, int ms) => Native.SetTimer(window, id, (uint)ms, 0);
     static void StopTimer(int id) => Native.KillTimer(window, id);
     static nint Front() => Native.GetForegroundWindow();
-    static void Beep() => Native.MessageBeep(0x40); // el sonido de aviso de Windows
+
+    static nint ringing;
+
+    /// <summary>Suena sin esperar a que termine. Si no se puede, el sonido de aviso de Windows.</summary>
+    static void Ring(byte[] wav)
+    {
+        Native.PlaySoundW(0, 0, 0); // suelta el anterior antes de liberar su memoria
+        Marshal.FreeHGlobal(ringing);
+        ringing = Marshal.AllocHGlobal(wav.Length); // Windows lo lee mientras suena
+        Marshal.Copy(wav, 0, ringing, wav.Length);
+        if (Native.PlaySoundW(ringing, 0, 0x7 /* en memoria, sin esperar y sin otro de repuesto */) == 0) Native.MessageBeep(0x40);
+    }
+
+    static void Notify(string title, string text) => tray.Notify(title, text, Paused);
 
     static void ShowOther(string id)
     {
