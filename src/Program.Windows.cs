@@ -92,16 +92,17 @@ static unsafe partial class Program
     static int Once(Action what)
     {
         using var quit = new EventWaitHandle(false, EventResetMode.ManualReset, QuitEvent);
+        using var done = new ManualResetEvent(false); // propio: con el de cerrar, el primero en terminar cortaría a los demás
         int code = 0;
         var work = new Thread(() =>
         {
             try { what(); }
             catch (CloudException e) when (e.Code == 503) { } // sin internet: se intenta de nuevo más tarde
             catch (Exception e) { Log(e); code = 1; }
-            quit.Set();
+            done.Set();
         }) { IsBackground = true };
         work.Start();
-        quit.WaitOne();
+        WaitHandle.WaitAny([quit, done]);
         return code;
     }
 
