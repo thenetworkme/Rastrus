@@ -168,7 +168,7 @@ static class AppWindow
                         n += r;
                     }
                     string body = Encoding.UTF8.GetString(buf, head + 4, size);
-                    int code = path.StartsWith("cloud/") ? Account(path) : path.StartsWith("repo") ? Repos(path, body) : Command(path, body);
+                    int code = path.StartsWith("cloud/") ? Account(path) : path.StartsWith("repo") ? Repos(path, body) : path.StartsWith("phone") ? Telephone(path) : Command(path, body);
                     await Reply(s, code, "text/plain", []);
                 }
                 else if (path == "") await Reply(s, 200, "text/html; charset=utf-8", Page());
@@ -270,6 +270,40 @@ static class AppWindow
                 return sent switch { 1 => 200, 2 => 202, 3 => 409, _ => 503 };
         }
         return 400;
+    }
+
+    /// <summary>Avisos en el teléfono. Hablan con ntfy, así que no retienen la base de la ventana.</summary>
+    static int Telephone(string path)
+    {
+        string topic;
+        lock (gate)
+        {
+            if (Cloud.Needed(store)) return 403;
+            if (path == "phoneon")
+            {
+                if (store.Get("phone_topic") is not { Length: > 0 }) store.Set("phone_topic", Phone.NewTopic());
+                store.Set("phone_on", "1");
+                return 200;
+            }
+            topic = store.Get("phone_topic") ?? "";
+            if (path == "phoneoff") store.Set("phone_on", "0");
+        }
+        try
+        {
+            if (path == "phoneoff") _ = Task.Run(() =>
+            {
+                try { Phone.Alone(dir, new Phone().Sync); } // cancela lo que estuviera programado
+                catch (Exception e) { Program.Log(e); }
+            });
+            else if (path == "phonetest" && topic.Length > 0) new Phone().Test(topic);
+            else return 400;
+            return 200;
+        }
+        catch (CloudException e)
+        {
+            if (e.Code != 503) Program.Log(e);
+            return e.Code;
+        }
     }
 
     /// <summary>Las carpetas de las que se leen los commits. 202: no eligió ninguna; 409: no tiene repositorios.</summary>

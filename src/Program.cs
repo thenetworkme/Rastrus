@@ -59,6 +59,7 @@ static partial class Program
         }
 
         if (args.Contains("--sync")) return Once(() => new Cloud(dir, Log).Sync());
+        if (args.Contains("--phone")) return Once(() => Phone.Alone(dir, new Phone().Sync));
         if (args.Contains("--update"))
             return Once(() =>
             {
@@ -208,6 +209,22 @@ static partial class Program
         if (phase == shared) return;
         shared = phase;
         store.Set("pomodoro_now", pomodoro.On ? $"{phase},{pomodoro.Left(session, Now)},{Now}" : "");
+        SyncPhone();
+    }
+
+    static long breakEnd; // cuándo acaba el descanso en curso; 0 si no lo hay
+
+    /// <summary>Pide el aviso del teléfono para el descanso que empieza, o lo cancela si se lo saltaron. Lo hace un proceso aparte.</summary>
+    static void SyncPhone()
+    {
+        long end = pomodoro.Break ? Now + pomodoro.Left(session, Now) : 0, before = breakEnd;
+        if (Math.Abs(end - before) < 1_000) return;
+        breakEnd = end;
+        if (!Phone.On(store)) return;
+        bool finished = end == 0 && Now >= before - 500;
+        if (finished && Phone.Planned(store, before)) return; // ntfy ya lo entrega
+        if (!finished) store.Set("phone_want", end == 0 ? "" : $"{end},{pomodoro.Length / 60_000}");
+        Sys.Run($"--phone --data \"{dir}\"", false);
     }
 
     static int rings;

@@ -576,6 +576,18 @@ string View(Store s) => string.Join(";", s.Sessions(0).Select(x => $"{x.Project}
     + "|" + string.Join(";", s.Posts().Where(p => p.Parent == 0).Select(p => $"{p.Text}:{(p.Session == 0 ? "" : s.Sessions(0).Single(x => x.Id == p.Session).Project)}:{p.Image}:{p.Liked}({string.Join(",", s.Posts().Where(c => c.Parent == p.Id).Select(c => c.Text))})").Order())
     + "|" + s.Get("bio") + s.Get("goal");
 
+Test("teléfono: programa la vuelta, la cancela si te saltas el descanso y no repite", () =>
+{
+    using var s = new Store(Path.Combine(dir, "tel.db")); var f = new FakeNtfy(); long now = T; var p = new Phone(f, ms => now += ms, () => now); string Sync() { f.Log.Clear(); p.Sync(s); return string.Join(" ", f.Log); }
+    s.Set("phone_want", $"{T + 5 * M},5"); Eq("", Sync()); // apagado no se conecta
+    s.Set("phone_on", "1"); s.Set("phone_topic", "canal"); Eq($"A trabajar@{(T + 5 * M) / 1000} Hora de descansar:Descansa 5 min.", Sync()); Eq("", Sync()); Eq(true, Phone.Planned(s, T + 5 * M));
+    now += 1000; s.Set("phone_want", ""); Eq($"DELETE /canal/{T + 5 * M}", Sync()); Eq(true, now >= T + 6000); Eq("", Sync()); // espera a que ntfy pueda cancelarlo
+    s.Set("phone_want", $"{now + 10 * M},10"); Sync(); long old = now + 10 * M; now += 20 * S; s.Set("phone_want", $"{old + M},11"); Eq($"DELETE /canal/{old} A trabajar@{(old + M) / 1000}", Sync()); // cambiaron los minutos: no avisa otra vez del descanso
+    now = old + 2 * M; s.Set("phone_want", ""); Eq("", Sync()); // ya se entregó
+    f.Down = 2; long end = now + 5 * M; s.Set("phone_want", $"{end},5"); Eq(true, Sync().StartsWith("A trabajar@")); f.Down = 9; s.Set("phone_want", $"{end + 9 * M},5"); try { Sync(); Eq(1, 0); } catch (CloudException e) { Eq(503, e.Code); }
+    f.Down = 0; s.Set("phone_sent", ""); end = now - S; s.Set("phone_want", $"{end},5"); Eq("A trabajar", Sync()); // sin red al empezar: avisa al acabar
+    s.Set("phone_sent", ""); s.Set("phone_want", $"{now - 10 * M},5"); Eq("", Sync()); var t = Phone.NewTopic(); Eq(19, t.Length); Eq(false, t == Phone.NewTopic());
+});
 Test("nube: sin cuenta no se conecta a nada", () =>
 {
     var f = new FakeCloud(); var (c, s, _) = Pc(f, "c0"); s.AddTask("x"); c.Sync(); Eq(0, f.Log.Count); Eq(false, Cloud.On(s));

@@ -182,6 +182,10 @@ public static class Summary
             w.WriteString("name", store.Get("name") ?? Environment.UserName);
             foreach (var field in (string[])["photo", "banner", "bio", "instagram", "linkedin", "github", "web"]) w.WriteString(field, store.Get(field) ?? "");
             w.WriteEndObject();
+            w.WriteStartObject("phone");
+            w.WriteBoolean("on", Phone.On(store));
+            w.WriteString("topic", store.Get("phone_topic") ?? "");
+            w.WriteEndObject();
             w.WriteStartObject("cloud"); // la cuenta; nunca su clave
             w.WriteBoolean("on", store.Get("cloud_token") is { Length: > 0 });
             w.WriteBoolean("needed", Cloud.Needed(store));
