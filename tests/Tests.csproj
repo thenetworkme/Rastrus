@@ -14,7 +14,7 @@
     <InvariantGlobalization>true</InvariantGlobalization>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="../src/Tracker.cs;../src/Store.cs;../src/Sqlite.cs;../src/Config.cs;../src/Report.cs;../src/Insights.cs;../src/Session.cs;../src/Pomodoro.cs;../src/Chime.cs;../src/Distraction.cs;../src/Update.cs;../src/Summary.cs;../src/Progress.cs;../src/Race.cs;../src/Commits.cs;../src/ClaudeUsage.cs;../src/AgentUsage.cs;../src/Cloud.cs;../src/CloudStore.cs" />
+    <Compile Include="../src/Tracker.cs;../src/Store.cs;../src/Sqlite.cs;../src/Config.cs;../src/Report.cs;../src/Insights.cs;../src/Session.cs;../src/Pomodoro.cs;../src/Chime.cs;../src/Synth.cs;../src/Distraction.cs;../src/Update.cs;../src/Summary.cs;../src/Progress.cs;../src/Race.cs;../src/Commits.cs;../src/ClaudeUsage.cs;../src/AgentUsage.cs;../src/Cloud.cs;../src/CloudStore.cs" />
     <Compile Include="../src/Native.Windows.cs;../src/Secret.Windows.cs" Condition="'$(Linux)' != 'true'" />
     <Compile Include="../linux/Secret.Linux.cs" Condition="'$(Linux)' == 'true'" />
     <EmbeddedResource Include="../src/report.html" LogicalName="report.html" />

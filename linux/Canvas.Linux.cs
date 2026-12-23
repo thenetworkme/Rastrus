@@ -38,6 +38,11 @@ sealed unsafe partial class Canvas : IDisposable
     [LibraryImport(C)] private static partial void cairo_fill_preserve(nint c);
     [LibraryImport(C)] private static partial void cairo_stroke(nint c);
     [LibraryImport(C)] private static partial void cairo_paint(nint c);
+    [LibraryImport(C)] private static partial nint cairo_pattern_create_linear(double x0, double y0, double x1, double y1);
+    [LibraryImport(C)] private static partial nint cairo_pattern_create_radial(double x0, double y0, double r0, double x1, double y1, double r1);
+    [LibraryImport(C)] private static partial void cairo_pattern_add_color_stop_rgba(nint p, double at, double r, double g, double b, double a);
+    [LibraryImport(C)] private static partial void cairo_pattern_destroy(nint p);
+    [LibraryImport(C)] private static partial void cairo_set_source(nint c, nint p);
     [LibraryImport(C)] private static partial nint cairo_region_create_rectangles(Gtk.Rect* r, int n);
     [LibraryImport(C)] private static partial void cairo_region_destroy(nint r);
     [LibraryImport(C)] private static partial nint cairo_font_options_create();
@@ -92,6 +97,13 @@ sealed unsafe partial class Canvas : IDisposable
         c = cairo_create(surface);
     }
 
+    /// <summary>Copia de otro dibujo, para seguir encima.</summary>
+    public Canvas(Canvas from) : this(from.width, from.height)
+    {
+        cairo_set_source_surface(c, from.surface, 0, 0);
+        cairo_paint(c);
+    }
+
     void Color(uint v) => cairo_set_source_rgba(c, (v >> 16 & 255) / 255d, (v >> 8 & 255) / 255d, (v & 255) / 255d, (v >> 24) / 255d);
 
     public void Round(float x, float y, float w, float h, float r, uint fill, uint border = 0, float line = 1)
@@ -126,6 +138,57 @@ sealed unsafe partial class Canvas : IDisposable
             if (i == 0) cairo_move_to(c, xy[0], xy[1]);
             else cairo_line_to(c, xy[i], xy[i + 1]);
         cairo_stroke(c);
+    }
+
+    static void Stop(nint pattern, double at, uint v) => cairo_pattern_add_color_stop_rgba(pattern, at, (v >> 16 & 255) / 255d, (v >> 8 & 255) / 255d, (v & 255) / 255d, (v >> 24) / 255d);
+
+    void Trace(ReadOnlySpan<float> xy)
+    {
+        cairo_new_path(c);
+        cairo_move_to(c, xy[0], xy[1]);
+        for (int i = 2; i + 1 < xy.Length; i += 2) cairo_line_to(c, xy[i], xy[i + 1]);
+    }
+
+    /// <summary>Línea seguida que cambia de color de izquierda a derecha: en los bordes, al 22 % y al 78 %.</summary>
+    public void Ribbon(ReadOnlySpan<float> xy, float thick, ReadOnlySpan<uint> colors)
+    {
+        nint p = cairo_pattern_create_linear(xy[0], 0, xy[^2], 0);
+        Stop(p, 0, colors[0]);
+        Stop(p, .22, colors[1]);
+        Stop(p, .78, colors[2]);
+        Stop(p, 1, colors[3]);
+        Trace(xy);
+        cairo_set_source(c, p);
+        cairo_set_line_width(c, thick);
+        cairo_set_line_join(c, 1);
+        cairo_stroke(c);
+        cairo_pattern_destroy(p);
+    }
+
+    /// <summary>Contorno cerrado, relleno.</summary>
+    public void Blob(ReadOnlySpan<float> xy, uint fill, uint line, float thick)
+    {
+        Trace(xy);
+        cairo_close_path(c);
+        Color(fill);
+        cairo_fill_preserve(c);
+        Color(line);
+        cairo_set_line_width(c, thick);
+        cairo_set_line_join(c, 1);
+        cairo_stroke(c);
+    }
+
+    /// <summary>Resplandor redondo que se apaga hacia fuera.</summary>
+    public void Glow(float x, float y, float r, uint color)
+    {
+        nint p = cairo_pattern_create_radial(x, y, 0, x, y, r);
+        Stop(p, 0, color);
+        Stop(p, 1, color & 0xFFFFFF);
+        cairo_new_path(c);
+        cairo_arc(c, x, y, r, 0, Math.PI * 2);
+        cairo_set_source(c, p);
+        cairo_fill(c);
+        cairo_pattern_destroy(p);
     }
 
     public void Triangle(uint color, float x1, float y1, float x2, float y2, float x3, float y3)

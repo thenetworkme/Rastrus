@@ -55,6 +55,16 @@ sealed unsafe partial class Canvas : IDisposable
     [LibraryImport(G, StringMarshalling = StringMarshalling.Utf16)] private static partial int GdipSaveImageToFile(nint img, string f, Guid* encoder, nint p);
     [LibraryImport(G)] private static partial int GdipDrawImageRect(nint g, nint img, float x, float y, float w, float h);
 
+    [LibraryImport(G)] private static partial int GdipCreateLineBrush(PointF* a, PointF* b, uint from, uint to, int wrap, nint* brush);
+    [LibraryImport(G)] private static partial int GdipSetLinePresetBlend(nint brush, uint* colors, float* at, int n);
+    [LibraryImport(G)] private static partial int GdipCreatePen2(nint brush, float w, int unit, nint* p);
+    [LibraryImport(G)] private static partial int GdipSetPenLineJoin(nint p, int join);
+    [LibraryImport(G)] private static partial int GdipDrawLines(nint g, nint p, PointF* xy, int n);
+    [LibraryImport(G)] private static partial int GdipDrawPolygon(nint g, nint p, PointF* xy, int n);
+    [LibraryImport(G)] private static partial int GdipCreatePathGradientFromPath(nint path, nint* brush);
+    [LibraryImport(G)] private static partial int GdipSetPathGradientCenterColor(nint brush, uint c);
+    [LibraryImport(G)] private static partial int GdipSetPathGradientSurroundColorsWithCount(nint brush, uint* c, int* n);
+
     [LibraryImport("gdi32")] private static partial nint CreateCompatibleDC(nint dc);
     [LibraryImport("gdi32")] private static partial nint CreateDIBSection(nint dc, Header* h, uint use, nint* bits, nint sec, uint off);
     [LibraryImport("gdi32")] private static partial nint SelectObject(nint dc, nint o);
@@ -118,6 +128,13 @@ sealed unsafe partial class Canvas : IDisposable
         GdipSetTextRenderingHint(g, 4);
     }
 
+    /// <summary>Copia de otro dibujo, para seguir encima.</summary>
+    public Canvas(Canvas from) : this(from.width, from.height)
+    {
+        GdipFlush(from.g, 1);
+        Buffer.MemoryCopy(from.pixels, pixels, width * height * 4L, width * height * 4L);
+    }
+
     public void Round(float x, float y, float w, float h, float r, uint fill, uint border = 0, float line = 1)
     {
         if (w <= 0 || h <= 0) return;
@@ -150,6 +167,56 @@ sealed unsafe partial class Canvas : IDisposable
         GdipSetPenLineCap197819(pen, 2, 2, 2);
         for (int i = 0; i + 3 < xy.Length; i += 2) GdipDrawLine(g, pen, xy[i], xy[i + 1], xy[i + 2], xy[i + 3]);
         GdipDeletePen(pen);
+    }
+
+    /// <summary>Línea seguida que cambia de color de izquierda a derecha: en los bordes, al 22 % y al 78 %.</summary>
+    public void Ribbon(ReadOnlySpan<float> xy, float thick, ReadOnlySpan<uint> colors)
+    {
+        nint brush, pen;
+        PointF a = new() { x = xy[0] - 1 }, b = new() { x = xy[^2] + 1 };
+        float* at = stackalloc float[] { 0, .22f, .78f, 1 };
+        if (GdipCreateLineBrush(&a, &b, 0, 0, 0, &brush) != 0) return;
+        fixed (uint* c = colors) GdipSetLinePresetBlend(brush, c, at, 4);
+        GdipCreatePen2(brush, thick, 2, &pen);
+        GdipSetPenLineJoin(pen, 2);
+        fixed (float* p = xy) GdipDrawLines(g, pen, (PointF*)p, xy.Length / 2);
+        GdipDeletePen(pen);
+        GdipDeleteBrush(brush);
+    }
+
+    /// <summary>Contorno cerrado, relleno.</summary>
+    public void Blob(ReadOnlySpan<float> xy, uint fill, uint line, float thick)
+    {
+        nint brush, pen;
+        fixed (float* p = xy)
+        {
+            GdipCreateSolidFill(fill, &brush);
+            GdipFillPolygon(g, brush, (PointF*)p, xy.Length / 2, 0);
+            GdipDeleteBrush(brush);
+            GdipCreatePen1(line, thick, 2, &pen);
+            GdipSetPenLineJoin(pen, 2);
+            GdipDrawPolygon(g, pen, (PointF*)p, xy.Length / 2);
+            GdipDeletePen(pen);
+        }
+    }
+
+    /// <summary>Resplandor redondo que se apaga hacia fuera.</summary>
+    public void Glow(float x, float y, float r, uint color)
+    {
+        nint path, brush;
+        uint edge = color & 0xFFFFFF;
+        int one = 1;
+        GdipCreatePath(0, &path);
+        GdipAddPathArc(path, x - r, y - r, r * 2, r * 2, 0, 360);
+        GdipClosePathFigure(path);
+        if (GdipCreatePathGradientFromPath(path, &brush) == 0)
+        {
+            GdipSetPathGradientCenterColor(brush, color);
+            GdipSetPathGradientSurroundColorsWithCount(brush, &edge, &one);
+            GdipFillPath(g, brush, path);
+            GdipDeleteBrush(brush);
+        }
+        GdipDeletePath(path);
     }
 
     public void Triangle(uint color, float x1, float y1, float x2, float y2, float x3, float y3)

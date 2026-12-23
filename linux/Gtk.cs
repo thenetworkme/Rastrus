@@ -103,6 +103,7 @@ static unsafe partial class Gtk
     [LibraryImport(D)] public static partial int gdk_event_get_coords(nint e, double* x, double* y);
     [LibraryImport(D)] public static partial int gdk_event_get_root_coords(nint e, double* x, double* y);
     [LibraryImport(D)] public static partial int gdk_event_get_button(nint e, uint* b);
+    [LibraryImport(D)] public static partial int gdk_event_get_scroll_direction(nint e, int* d);
     [LibraryImport(D)] public static partial int gdk_event_get_state(nint e, uint* s);
     [LibraryImport(D)] public static partial int gdk_event_get_keyval(nint e, uint* k);
     [LibraryImport(D)] public static partial nuint gdk_x11_window_get_xid(nint w);

@@ -11,6 +11,9 @@ sealed unsafe partial class Pill
     nint pressed = -1; // dónde se presionó el botón del mouse
     bool tracking;
 
+    [LibraryImport("user32")] private static partial nint SetCapture(nint h);
+    [LibraryImport("user32")] private static partial int ScreenToClient(nint h, Native.POINT* p);
+
     static nint Create()
     {
         nint inst = Native.GetModuleHandleW(0);
@@ -92,6 +95,7 @@ sealed unsafe partial class Pill
                         var t = new Native.TRACKMOUSEEVENT { cbSize = (uint)sizeof(Native.TRACKMOUSEEVENT), flags = 3 /* salir y detenerse */, hwnd = h, hover = 120 };
                         p.tracking = Native.TrackMouseEvent(&t) != 0;
                     }
+                    if ((w & 1) != 0 && p.pull != null) { p.PullTo((short)(l >> 16 & 0xFFFF) / p.Scale); return 0; }
                     if ((w & 1) != 0 && p.pressed != -1 && Math.Abs((short)l - (short)p.pressed) + Math.Abs((short)(l >> 16) - (short)(p.pressed >> 16)) > 5)
                     {
                         p.pressed = -1; // se arrastra desde cualquier punto; un clic quieto pulsa el botón
@@ -108,7 +112,15 @@ sealed unsafe partial class Pill
                     p.Timer(Hide, HideAfter); // los 6 s cuentan desde que sale el mouse
                     p.Hover(-1);
                     return 0; // WM_MOUSELEAVE
-                case 0x201: p.pressed = l; return 0; // WM_LBUTTONDOWN
+                case 0x201: // WM_LBUTTONDOWN
+                    p.pressed = l;
+                    if (!p.hidden && p.Pull(p.Find(l), (short)(l >> 16 & 0xFFFF) / p.Scale)) SetCapture(h);
+                    return 0;
+                case 0x20A when !p.hidden: // WM_MOUSEWHEEL: llega en coordenadas de la pantalla
+                    var at = new Native.POINT { x = (short)(l & 0xFFFF), y = (short)(l >> 16 & 0xFFFF) };
+                    ScreenToClient(h, &at);
+                    p.Wheel(p.Find(at.x / p.Scale, at.y / p.Scale), Math.Sign((short)(w >> 16 & 0xFFFF)));
+                    return 0;
                 case 0x102 when p.typing: p.Key((char)w); return 0; // WM_CHAR
                 case 6 when (w & 0xFFFF) == 0: p.StopTyping(); return 0; // WM_ACTIVATE: se fue a otra ventana; lo escrito queda
                 case 0x232: // WM_EXITSIZEMOVE
@@ -123,7 +135,14 @@ sealed unsafe partial class Pill
                     if (msg == 0x7E) p.place = null;
                     p.Update();
                     return 0;
+                case 0x215: p.Drop(); return 0; // WM_CAPTURECHANGED
                 case Native.WM_LBUTTONUP:
+                    if (p.pull != null)
+                    {
+                        bool moved = p.Drop();
+                        Native.ReleaseCapture();
+                        if (moved) { p.pressed = -1; return 0; }
+                    }
                     if (p.hidden) { p.pressed = -1; p.Reveal(); return 0; }
                     int i = p.pressed == -1 ? -1 : p.Find(l);
                     p.pressed = -1;

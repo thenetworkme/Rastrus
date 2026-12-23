@@ -11,8 +11,8 @@ sealed partial class Pill
 
     const uint Glass = 0xF2282929, Alert = 0xF2A3262B, Panel = 0xF82A2B2B, Card = 0xFF1B1C1C, Border = 0x24FFFFFF, Ink = 0xFFF7F7F5, Ink2 = 0xFFA6A7A3, Ink3 = 0xFF747571, Soft = 0x18FFFFFF, SoftHover = 0x30FFFFFF, Dark = 0xFF161717, Live = 0xFF58A6F7, Track = 0x22FFFFFF, Green = 0xFF3DD17A, Red = 0xFFE5484D;
     const float Wide = 400, Short = 226, Idle = 196, High = 42, Margin = 8;
-    const int HideAfter = 6_000, Clock = 1, Hide = 2, Slide = 3, MaxTasks = 5;
-    const int SessionTab = 0, TasksTab = 1, RaceTab = 2;
+    const int HideAfter = 6_000, Clock = 1, Hide = 2, Slide = 3, Motion = 4, Number = 5, MaxTasks = 5;
+    const int SessionTab = 0, TasksTab = 1, RaceTab = 2, SoundTab = 3;
     const string All = "\n"; // filtro "Todas"; no puede ser el nombre de un proyecto
 
     static Pill self = null!;
@@ -25,6 +25,8 @@ sealed partial class Pill
     readonly Action<string, string> act;
     readonly Action<Exception> log;
     readonly nint hwnd;
+    readonly Sound sound;
+    readonly Shape shape;
     readonly Dictionary<long, nint> images = [];
     readonly List<(float x, float y, float w, float h, string cmd, string arg)> hits = [];
     double focus; // parte del tiempo de hoy que fue en sesión
@@ -43,10 +45,12 @@ sealed partial class Pill
     int hover = -1;
     bool open, visible, covered = true; // oculta hasta saber qué hay al frente
 
-    public Pill(Session session, Pomodoro pomodoro, Func<string[]> projects, Func<(double, List<AppShare>)> today, Func<List<TaskRow>> tasks, Action<string, string> act, Action<Exception> log)
+    public Pill(Session session, Pomodoro pomodoro, Func<string[]> projects, Func<(double, List<AppShare>)> today, Func<List<TaskRow>> tasks, Action<string, string> act, Action<Exception> log, Sound sound)
     {
         self = this;
         (this.session, this.pomodoro, this.projects, this.today, loadTasks, this.act, this.log) = (session, pomodoro, projects, today, tasks, act, log);
+        (this.sound, shape) = (sound, new Shape(sound));
+        shape.Step();
         hwnd = Create();
     }
 
@@ -175,6 +179,7 @@ sealed partial class Pill
 
     public void Update()
     {
+        sound.Sync(session.State == SessionState.Running && !pomodoro.Break, Warn, session.Active ? session.Elapsed(Program.Now) : 0);
         bool show = !covered;
         if (!session.Active) open = false;
         if (!open && typing) { StopTyping(); return; } // vuelve a llamar aquí
@@ -186,6 +191,84 @@ sealed partial class Pill
         long now = Program.Now;
         if (show && Counting) Timer(Clock, (int)((pomodoro.On ? pomodoro.Left(session, now) % every : every - session.Elapsed(now) % every) + 5));
         else StopTimer(Clock);
+        Animate();
+    }
+
+    /// <summary>La forma del sonido solo se mueve si se ve: fluida en su pestaña y más despacio en la píldora cerrada.</summary>
+    void Animate()
+    {
+        if (visible && !Mini && session.Active && shape.Awake && (!open || tab == SoundTab || sound.On)) Timer(Motion, open && tab == SoundTab ? 33 : 66);
+        else StopTimer(Motion);
+    }
+
+    void Move()
+    {
+        shape.Step();
+        if (visible)
+            if (still == null) Draw();
+            else Frame();
+        if (!shape.Awake || Mini || !session.Active) StopTimer(Motion);
+    }
+
+    // Lo que no se mueve se dibuja una vez por segundo; entre medias solo se pinta la forma encima.
+    Canvas? still;
+    Action<Canvas>? moving;
+    (int x, int y) spot;
+
+    void Frame()
+    {
+        using var c = new Canvas(still!);
+        moving?.Invoke(c);
+        c.Present(hwnd, spot.x, spot.y);
+    }
+
+    void Forget()
+    {
+        still?.Dispose();
+        (still, moving) = (null, null);
+    }
+
+    // --- Volumen: se arrastra la forma arriba o abajo, o se usa la rueda ---
+
+    (float y, int from, bool moved)? pull;
+    bool showVolume;
+
+    bool Pull(int hit, float y)
+    {
+        if (hit < 0 || hits[hit].cmd != "sound") return false;
+        pull = (y, sound.Volume, false);
+        return true;
+    }
+
+    void PullTo(float y)
+    {
+        if (pull is not { } p || !p.moved && Math.Abs(y - p.y) <= 5) return;
+        pull = p with { moved = true };
+        Volume(p.from + (int)((p.y - y) / 1.9f));
+    }
+
+    /// <summary>Devuelve true si se cambió el volumen; si no, fue un clic.</summary>
+    bool Drop()
+    {
+        bool moved = pull?.moved == true;
+        pull = null;
+        if (moved) act("sound", sound.Saved);
+        return moved;
+    }
+
+    void Wheel(int hit, int by)
+    {
+        if (hit < 0 || hits[hit].cmd != "sound") return;
+        Volume(sound.Volume + by * 5);
+        act("sound", sound.Saved);
+    }
+
+    void Volume(int value)
+    {
+        sound.Volume = value;
+        showVolume = true;
+        Timer(Number, 800);
+        Update();
     }
 
     /// <summary>El reloj que se ve avanza: hay trabajo en marcha o un descanso de pomodoro.</summary>
@@ -197,13 +280,14 @@ sealed partial class Pill
 
     void Draw()
     {
+        Forget();
         if (Mini) { DrawMini(); return; }
         if (!session.Active) { DrawIdle(); return; }
         long now = Program.Now, ms = session.Elapsed(now), sec = ms / 1000, left = pomodoro.On ? pomodoro.Left(session, now) : 0;
         float s = Scale;
         bool on = session.State == SessionState.Running;
         const float Left = 12, Inner = Wide - 24, Pad = 28, Gap = 10; // tarjetas: borde, ancho, margen del texto
-        const float Input = 34, Row = 32, TrackWide = 84, RaceHigh = 296;
+        const float Input = 34, Row = 32, TrackWide = 84, RaceHigh = 296, SoundHigh = 338;
         float shift = race == null ? 0 : TrackWide, small = Short + shift; // la pista de la carrera va entre el reloj y los botones
         long lead = race?.Lead(DateTime.Now, ms) ?? 0;
         if (race == null && tab == RaceTab) tab = SessionTab;
@@ -256,11 +340,11 @@ sealed partial class Pill
         float useHigh = 70 + Math.Max(1, shares.Count) * 30 + 8, taskHigh = (next == null ? 44 : 70) + 8 + Input + 6, projectHigh = 60 + chipsHigh, pomodoroHigh = 60;
         float listHigh = 8 + (listed.Count == 0 ? 36 : listed.Sum(High2)) + 4 + Input + 8 + (more > 0 ? 28 : 0);
         float stepHigh = 4 + 50 * ((reached >= 0 ? 1 : 0) + (reached + 1 < Progress.Steps.Length ? 1 : 0)), doneHigh = 44 + (showDone ? done.TakeLast(MaxTasks).Sum(High2) + 8 : 0);
-        float h = !open ? High : top0 + 12 + (tab == RaceTab ? RaceHigh : tab == TasksTab ? chipsHigh + listHigh + stepHigh + doneHigh + Gap * 2 : useHigh + taskHigh + projectHigh + pomodoroHigh + Gap * 3);
+        float h = !open ? High : top0 + 12 + (tab == RaceTab ? RaceHigh : tab == SoundTab ? SoundHigh : tab == TasksTab ? chipsHigh + listHigh + stepHigh + doneHigh + Gap * 2 : useHigh + taskHigh + projectHigh + pomodoroHigh + Gap * 3);
         float w = open ? Wide : small;
 
         hits.Clear();
-        using var c = new Canvas((int)MathF.Ceiling(w * s), (int)MathF.Ceiling(h * s));
+        var c = still = new Canvas((int)MathF.Ceiling(w * s), (int)MathF.Ceiling(h * s));
         float x0 = (w - small) / 2;
         void Hit(float x, float y, float hw, float hh, string cmd, string arg = "") => hits.Add((x, y, hw, hh, cmd, arg));
         bool Over() => hover == hits.Count - 1;
@@ -322,7 +406,9 @@ sealed partial class Pill
         }
 
         c.Round(x0 * s + .5f, .5f, small * s - 1, High * s - 1, High * s / 2, Warn ? Alert : Glass, Border);
-        Box(x0 + 16, 17, 8, 8, 4, Warn ? Ink : Dot);
+        if (sound.On) moving = to => shape.Small(to, x0 * s, small * s, s);
+        if (!sound.On || sound.Style == 0) Box(x0 + 16, 17, 8, 8, 4, Warn ? Ink : Dot);
+        if (sound.On) Hit(x0 + 6, 4, 24, 34, "soundtab");
         c.Digits(pomodoro.On ? Countdown(left) : $"{sec / 3600}:{sec / 60 % 60:00}:{sec % 60:00}", (x0 + 33) * s, 0, High * s, 15.5f * s, Counting ? Ink : Ink2);
         if (race != null)
         {
@@ -413,14 +499,15 @@ sealed partial class Pill
             Text("Terminar", 307, 119, 70, 14.5f, Ink, 0, true);
 
             Box(Left, tabs, Inner, 46, 15, Card);
-            int many = race == null ? 2 : 3;
+            int[] all = race == null ? [SessionTab, TasksTab, SoundTab] : [SessionTab, TasksTab, RaceTab, SoundTab];
+            int many = all.Length;
             for (int i = 0; i < many; i++)
             {
-                bool chosen = tab == i;
+                bool chosen = tab == all[i];
                 float tx = Left + 4 + i * (Inner - 8) / many, tw = (Inner - 8) / many;
-                Hit(tx, tabs + 4, tw, 38, "tab", i.ToString());
+                Hit(tx, tabs + 4, tw, 38, "tab", all[i].ToString());
                 if (chosen) Box(tx, tabs + 4, tw, 38, 12, SoftHover);
-                Text(i == 0 ? "Sesión" : i == RaceTab ? "Carrera" : pending > 0 ? $"Tareas  {pending}" : "Tareas", tx, tabs + 12, tw, 14.5f, chosen || Over() ? Ink : Ink2, 1, chosen);
+                Text(all[i] == SessionTab ? "Sesión" : all[i] == RaceTab ? "Carrera" : all[i] == SoundTab ? "Sonido" : pending > 0 ? $"Tareas  {pending}" : "Tareas", tx, tabs + 12, tw, 14.5f, chosen || Over() ? Ink : Ink2, 1, chosen);
             }
 
             float y = top0;
@@ -446,6 +533,46 @@ sealed partial class Pill
                 Stroke(Track, 1, Pad, y + 249, Wide - Pad, y + 249);
                 Text($"Mejor semana, {Hours(race.Total)}", Pad, y + 261, 190, 13.5f, Ink2);
                 Text($"Esta semana, {Hours(race.Mine(DateTime.Now, ms))}", 200, y + 261, 172, 13.5f, Ink2, 2);
+            }
+            else if (tab == SoundTab)
+            {
+                // Una sola forma: se pulsa para encender o apagar y se arrastra para el volumen.
+                const float Art = 248, Words = 88, Pick = 44;
+                Hit(1, y - 6, Wide - 2, Art, "sound");
+                bool over = Over();
+                float from = y - 6, mid = from + Art / 2;
+                var small2 = moving;
+                moving = to =>
+                {
+                    small2?.Invoke(to);
+                    shape.Draw(to, 1.5f * s, from * s, (Wide - 3) * s, Art * s, s);
+                    string number = sound.Volume.ToString();
+                    if (showVolume)
+                    {
+                        if (sound.Style != 1) to.Round((Wide / 2 - 44) * s, (mid - 44) * s, 88 * s, 88 * s, 44 * s, Panel | 0xFF000000);
+                        to.Digits(number, (Wide / 2 - number.Length * 12.2f) * s, (mid - 30) * s, 60 * s, 40 * s, Ink);
+                    }
+                    else if (!sound.On)
+                    {
+                        if (sound.Style != 1) to.Round((Wide / 2 - 24) * s, (mid - 24) * s, 48 * s, 48 * s, 24 * s, Panel | 0xFF000000);
+                        to.Triangle(over ? Ink : Ink2, (Wide / 2 - 6) * s, (mid - 9) * s, (Wide / 2 - 6) * s, (mid + 9) * s, (Wide / 2 + 10) * s, mid * s);
+                    }
+                };
+                y += Art;
+                for (int i = 0; i < Sound.Scenes.Length; i++)
+                {
+                    float tx = Wide / 2 + (i - 1.5f) * Words;
+                    Hit(tx, y, Words, 38, "scene", i.ToString());
+                    Text(Sound.Scenes[i], tx, y + 8, Words, 15.5f, i == sound.Scene || Over() ? Ink : Ink3, 1, i == sound.Scene);
+                }
+                y += 42;
+                for (int i = 0; i < Sound.Styles; i++)
+                {
+                    float tx = Wide / 2 + (i - Sound.Styles / 2f) * Pick;
+                    Hit(tx, y, Pick, 34, "style", i.ToString());
+                    if (i == sound.Style) Box(tx + 4, y, Pick - 8, 34, 17, Soft);
+                    Shape.Sample(c, i, (tx + Pick / 2) * s, (y + 17) * s, s, i == sound.Style || Over() ? Ink : Ink3);
+                }
             }
             else if (tab == TasksTab)
             {
@@ -549,7 +676,8 @@ sealed partial class Pill
         }
 
         var (px, py) = Place();
-        c.Present(hwnd, px - (int)(w * s / 2), Top(py, s));
+        spot = (px - (int)(w * s / 2), Top(py, s));
+        Frame();
     }
 
     /// <summary>Barra mínima pegada al borde. Con sesión: punto de estado, ícono de la app y minutos. Sin sesión: una línea oscura.</summary>
@@ -660,6 +788,8 @@ sealed partial class Pill
     {
         if (id == Hide) Conceal();
         else if (id == Slide) Step();
+        else if (id == Motion) Move();
+        else if (id == Number) { StopTimer(Number); if (pull == null) { showVolume = false; Update(); } }
         else Update();
     }
 
@@ -668,6 +798,15 @@ sealed partial class Pill
         var (_, _, _, _, cmd, arg) = hits[i];
         if (cmd == "open") { open = !open; tab = SessionTab; choosing = showDone = false; filter = null; hover = -1; Refresh(); }
         else if (cmd == "race") { bool shut = open && tab == RaceTab; open = !shut; tab = shut ? SessionTab : RaceTab; hover = -1; Refresh(); } // la pista lleva a su pestaña
+        else if (cmd == "soundtab") { bool shut = open && tab == SoundTab; open = !shut; tab = shut ? SessionTab : SoundTab; hover = -1; Refresh(); }
+        else if (cmd is "sound" or "scene" or "style")
+        {
+            if (cmd == "sound") sound.On = !sound.On;
+            else if (cmd == "scene") sound.Scene = int.Parse(arg);
+            else sound.Style = int.Parse(arg);
+            shape.Step();
+            act("sound", sound.Saved);
+        }
         else if (cmd == "pin") { pinned = !pinned; if (!pinned) Timer(Hide, HideAfter); Update(); }
         else if (cmd == "filter") { filter = arg == All ? null : arg; Update(); }
         else if (cmd == "showdone") { showDone = !showDone; Update(); }

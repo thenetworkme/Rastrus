@@ -26,12 +26,13 @@ sealed unsafe partial class Pill
         Gtk.gtk_window_set_type_hint(w, 10 /* NOTIFICATION: sin sombra del escritorio */);
         if (visual != 0) Gtk.gtk_widget_set_visual(w, visual);
         Gtk.gtk_widget_set_app_paintable(w, 1);
-        Gtk.gtk_widget_add_events(w, 1 << 2 | 1 << 8 | 1 << 9 | 1 << 10 | 1 << 12 | 1 << 13 | 1 << 14);
+        Gtk.gtk_widget_add_events(w, 1 << 2 | 1 << 8 | 1 << 9 | 1 << 10 | 1 << 12 | 1 << 13 | 1 << 14 | 1 << 21 /* rueda */);
         void On(string signal, void* fn) => Gtk.g_signal_connect_data(w, signal, fn, 0, 0, 0);
         On("draw", (delegate* unmanaged<nint, nint, nint, int>)&OnDraw);
         On("motion-notify-event", (delegate* unmanaged<nint, nint, nint, int>)&OnMove);
         On("button-press-event", (delegate* unmanaged<nint, nint, nint, int>)&OnPress);
         On("button-release-event", (delegate* unmanaged<nint, nint, nint, int>)&OnRelease);
+        On("scroll-event", (delegate* unmanaged<nint, nint, nint, int>)&OnScroll);
         On("leave-notify-event", (delegate* unmanaged<nint, nint, nint, int>)&OnLeave);
         On("key-press-event", (delegate* unmanaged<nint, nint, nint, int>)&OnKey);
         On("focus-out-event", (delegate* unmanaged<nint, nint, nint, int>)&OnBlur);
@@ -155,6 +156,7 @@ sealed unsafe partial class Pill
             Canvas.Move(w, (int)x - g.x, (int)y - g.y);
             return;
         }
+        if (p.pull != null) { p.PullTo(Height(e)); return; }
         if (p.pressed is { } from && Math.Abs(x - from.x) + Math.Abs(y - from.y) > 5)
         {
             p.pressed = null; // se arrastra desde cualquier punto; un clic quieto pulsa el botón
@@ -169,14 +171,33 @@ sealed unsafe partial class Pill
     static int OnPress(nint w, nint e, nint _) => Try(p =>
     {
         uint b;
-        if (Gtk.gdk_event_get_button(e, &b) != 0 && b == 1) p.pressed = Root(e);
+        if (Gtk.gdk_event_get_button(e, &b) != 0 && b == 1)
+        {
+            p.pressed = Root(e);
+            if (!p.hidden) p.Pull(At(e), Height(e));
+        }
     });
+
+    [UnmanagedCallersOnly]
+    static int OnScroll(nint w, nint e, nint _) => Try(p =>
+    {
+        int d;
+        if (!p.hidden && Gtk.gdk_event_get_scroll_direction(e, &d) != 0 && d < 2) p.Wheel(At(e), d == 0 ? 1 : -1);
+    });
+
+    static float Height(nint e)
+    {
+        double x, y;
+        Gtk.gdk_event_get_coords(e, &x, &y);
+        return (float)y / self.Scale;
+    }
 
     [UnmanagedCallersOnly]
     static int OnRelease(nint w, nint e, nint _) => Try(p =>
     {
         uint b;
         if (Gtk.gdk_event_get_button(e, &b) == 0 || b != 1) return;
+        if (p.pull != null && p.Drop()) { p.pressed = null; return; }
         if (p.grip != null)
         {
             p.grip = null;

@@ -381,6 +381,26 @@ Test("pomodoro: qué dice al cambiar de fase, y cómo suena", () =>
     }
     Eq(false, Chime.Wav(true).AsSpan().SequenceEqual(Chime.Wav(false)));
 });
+Test("sonido: niveles parecidos, sin saturar, y se apaga", () =>
+{
+    var pcm = new short[Synth.Rate * 2]; var levels = new List<double>(); var watch = System.Diagnostics.Stopwatch.StartNew(); int seconds = 0;
+    double Level(Synth y, int s) { double sum = 0; int peak = 0; for (int i = 0; i < s; i++, seconds++) { y.Render(pcm); foreach (short v in pcm) { sum += (double)v * v; peak = Math.Max(peak, Math.Abs((int)v)); } } if (peak > 31_500) throw new Exception("satura: " + peak); return 20 * Math.Log10(Math.Sqrt(sum / (s * pcm.Length)) / 32_768 + 1e-9); }
+    for (int scene = 0; scene < 3; scene++)
+        foreach (int minutes in new[] { 0, 60 })
+        {
+            var y = new Synth(7) { Scene = scene, Minutes = minutes, Volume = 100, Playing = true }; Level(y, 3); double loud = Level(y, 12); levels.Add(loud);
+            if (loud is < -32 or > -14) throw new Exception($"ambiente {scene} a los {minutes} min: {loud:0.0} dB");
+            Eq(true, y.Notes.Select(n => n.layer).Distinct().Count() == (minutes == 0 ? scene == 1 ? 1 : 0 : scene == 1 ? 4 : 3));
+            y.Playing = false; Level(y, 6); Eq(true, y.Silent); Eq(true, Level(y, 1) < -80);
+        }
+    Console.WriteLine($"      niveles: {string.Join(", ", levels.Select(v => $"{v:0.0}"))} dB; {watch.ElapsedMilliseconds * 100.0 / (seconds * 1000):0.00}% de un núcleo");
+});
+Test("sonido: las capas entran a los 10, 25 y 50 min, y de lejos pierde agudos", () =>
+{
+    Eq("1 0 0 0", string.Join(' ', Enumerable.Range(0, 4).Select(l => Synth.Amount(l, 10)))); Eq("1 1 0 0", string.Join(' ', Enumerable.Range(0, 4).Select(l => Synth.Amount(l, 24)))); Eq("1 1 1 1", string.Join(' ', Enumerable.Range(0, 4).Select(l => Synth.Amount(l, 53))));
+    double Bright(bool far) { var y = new Synth(3) { Scene = 0, Volume = 100, Far = far, Playing = true }; var b = new short[Synth.Rate * 2]; for (int i = 0; i < 4; i++) y.Render(b); double d = 0, e = 0; for (int i = 2; i < b.Length; i += 2) { d += Math.Abs(b[i] - b[i - 2]); e += Math.Abs((int)b[i]); } return d / e; }
+    Eq(true, Bright(true) < Bright(false) / 4);
+});
 Test("pomodoro: la ventana recibe los tiempos y lo que falta", () =>
 {
     using var s = new Store(Path.Combine(dir, "pomo5.db")); var now = new DateTime(2026, 12, 21, 12, 0, 0); long n = new DateTimeOffset(now).ToUnixTimeMilliseconds();

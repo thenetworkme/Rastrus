@@ -87,7 +87,8 @@ static partial class Program
             pomodoro.Use(store.Get("pomodoro"));
             store.Set("pomodoro_now", ""); // pudo quedar de un cierre inesperado
             session = new Session(store);
-            pill = new Pill(session, pomodoro, Projects, Today, () => store.Tasks(session.Id), (c, a) => Act(c, a), Log);
+            sound.Saved = store.Get("sound") ?? "";
+            pill = new Pill(session, pomodoro, Projects, Today, () => store.Tasks(session.Id), (c, a) => Act(c, a), Log, sound);
             Start(id);
             Timer(MainTimer, 15_000);
             Refresh();
@@ -165,6 +166,7 @@ static partial class Program
         }
     }
 
+    static readonly Sound sound = new(Log);
     static Race? race;
 
     /// <summary>Contra qué semana se corre. Solo hay que calcularlo cuando cambian las sesiones guardadas.</summary>
@@ -264,6 +266,7 @@ static partial class Program
                 if (set[0] != "1") pomodoro.Stop(session, Now);
                 else if (!pomodoro.On) pomodoro.Start(session, Now);
                 break;
+            case "sound": store.Set("sound", arg); break; // desde la píldora: lo elegido
             case "window": Do(Command.Open); break;
             case "project": session.SetProject(arg); break;
             case "assign": // sesión|proyecto: cambia el proyecto de una sesión, en curso o pasada
