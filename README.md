@@ -45,7 +45,8 @@ Rastro registra todo el día. Una sesión marca además el rato en que trabajas 
 Lo primero que ves al abrir la ventana, al estilo de una red social pero solo para ti: nadie más lo ve.
 - **Sesiones:** cada una se publica sola al terminar, con su tiempo, XP, tareas y apps. En **···** le pones texto o foto, o la ocultas; sus horas se conservan.
 - **Commits:** si eliges la carpeta de tus proyectos, cada sesión muestra los commits que hiciste en ella como bloques que caen, con un color por commit. Pasa el mouse por uno para resaltarlo. Las carpetas se cambian en tu perfil, pestaña **Proyectos**. Necesita Git; solo cuenta tus propios commits y no modifica nada.
-- **Ver tu día:** repite el día en unos 15 s, con una burbuja por app que crece según la usas. También está en Análisis, vista Día, para cualquier fecha con actividad.
+- **Ver tu día:** repite el día en unos 15 s, con una burbuja por app que crece según la usas. En el Feed, el panel **HOY** tiene **Ver hoy** y **Ver ayer**; en Análisis, vista Día, está para cualquier fecha con actividad.
+- **Aviso de tu día:** a las 9 de la noche, una notificación y la píldora avisan de que tu día está listo; al pulsarlas se abre la repetición (en Linux, desde la píldora). Si hay una sesión en marcha o no estás, espera, y no avisa sin sesiones y con menos de 30 min de uso. La campana del panel **HOY** cambia la hora, entre las 5 de la tarde y las 11 de la noche, o lo apaga. Si no llegaste a verlo, al día siguiente el Feed ofrece el de ayer.
 - **Publicaciones:** escribe arriba, con hasta 10 fotos si quieres (también se pueden pegar), y guarda con Ctrl+Enter. Pulsa una foto para verla en grande, pasar a las demás con las flechas o quitarla; en **···** añades más. Se pueden editar, celebrar y comentar.
 - **Hashtags:** escribe `#fitness` en una publicación o en un comentario y se vuelve un enlace; al pulsarlo ves todas las que lo llevan. Da igual con mayúsculas, tildes o ñ. Los más usados salen a la derecha.
 - **Buscar:** arriba, o con Ctrl+F desde cualquier parte de la ventana. Busca palabras y hashtags en tus publicaciones, comentarios y nombres de proyecto; con varias, deben estar todas. Alcanza las sesiones del último año y todas las demás publicaciones.
@@ -174,6 +175,7 @@ C# sin WinForms ni WPF: API de Windows directa, SQLite del propio sistema y una 
 | `src/Session.cs`, `src/Pomodoro.cs`, `src/Distraction.cs`, `src/Race.cs` | Sesiones: pausa, ausencia y cierre; bloques y descansos; aviso de distracción; carrera contra tu mejor semana |
 | `src/Pill.cs`, `src/Pill.Windows.cs`, `src/Canvas.Windows.cs` | La píldora y su panel, y cómo se dibujan |
 | `src/Sound.cs`, `src/Synth.cs`, `src/Shape.cs`, `src/Speaker.Windows.cs`, `src/Chime.cs` | El sonido de las sesiones: cuándo suena, cómo se genera, la forma que se mueve con él y la salida de audio; y la campana del pomodoro |
+| `src/Recap.cs` | Cuándo avisar de que tu día está listo |
 | `src/Phone.cs` | Los avisos del pomodoro en el teléfono, con ntfy |
 | `src/Money.cs` | Leer y escribir los montos de Ganancias |
 | `src/Store.cs` | Base de datos, y las columnas nuevas al actualizar |

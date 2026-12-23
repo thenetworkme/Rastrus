@@ -614,6 +614,14 @@ Test("nube: una versión anterior no pierde las fotos de más", () =>
     var row = f.Tables["post"].Values.Single(); row["text"] = "desde la 0.4.3"; row["rev"] = 9000L; c1.Sync(); Eq("desde la 0.4.3", a.Post(p)!.Text); Eq(2, a.Post(p)!.Photos.Length); Eq(true, Has(d1, x) && Has(d1, y)); Eq(2, f.Photos.Count);
     row = f.Tables["post"].Values.Single(); row["image"] = ""; row["rev"] = 9001L; c1.Sync(); Eq(2, a.Post(p)!.Photos.Length); Eq(true, Has(d1, x) && Has(d1, y)); a.Dispose();
 });
+Test("tu día: avisa una vez, a su hora y sin interrumpir", () =>
+{
+    DateTime At(int h, int m = 0) => new(2026, 12, 23, h, m, 0); int asked = 0; bool Due(DateTime now, string? hour = null, string? last = null, bool busy = false, long inside = 60 * M, long used = 0) => Recap.Due(hour, last, now, busy, () => { asked++; return (inside, used); });
+    Eq(false, Due(At(20, 59))); Eq(0, asked); Eq(true, Due(At(21))); Eq(true, Due(At(23, 59))); Eq(false, Due(At(0, 5))); Eq(false, Due(At(21), last: "2026-12-23")); Eq(true, Due(At(21), last: "2026-12-22")); Eq(false, Due(At(21), busy: true));
+    Eq(false, Due(At(23), "off")); Eq(true, Due(At(18), "18")); Eq(false, Due(At(21), "22")); Eq(false, Due(At(21), inside: 0)); Eq(false, Due(At(21), inside: 0, used: 29 * M)); Eq(true, Due(At(21), inside: 0, used: 30 * M));
+    foreach (string ok in new[] { "17", "23", "off" }) Eq(true, Recap.Valid(ok)); foreach (string bad in new[] { "", "16", "24", "021", " 21", "x" }) Eq(false, Recap.Valid(bad));
+    Eq("5h 20m en sesión", Recap.Say(320 * M, 400 * M)); Eq("2h en sesión", Recap.Say(120 * M, 0)); Eq("45 min en el PC", Recap.Say(0, 45 * M));
+});
 Test("teléfono: programa la vuelta, la cancela si te saltas el descanso y no repite", () =>
 {
     using var s = new Store(Path.Combine(dir, "tel.db")); var f = new FakeNtfy(); long now = T; var p = new Phone(f, ms => now += ms, () => now); string Sync() { f.Log.Clear(); p.Sync(s); return string.Join(" ", f.Log); }

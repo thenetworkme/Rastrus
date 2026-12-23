@@ -237,6 +237,11 @@ static class AppWindow
             case "cardseen" when DateOnly.TryParseExact(body, "yyyy-MM-dd", out _):
                 lock (gate) store.Set(path, body);
                 return 200;
+            case "recap" when Recap.Valid(body):
+            case "recapseen" when DateOnly.TryParseExact(body, "yyyy-MM-dd", out _):
+            case "recapshow" when body.Length == 0:
+                lock (gate) store.Set(path, body);
+                return 200;
             // Lo que no toca la sesión en curso se guarda directamente.
             case "postadd" when body.Length <= MaxPost + MaxNames && body.Split('|', 2) is [var photo, var post] && (photo.Length == 0 || Store.ArePhotos(photo)) && (photo.Length > 0 || post.Trim().Length > 0):
                 lock (gate) store.AddPost(Program.Now, post.Trim(), photo);

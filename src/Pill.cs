@@ -109,6 +109,36 @@ sealed partial class Pill
         Reveal();
     }
 
+    string? recap; // el día está listo para verse; lo que se dice de él
+
+    public void SetRecap(string? text)
+    {
+        if (recap == text) return;
+        recap = text;
+        if (text != null && !typing) open = false;
+        hover = -1;
+        Reveal();
+    }
+
+    void DrawRecap()
+    {
+        const float W = 340, Tall = 64;
+        float s = Scale;
+        hits.Clear();
+        hits.Add((W - 58, 0, 58, Tall, "ok", "")); // va antes: gana al resto
+        hits.Add((0, 0, W, Tall, "recap", ""));
+        using var c = new Canvas((int)MathF.Ceiling(W * s), (int)MathF.Ceiling(Tall * s));
+        c.Round(.5f, .5f, W * s - 1, Tall * s - 1, Tall * s / 2, Ink, Border);
+        c.Text("Tu día está listo", 26 * s, 11 * s, 240 * s, 24 * s, 18 * s, Dark, 0, true);
+        c.Text(hover == 1 ? "Clic para verlo" : recap!, 26 * s, 34 * s, 240 * s, 20 * s, 13.5f * s, 0xCC161717);
+        float x0 = (W - 32) * s, y0 = Tall / 2 * s, r = 5.5f * s;
+        if (hover == 0) c.Round(x0 - 17 * s, y0 - 17 * s, 34 * s, 34 * s, 17 * s, 0x1F161717, 0);
+        c.Line(Dark, 1.8f * s, x0 - r, y0 - r, x0 + r, y0 + r);
+        c.Line(Dark, 1.8f * s, x0 - r, y0 + r, x0 + r, y0 - r);
+        var (x, y) = Place();
+        c.Present(hwnd, x - (int)(W * s / 2), Top(y, s));
+    }
+
     void DrawNotice(long left)
     {
         const float W = 340, Tall = 64;
@@ -217,7 +247,7 @@ sealed partial class Pill
 
     void Conceal()
     {
-        if (typing || pinned || notice) return;
+        if (typing || pinned || notice || recap != null) return;
         if (visible && MouseInside()) return; // se vuelve a mirar en 6 s
         StopTimer(Hide);
         hidden = true;
@@ -347,6 +377,7 @@ sealed partial class Pill
     {
         Forget();
         if (Mini) { DrawMini(); return; }
+        if (recap != null && !session.Active) { DrawRecap(); return; }
         if (!session.Active) { DrawIdle(); return; }
         long now = Program.Now, ms = session.Elapsed(now), sec = ms / 1000, left = pomodoro.On ? pomodoro.Left(session, now) : 0;
         if (notice && !open && pomodoro.On) { DrawNotice(left); return; }

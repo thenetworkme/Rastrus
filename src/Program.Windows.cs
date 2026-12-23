@@ -163,6 +163,7 @@ static unsafe partial class Program
                     return 1;
                 case Tray.Message:
                     if ((uint)l == Native.WM_LBUTTONUP) Do(Command.Open);
+                    else if ((uint)l == 0x405 /* NIN_BALLOONUSERCLICK: pulsó la notificación */ && toast == "recap") Act("recap", "");
                     else if ((uint)l == Native.WM_RBUTTONUP) Do(tray.Menu(Paused, Autostart, session.Active, NewVersion));
                     return 0;
                 case ShowReport: Do(Command.Open); return 0;

@@ -50,6 +50,10 @@ public static class Summary
             var times = Pomodoro.Times(store.Get("pomodoro")) ?? Pomodoro.Times(Pomodoro.Default)!;
             w.WriteString("card", store.Get("card") ?? "orbit");
             w.WriteString("cardseen", store.Get("cardseen") ?? "");
+            w.WriteStartObject("recap");
+            w.WriteString("hour", store.Get("recap") ?? Recap.Default);
+            foreach (string part in (string[])["day", "seen", "show"]) w.WriteString(part, store.Get("recap" + part) ?? "");
+            w.WriteEndObject();
             w.WriteStartObject("pomodoro");
             w.WriteBoolean("on", store.Get("pomodoro_on") == "1");
             w.WriteStartArray("times");

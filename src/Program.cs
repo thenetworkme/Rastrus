@@ -149,6 +149,7 @@ static partial class Program
         tracker.Tick(Now, LastInput(), KeepsDisplayOn());
         Refresh();
         SyncPomodoro();
+        SyncRecap();
         pill?.Refresh();
         if (ticks % 40 == 0 || race?.Current(DateTime.Now) == false) SetRace(); // otra semana, o llegaron sesiones de otro PC
         if (ticks % 1440 == 8) StartUpdate(); // a los 2 min de abrir y cada 6 h
@@ -165,6 +166,38 @@ static partial class Program
             var n = DateTime.Now;
             store.AddOpenMinute(n.Year * 10000 + n.Month * 100 + n.Day, WindowInfo.OpenApps().Where(a => !config.Excludes(a)).DistinctBy(a => a.Key));
         }
+    }
+
+    static string toast = ""; // de qué fue la última notificación: al pulsar la del día se abre la repetición
+    static long recapUntil;
+
+    /// <summary>A la hora elegida avisa, una vez al día, de que ya se puede ver cómo fue. El de la píldora se quita solo a los 10 min.</summary>
+    static void SyncRecap()
+    {
+        if (recapUntil != 0 && Now > recapUntil) HideRecap();
+        var now = DateTime.Now;
+        (long inside, long used) today = default;
+        if (!Recap.Due(store.Get("recap"), store.Get("recapday"), now, session.Active || tracker.Idle || tracker.Holding is not (Hold.None or Hold.Paused), () => today = Totals(now.Date)) || Cloud.Needed(store)) return;
+        string text = Recap.Say(today.inside, today.used);
+        store.Set("recapday", Recap.Key(now));
+        recapUntil = Now + 10 * 60_000;
+        Notify("Tu día está listo", $"{text}. Míralo en 15 segundos.");
+        toast = "recap";
+        pill?.SetRecap(text);
+    }
+
+    static void HideRecap()
+    {
+        recapUntil = 0;
+        pill?.SetRecap(null);
+    }
+
+    static (long inside, long used) Totals(DateTime day)
+    {
+        tracker.Checkpoint(Now);
+        long from = new DateTimeOffset(day).ToUnixTimeMilliseconds(), used = 0;
+        store.EachSegment(from, (_, s, e) => used += e - Math.Max(s, from));
+        return (store.Sessions(from).Sum(s => s.Parts.Sum(p => Math.Max(0, p.end - Math.Max(p.start, from)))), used);
     }
 
     static readonly Sound sound = new(Log);
@@ -196,6 +229,7 @@ static partial class Program
             rings = 0;
             Alarm();
             Notify(title, text);
+            toast = "";
             pill?.SetNotice(true);
             if (session.State == SessionState.Running) SyncSession(); // terminó el descanso, pero quizá no hay nadie
         }
@@ -253,9 +287,14 @@ static partial class Program
     {
         int result = 1;
         Quiet(); // cualquier orden da por visto el aviso
+        HideRecap();
         switch (command)
         {
             case "ok": break;
+            case "recap":
+                store.Set("recapshow", store.Get("recapday") ?? "");
+                Do(Command.Open);
+                break;
             case "start":
                 if (session.Active) break;
                 if (Cloud.Needed(store)) { Do(Command.Open); return 1; } // la ventana pide la cuenta
