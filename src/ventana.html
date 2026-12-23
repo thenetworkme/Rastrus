@@ -177,7 +177,7 @@ textarea { font: inherit; letter-spacing: inherit; color: inherit; width: 100%; 
 .withbell { display: flex; align-items: center; justify-content: space-between; } .withbell button { width: 30px; height: 30px; margin: -7px -8px -7px 0; padding: 0; border-radius: 50%; display: grid; place-items: center; color: var(--ink2); } .withbell button:hover { background: var(--raise); color: var(--ink); } .withbell .ico { width: 17px; height: 17px; } .withbell button:not(.no) .off { display: none; } .agains { display: flex; gap: 8px; } .agains .again { flex: 1; min-width: 0; padding: 0 8px; gap: 5px; white-space: nowrap; } #replay .when { display: flex; padding: 4px; border-radius: 99px; background: rgba(11,15,21,.6); } #replay .when[hidden] { display: none; } #replay .ctl .when button { width: auto; height: 38px; padding: 0 16px; border-radius: 99px; background: none; color: #fff; } #replay .ctl .when button[aria-pressed=true] { background: #fff; color: #161717; } #replay .ctl .when button:disabled { opacity: .45; }
 #recapnews .round { margin-left: -6px; } #news, #cardnews, #recapnews { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; padding: 8px 8px 8px 18px; border-radius: 99px; background: var(--card); } #news[hidden], #cardnews[hidden], #recapnews[hidden] { display: none; } #news span, #cardnews span, #recapnews span { flex: 1; min-width: 0; } #news .go, #cardnews .go, #recapnews .go { height: 36px; padding: 0 16px; }
 .startbox .quiet { height: 46px; padding: 0 14px; border-radius: 99px; color: var(--ink2); } .startbox .quiet:hover { color: var(--ink); background: var(--raise); }
-.textlink { padding: 0; color: var(--ink2); text-decoration: underline; text-underline-offset: 3px; } .textlink:hover { color: var(--ink); }
+.retry { position: relative; } .retry .textlink { margin-left: 8px; } .retry input { position: absolute; inset: 0 auto auto 0; width: 1px; height: 1px; padding: 0; border: 0; opacity: 0; pointer-events: none; } #hello .retry .textlink { color: inherit; } .textlink { padding: 0; color: var(--ink2); text-decoration: underline; text-underline-offset: 3px; } .textlink:hover { color: var(--ink); }
 /* Inicio de sesión en el feed, y su pomodoro. */
 #stream { min-width: 0; } .startbox .mate { flex-wrap: wrap; } .startbox { margin-bottom: 24px; padding: 14px 14px 10px; border-radius: 20px; background: var(--card); } .startbox .mate { padding: 0 0 10px; } .startbox .mate small { color: var(--ink2); font-size: 14px; } .startbox .av { width: 40px; height: 40px; font-size: 17px; } .startbox .clock { font-variant-numeric: tabular-nums; } .startbox .side { background: var(--raise); }
 .startbox .opts { display: flex; flex-wrap: wrap; gap: 6px; } .startbox .opts .pick, .chippy { display: flex; align-items: center; gap: 8px; height: 36px; margin: 0; padding: 0 12px; border-radius: 99px; color: var(--ink2); } .startbox .opts .pick:hover, .chippy:hover, .chippy[aria-expanded=true] { background: var(--raise); color: var(--ink); } .chippy.on { color: var(--ink); } .chippy .ico { width: 14px; height: 14px; color: var(--ink3); } .tomato { width: 17px; height: 17px; fill: currentColor; flex: none; }
@@ -693,7 +693,7 @@ function cloudBox(bad = "") {
   if (step === "on" && !bad && c.error) bad = c.error === "401" ? "La sesión caducó. Ciérrala y vuelve a entrar." : WHY[c.error] || "";
   $("cloudbox").innerHTML = {
     in: () => `<p>La sesión de ${who} caducó y este PC dejó de sincronizar. Entra otra vez con GitHub para seguir.</p>` + end(no("close", "Cancelar") + '<button class="go">Entrar con GitHub</button>'),
-    wait: () => "<p>Termina de entrar en tu navegador. Rastro continuará solo.</p>" + end(no("stop", "Cancelar")),
+    wait: () => "<p>Termina de entrar en tu navegador. Rastro continuará solo.</p>" + RETRY + end(no("stop", "Cancelar")),
     on: () => `<p>Conectado como ${who}.</p><p>${c.last ? `Última sincronización: ${new Date(c.last).toLocaleString("es", { day: "numeric", month: "long", hour: "numeric", minute: "2-digit" })}.` : "Aún no se ha sincronizado."}</p><p><button type="button" class="textlink" data-do="askall">Cerrar sesión en todos los PC</button></p>` + end(no("ask", "Borrar cuenta") + no("exit", "Cerrar sesión") + '<button class="go">Sincronizar</button>'),
     all: () => "<p>Se cerrará tu sesión de Rastro en <b>todos tus PC</b>, incluido este. Los demás dejan de sincronizar en una hora como máximo. Lo que ya está guardado en cada uno no se borra.</p>" + end(no("keep", "Cancelar") + '<button class="go">Cerrar en todos</button>'),
     del: () => "<p>Se borrarán para siempre tu cuenta de Rastro y <b>todo lo que hay en la nube</b>. Lo guardado en este PC y en los demás no se toca, ni tu cuenta de GitHub.</p>" + end(no("keep", "Cancelar") + '<button class="go">Borrar cuenta</button>'),
@@ -703,8 +703,20 @@ async function cloudDo(cmd, then) {
   $("cloudbox").querySelectorAll("button").forEach(b => b.disabled = true); const code = await send("cloud/" + cmd); await load().catch(() => { });
   if (code === 200) { then(); cloudBox(); } else { if (code === 401) step = D.cloud.on ? "on" : "in"; cloudBox(code === 401 ? step === "in" ? "La sesión caducó. Entra otra vez." : "" : WHY[code] ?? WHY[502]); }
 }
+/* Mientras se espera al navegador: por si no se abrió o quedó detrás. */
+const RETRY = '<p class="retry" hidden>¿No se abrió? <button type="button" class="textlink" data-link="open">Abrir otra vez</button> <button type="button" class="textlink" data-link="copy">Copiar enlace</button><input readonly tabindex="-1" aria-hidden="true"></p>';
+async function offerLink(on) {
+  for (let url = ""; on(); await new Promise(r => setTimeout(r, 500))) {
+    url ||= await fetch("cloud/link").then(r => r.ok ? r.text() : "").catch(() => ""); const p = document.querySelector("dialog[open] .retry, #hello .retry"); if (url && p && on()) { p.querySelector("input").value = url; p.hidden = false; return; }
+  }
+}
+document.addEventListener("click", async e => {
+  const b = e.target.closest?.("[data-link]"); if (!b) return;
+  if (b.dataset.link === "open") { if (await send("cloud/open") !== 200) toast(LOST); return; }
+  const i = b.parentNode.querySelector("input"); i.select(); const ok = document.execCommand("copy"); b.focus(); b.textContent = ok ? "Copiado" : "No se pudo copiar"; setTimeout(() => b.textContent = "Copiar enlace", 2500);
+});
 async function enter() {
-  step = "wait"; cloudBox(); const code = await send("cloud/enter"); await load().catch(() => { });
+  step = "wait"; cloudBox(); offerLink(() => step === "wait"); const code = await send("cloud/enter"); await load().catch(() => { });
   if (code !== 410) { step = code === 200 ? "on" : "in"; cloudBox(code === 200 ? "" : WHY[code] ?? WHY[502]); }
 }
 $("cloudform").onsubmit = e => {
@@ -767,7 +779,7 @@ function helloBox(bad = "") {
     helloHours(); $("hellobox").querySelector("input").focus(); return;
   }
   const title = $("hellobox").querySelector("[data-title]"), foot = hi.step === "wait"
-    ? '<div role="status" class="come"><p class="waiting">Continúa en tu navegador</p><button class="quiet" data-hi="cancel">Cancelar</button></div>'
+    ? '<div role="status" class="come"><p class="waiting">Continúa en tu navegador</p>' + RETRY + '<button class="quiet" data-hi="cancel">Cancelar</button></div>'
     : `<div class="come">${bad ? `<p class="bad" role="alert">${bad}</p>` : ""}${main("enter", '<svg aria-hidden="true" width="20" height="20" viewBox="0 0 16 16" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8z"></path></svg>Entrar con GitHub')}<button class="quiet" data-hi="info" aria-expanded="${!!hi.info}">Qué se copia en tu cuenta</button></div>`;
   const side = hi.info && hi.step === "enter" ? '<div class="more-info come"><p><b>Se copia:</b> sesiones, tareas, proyectos, metas, perfil, publicaciones y fotos. Quien administra Rastro podría leerlo.</p><p><b>Se queda en este PC:</b> títulos de ventana, tiempo por app y uso de Claude Code y Codex.</p><p>Rastro no ve tu contraseña ni tu código de GitHub, solo tu perfil y tu correo.</p></div>' : `<div class="chip" aria-hidden="true"><i></i><span></span><b>${dur(hi.min)}</b></div>`;
   if (title) $("hellobox").querySelector(".foot").innerHTML = foot + side; // el título no se anima otra vez
@@ -775,7 +787,7 @@ function helloBox(bad = "") {
   helloChip();
 }
 async function helloEnter() {
-  const me = hi; hi.step = "wait"; hi.info = false; kick(1, .2); helloBox();
+  const me = hi; hi.step = "wait"; hi.info = false; kick(1, .2); helloBox(); offerLink(() => hi === me && hi.step === "wait");
   const code = await send("cloud/enter"); if (hi !== me) return;
   if (code !== 200) { if (hi.step === "wait") { hi.step = "enter"; helloBox(WHY[code] ?? WHY[502]); } return; }
   // La primera sincronización puede traer la meta de otro PC: se le da un momento antes de preguntarla.

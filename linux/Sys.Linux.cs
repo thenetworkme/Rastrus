@@ -8,7 +8,35 @@ namespace Rastro;
 /// <summary>Lo que piden al sistema los dos procesos de Rastro. Se hablan por un socket en una carpeta que solo puede leer el usuario.</summary>
 static class Sys
 {
-    public static void Open(string target) => Start("xdg-open", target);
+    public static void Open(string target)
+    {
+        if (target.StartsWith("http")) Task.Run(() => OpenWeb(target)); // puede tardar, y a veces lo pide el hilo de la ventana
+        else Start("xdg-open", target);
+    }
+
+    static readonly string[] Browsers = ["x-www-browser", "firefox", "google-chrome", "google-chrome-stable", "chromium", "chromium-browser", "brave-browser", "brave", "vivaldi-stable", "microsoft-edge", "opera", "librewolf", "epiphany"];
+
+    /// <summary>Prueba con el escritorio, con xdg-open y, si no hay navegador predeterminado, con los más comunes.</summary>
+    static void OpenWeb(string url)
+    {
+        try
+        {
+            if (Gtk.Launch(url)) return;
+            string why = "no está instalado";
+            if (Find("xdg-open"))
+            {
+                using var p = Process.Start(new ProcessStartInfo("xdg-open", [url]))!;
+                if (!p.WaitForExit(8000) || p.ExitCode == 0) return; // si sigue en marcha, es que es el propio navegador
+                why = $"salió con {p.ExitCode}";
+            }
+            string? other = Browsers.FirstOrDefault(Find);
+            Program.Log(new InvalidOperationException($"No hay navegador predeterminado (xdg-open {why}); se usa: {other ?? "ninguno"}"));
+            if (other != null) Start(other, url);
+        }
+        catch (Exception e) { Program.Log(e); }
+    }
+
+    static bool Find(string program) => (Environment.GetEnvironmentVariable("PATH") ?? "").Split(':').Any(d => d.Length > 0 && File.Exists(Path.Combine(d, program)));
 
     public static void Run(string args, bool show = true) => Process.Start(new ProcessStartInfo(Executable, args))?.Dispose();
 

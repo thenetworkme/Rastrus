@@ -40,6 +40,13 @@ static unsafe partial class Gtk
     [LibraryImport(L)] public static partial nint g_variant_get_type_string(nint v);
     [LibraryImport(L)] public static partial void g_variant_unref(nint v);
 
+    // --- Abrir enlaces ---
+    [LibraryImport(D)] private static partial nint gdk_display_get_app_launch_context(nint display);
+    [LibraryImport(D)] private static partial void gdk_app_launch_context_set_timestamp(nint c, uint time);
+    [LibraryImport(D)] private static partial uint gdk_x11_display_get_user_time(nint display);
+    [LibraryImport(I, StringMarshalling = U)] private static partial void g_app_launch_context_unsetenv(nint c, string name);
+    [LibraryImport(I, StringMarshalling = U)] private static partial int g_app_info_launch_default_for_uri(string uri, nint c, nint* error);
+
     // --- Ventanas ---
     [LibraryImport(T)] public static partial int gtk_init_check(nint argc, nint argv);
     [LibraryImport(T)] public static partial void gtk_main();
@@ -211,6 +218,30 @@ static unsafe partial class Gtk
         g_setenv("GDK_BACKEND", "x11", 1);
         g_set_prgname("rastro"); // con esto el escritorio relaciona las ventanas con rastro.desktop
         if (gtk_init_check(0, 0) == 0) throw new InvalidOperationException("Rastro necesita un escritorio con X11");
+    }
+
+    /// <summary>Abre una dirección con el navegador predeterminado, como haría el escritorio: con el momento del último clic, para que
+    /// el gestor de ventanas lo deje pasar al frente. Se llama fuera del hilo de la ventana. Devuelve si se pudo.</summary>
+    public static bool Launch(string url)
+    {
+        int taken = 0; // quien llega antes: el hilo de la ventana o la espera. Así no se abre dos veces
+        var done = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        Invoke(() =>
+        {
+            if (Interlocked.Exchange(ref taken, 1) != 0) return;
+            nint display = gdk_display_get_default(), c = display == 0 ? 0 : gdk_display_get_app_launch_context(display), error = 0;
+            if (c != 0)
+            {
+                gdk_app_launch_context_set_timestamp(c, gdk_x11_display_get_user_time(display));
+                foreach (string mine in (string[])["GDK_BACKEND", "GDK_SCALE"]) g_app_launch_context_unsetenv(c, mine); // son solo para Rastro
+            }
+            bool ok = g_app_info_launch_default_for_uri(url, c, &error) != 0;
+            if (error != 0) g_error_free(error);
+            if (c != 0) g_object_unref(c);
+            done.SetResult(ok);
+        });
+        if (!done.Task.Wait(3000) && Interlocked.Exchange(ref taken, 1) == 0) return false; // no hay ventana que atienda
+        return done.Task.Wait(10_000) && done.Task.Result;
     }
 
     static readonly ConcurrentQueue<Action> jobs = [];

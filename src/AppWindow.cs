@@ -15,6 +15,7 @@ static class AppWindow
     static Cloud cloud = null!;
     static readonly AutoResetEvent syncNow = new(false), readNow = new(false);
     static CancellationTokenSource? entering;
+    static volatile string link = ""; // para entrar, mientras se espera al navegador
     static int viewers;
     static long lastSeen;
 
@@ -104,10 +105,18 @@ static class AppWindow
                 case "cloud/enter": // espera a que el usuario termine en el navegador
                     var mine = new CancellationTokenSource();
                     Interlocked.Exchange(ref entering, mine)?.Cancel();
-                    cloud.SignIn(Sys.Open, mine.Token);
+                    try { cloud.SignIn(url => { link = url; Sys.Open(url); }, mine.Token); }
+                    finally { if (Volatile.Read(ref entering) is var now && (now == null || now == mine)) link = ""; }
                     syncNow.Set();
                     return 200;
-                case "cloud/cancel": Interlocked.Exchange(ref entering, null)?.Cancel(); return 200;
+                case "cloud/open": // el navegador no se abrió
+                    if (link.Length == 0) return 400;
+                    Sys.Open(link);
+                    return 200;
+                case "cloud/cancel":
+                    link = "";
+                    Interlocked.Exchange(ref entering, null)?.Cancel();
+                    return 200;
                 case "cloud/sync": cloud.Sync(); return 200;
                 case "cloud/exit": cloud.SignOut(); return 200;
                 case "cloud/exitall": cloud.SignOutEverywhere(); return 200;
@@ -172,6 +181,7 @@ static class AppWindow
                     await Reply(s, code, "text/plain", []);
                 }
                 else if (path == "") await Reply(s, 200, "text/html; charset=utf-8", Page());
+                else if (path == "cloud/link") await Reply(s, 200, "text/plain; charset=utf-8", Encoding.UTF8.GetBytes(link));
                 else if (path == "data") await Reply(s, 200, "application/json", Data());
                 else if (path == "events") await Events(s);
                 else if (path.StartsWith("day/") && DateTime.TryParseExact(path[4..], "yyyy-MM-dd", null, System.Globalization.DateTimeStyles.None, out var day)) await Reply(s, 200, "application/json", DayData(day));
