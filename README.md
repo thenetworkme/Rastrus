@@ -66,7 +66,9 @@ No tienen página propia: el proyecto es un dato de cada sesión.
 Reúne lo que antes estaba en Progreso y Mi año.
 - **Editar perfil:** nombre, biografía y enlaces (Instagram, LinkedIn, GitHub y tu web), que se abren en tu navegador. La foto y el banner se cambian pulsándolos o en **···**, donde también está el tema claro u oscuro. El nombre inicial es el usuario de Windows.
 - **Vitrina:** tus tres logros más recientes.
-- **Pestañas:** Actividad (tus publicaciones), Enfoque (totales, calendario del año y apps más usadas), Cards, Proyectos, Logros (con los retos de la semana) y Temporadas (las ligas y cada mes, con la más alta que alcanzaste).
+- **Pestañas:** Actividad (tus publicaciones), Enfoque (la ciudad de tus últimos 12 meses, totales, calendario del año y apps más usadas), Cards, Proyectos, Logros (con los retos de la semana) y Temporadas (las ligas y cada mes, con la más alta que alcanzaste).
+
+- **Ciudad:** cada mes es un barrio y cada día con sesiones, un edificio: más alto con más horas y del color de su proyecto. Los días de descanso son árboles. De noche se encienden más ventanas en los días que trabajaste entre las 20:00 y las 6:00.
 
 ## Cards semanales
 Cada semana con sesiones, de lunes a domingo, tiene su card en tu perfil, pestaña **Cards**, con su XP, horas y racha. Se dibuja con tus días y toma el color de la liga que alcanzaste con las horas de esa semana.

@@ -180,11 +180,12 @@ textarea { font: inherit; letter-spacing: inherit; color: inherit; width: 100%; 
 #pomo .plan { display: flex; align-items: center; gap: 8px; } #pomo .plan b { flex: 1; height: 26px; border-radius: 8px; background: light-dark(rgba(0,0,0,.07), rgba(255,255,255,.12)); display: grid; place-items: center; font-weight: 500; font-size: 14px; } #pomo .plan b.is { background: var(--live); color: var(--page); } #pomo .plan i, #pomo .key i { flex: none; width: 13px; height: 3px; background: repeating-linear-gradient(90deg, var(--go) 0 5px, transparent 5px 8px); } #pomo .plan i.long { width: 61px; mask: linear-gradient(90deg, #000 40%, rgba(0,0,0,.25)); } #pomo .plan i.is { height: 6px; }
 #pomo .key { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-top: 14px; color: var(--ink2); font-size: 13px; } #pomo .key span { display: flex; align-items: center; gap: 7px; } #pomo .key .sq { width: 12px; height: 12px; border-radius: 4px; background: light-dark(rgba(0,0,0,.12), rgba(255,255,255,.16)); }
 
-/* Dibujos animados: repetición del día. */
+/* Dibujos animados: repetición del día y ciudad del año. */
 .stage { position: relative; border-radius: 24px; overflow: hidden; color: #fff; } .stage canvas { display: block; width: 100%; } .hud { position: absolute; inset: 22px 28px auto; display: flex; align-items: start; gap: 30px; pointer-events: none; text-shadow: 0 1px 14px rgba(0,0,0,.35); font-variant-numeric: tabular-nums; } .hud > div:not(.big) { white-space: nowrap; } .hud .big, .hud .push { margin-right: auto; } .hud b { display: block; font-size: 23px; font-weight: 500; letter-spacing: -.03em; line-height: 1.2; } .hud .big { font-size: 54px; font-weight: 500; letter-spacing: -.06em; line-height: 1; } .hud .big small { display: block; font-size: 16px; font-weight: 400; letter-spacing: -.01em; margin-top: 8px; }
 .hud button { pointer-events: auto; height: 38px; padding: 0 16px; border-radius: 99px; background: rgba(11,15,21,.6); color: #fff; }
 #replay { width: min(1040px, calc(100vw - 40px), calc((100vh - 60px) * 1.67)); padding: 0; border: 0; border-radius: 24px; overflow: hidden; } #replay .ctl { position: absolute; inset: auto 28px 20px 24px; display: flex; align-items: center; gap: 16px; } #replay .ctl button { width: 46px; height: 46px; padding: 0; border-radius: 50%; background: #fff; color: #161717; display: grid; place-items: center; flex: none; } #replay .ctl button.shut { background: rgba(11,15,21,.6); color: #fff; } #replay input { flex: 1; min-width: 0; width: auto; height: 24px; margin: 0; padding: 0; border: 0; background: none; accent-color: #fff; }
 .again { display: flex; align-items: center; gap: 8px; height: 38px; margin: 0 0 26px; padding: 0 16px 0 12px; border-radius: 99px; background: var(--card); color: var(--ink); } .again:hover { background: var(--raise); } .panel .again { margin: 12px 0 0; width: 100%; justify-content: center; background: var(--raise); } .panel .again:hover { background: var(--d0); } .again .ico { width: 16px; height: 16px; }
+.leg { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 14px 4px 26px; color: var(--ink2); font-size: 14px; } .leg span { display: flex; align-items: center; gap: 7px; } .leg i { width: 11px; height: 11px; border-radius: 3px; }
 
 @media (max-width: 940px) { main { padding-inline: 24px; } .bar { margin-inline: -24px; padding-inline: 24px; } .banner { margin-inline: -24px; } .feed { grid-template-columns: minmax(0, 1fr) 230px; gap: 24px; } }
 @media (max-width: 720px) {
@@ -237,7 +238,7 @@ textarea { font: inherit; letter-spacing: inherit; color: inherit; width: 100%; 
       <h2>Vitrina</h2><div id="showcase"></div>
       <div class="tabs" id="tabs"><button data-tab="activity">Actividad</button><button data-tab="focus">Enfoque</button><button data-tab="cards">Cards</button><button data-tab="projects">Proyectos</button><button data-tab="medals">Logros</button><button data-tab="seasons">Temporadas</button></div>
       <div id="activity"></div>
-      <div id="focus"><div class="card pad"><div class="stats" id="stats"></div><div class="yearbox" id="dots"></div></div><div class="card pad" id="top"></div></div>
+      <div id="focus"><div class="stage" id="city"><canvas id="citycv" role="img" aria-label="Ciudad de los últimos 12 meses: un edificio por cada día con sesiones"></canvas><div class="hud"><div><b id="cityhours"></b>en sesión</div><div class="push"><b id="citycount"></b>edificios</div><button id="citynight">Ver de noche</button></div></div><div class="leg" id="cityleg"></div><div class="card pad"><div class="stats" id="stats"></div><div class="yearbox" id="dots"></div></div><div class="card pad" id="top"></div></div>
       <div id="cards"></div>
       <div id="projects"><div class="card rowlist" id="projectrows"></div></div>
       <div id="medals"><h2>Retos de esta semana, 100 XP cada uno</h2><div class="card goals" id="goals"></div><h2 id="won"></h2><div class="trophies" id="badges"></div><p class="note" id="xpnote"></p></div>
@@ -397,6 +398,7 @@ function year() {
   $("stats").innerHTML = [[dur(p.total < 600 ? p.total : Math.round(p.total / 60) * 60), "en total"], [dur(p.longest), "sesión más larga"], [plural(p.streak, "día", "días"), "mejor racha"], [tok(D.tokens), "tokens de Claude Code"]].map(([a, b]) => `<div><b>${a}</b><span>${b}</span></div>`).join("");
   const lead = (days[0].date.getDay() + 6) % 7, level = x => x < 10 ? 0 : x < 120 ? 1 : x < 240 ? 2 : x < 360 ? 3 : 4; let month = -1, s = "";
   days.forEach((d, i) => { const c = Math.floor((i + lead) / 7), r = (i + lead) % 7, x = 30 + c * 16, y = 26 + r * 16; if (d.date.getMonth() !== month && r === 0) { month = d.date.getMonth(); s += `<text x="${x - 6}" y="10">${fmt(d.date, { month: "narrow" })}</text>`; } s += `<circle cx="${x}" cy="${y}" r="6" fill="var(--d${level(v[i])})" data-tip="${fmt(d.date, { weekday: "short", day: "numeric", month: "short" })} · ${v[i] ? dur(v[i]) : "sin sesiones"}"/>`; });
+  cityData(); cityGo();
   $("dots").innerHTML = `<svg class="year" viewBox="0 0 880 130" role="img" aria-label="Enfoque por día en el último año">${s}${["L", "", "M", "", "V", "", ""].map((t, i) => t && `<text x="4" y="${30 + i * 16}">${t}</text>`).join("")}</svg>`;
   const u = apps(days.slice(-30)), t = sum(u.map(a => a[1])); if (!u.length) { $("top").innerHTML = "Aún no hay actividad registrada."; return; } const pct = x => Math.round(x / t * 100) + "%";
   $("top").innerHTML = `<div class="cap"><span>Apps más usadas</span><span>Últimos 30 días</span></div><div class="apps"><div class="first">${icon(u[0][0])}<b>${esc(D.apps[u[0][0]])}</b><span>${pct(u[0][1])} del tiempo</span></div><div>${u.slice(1, 6).map(a => track(`${icon(a[0])}<span>${esc(D.apps[a[0]])}</span>`, a[1], u[0][1], pct(a[1]))).join("")}${u.length > 6 ? track(`<i class="tile" style="font-style:normal">+</i><span>Otras ${u.length - 6}</span>`, sum(u.slice(6).map(a => a[1])), Math.max(u[0][1], sum(u.slice(6).map(a => a[1]))), pct(sum(u.slice(6).map(a => a[1]))), true) : ""}</div></div>`;
@@ -562,7 +564,7 @@ const SOCIAL = {
 };
 let tab = "focus";
 const place = () => { const home = !$("me").hidden && tab === "activity" ? $("activity") : $("stream"); if ($("posts").parentElement !== home) home.append($("posts")); }; // la lista de publicaciones es una sola
-function showTab(t) { tab = t; if (t === "activity" && only !== "all") { only = "all"; feed(); } for (const b of $("tabs").children) { b.setAttribute("aria-pressed", b.dataset.tab === t); $(b.dataset.tab).hidden = b.dataset.tab !== t; } place(); if (t === "cards") cards(); }
+function showTab(t) { tab = t; if (t === "activity" && only !== "all") { only = "all"; feed(); } for (const b of $("tabs").children) { b.setAttribute("aria-pressed", b.dataset.tab === t); $(b.dataset.tab).hidden = b.dataset.tab !== t; } place(); if (t === "cards") cards(); cityGo(); }
 function me() {
   const m = D.me, live = running(), own = D.posts.filter(p => !p.hidden), week = {}; for (const d of days.slice(-7)) for (const s of d.sessions) if (s.project) week[s.project] = (week[s.project] || 0) + s.len;
   const crew = Object.entries(week).sort((a, b) => b[1] - a[1])[0]?.[0], links = Object.keys(SOCIAL).filter(k => m[k]), n = D.progress.sessions, free = own.filter(p => !p.session).length, liked = own.filter(p => p.liked).length;
@@ -974,6 +976,84 @@ $("replayplay").onclick = () => play(!film.on); $("replayat").oninput = e => { p
 $("replay").addEventListener("close", () => { cancelAnimationFrame(film?.raf); film = null; }); $("replay").onclick = e => { if (e.target === $("replay")) $("replay").close(); };
 document.addEventListener("click", e => { const b = e.target.closest?.("[data-replay]"); if (b) openReplay(b.dataset.replay === "today" ? days.at(-1) : period(offset)[0]); });
 
+/* ---------- Ciudad del año: los últimos 12 meses, un barrio por mes y un edificio por día ---------- */
+const CX = 8, CY = 9, iso = (x, y, z = 0) => [452 + (x - y) * 14.3, 118 + (x + y) * 7.9 - z]; // manzanas de 7 por 8 y sus calles
+const town = { days: [], months: [], hits: [], hot: -1, night: 0, want: 0, auto: true, clock: 0, k: 0, layers: null, sign: "", raf: 0, last: 0 };
+const CARS = Array.from({ length: 26 }, (_, i) => ({ down: i % 2, lane: i % 2 ? i % 5 : i % 4, from: i * 7.31 % 36, v: (1.7 + i % 5 * .35) * (i % 4 < 2 ? 1 : -1), c: ["#ffffff", "#ff5a5f", "#3b8df0", "#ffc247", "#2b3140"][i % 5] }));
+const paintOf = p => hexOf(`oklch(.72 .15 ${hue(p)})`);
+function cityData() {
+  const start = days.findIndex(d => d.sessions.length || used(d) >= 1), first = start < 0 ? today : days[start].date, list = [], months = [], by = {};
+  for (let m = 0; m < 12; m++) {
+    const one = new Date(today.getFullYear(), today.getMonth() - 11 + m, 1), lead = (one.getDay() + 6) % 7; months.push(fmt(one, { month: "short" }).slice(0, 3).replace(/^./, c => c.toUpperCase()));
+    for (const date = new Date(one); date.getMonth() === one.getMonth() && date <= today; date.setDate(date.getDate() + 1)) {
+      const d = days[index(date)], r = dice(date.getFullYear() * 372 + date.getMonth() * 31 + date.getDate()), s = (r(), r()), h = d ? focus(d) / 60 : 0, time = {}; let late = 0;
+      if (h * 60 >= 1) for (const x of d.sessions) { time[x.project] = (time[x.project] || 0) + x.len; for (const [a, b] of x.parts) late += Math.max(0, Math.min(b, 360) - a) + Math.max(0, b - Math.max(a, 1200)); }
+      const top = Object.entries(time).sort((a, b) => b[1] - a[1])[0]; for (const p in time) by[p] = (by[p] || 0) + time[p];
+      list.push({ date: new Date(date), m, w: (date.getDay() + 6) % 7, row: Math.floor((date.getDate() - 1 + lead) / 7), h: top ? h : 0, project: top?.[0] ?? "", c: top ? paintOf(top[0]) : "", night: late >= 30, before: date < first, s, i: list.length });
+    }
+  }
+  const sign = JSON.stringify(list.map(x => [Math.round(x.h * 12), x.project, x.night])) + key(today); if (sign === town.sign) return;
+  Object.assign(town, { sign, days: list, months, layers: null, hot: -1 });
+  const names = Object.entries(by).sort((a, b) => b[1] - a[1]).map(p => p[0]); $("cityhours").textContent = Math.round(sum(list.map(x => x.h))) + "h"; const n = list.filter(x => x.h).length; $("citycount").textContent = n; $("citycount").nextSibling.textContent = n === 1 ? "edificio" : "edificios";
+  put("cityleg", names.slice(0, 6).map(p => `<span><i style="background:${paintOf(p)}"></i>${named(p)}</span>`).join("") + (names.length > 6 ? `<span>y ${plural(names.length - 6, "proyecto", "proyectos")} más</span>` : "") + '<span><i style="background:#58b368;border-radius:50%"></i>Descanso</span>');
+}
+const tree = (g, x, y, s, c) => { g.strokeStyle = "#6b4a35"; g.lineWidth = 3 * s; g.lineCap = "round"; g.beginPath(); g.moveTo(x, y); g.lineTo(x, y - 13 * s); g.stroke(); g.fillStyle = tone(c, -.2); disc(g, x, y - 20 * s, 10 * s); g.fillStyle = c; disc(g, x - 2 * s, y - 22.5 * s, 8 * s); };
+const puff = (g, x, y, s, a) => { g.fillStyle = `rgba(255,255,255,${a})`; g.beginPath(); for (const [u, v, r] of [[0, 0, 17], [20, -9, 21], [43, -2, 18], [62, 4, 12], [-17, 5, 11]]) { g.moveTo(x + (u + r) * s, y + v * s); g.arc(x + u * s, y + v * s, r * s, 0, 7); } g.fill(); };
+/** La ciudad quieta, de día o de noche, en seis capas de atrás adelante: los coches se dibujan entre ellas. */
+function cityLayers(night) {
+  const cv = $("citycv"), r = Math.min(2, devicePixelRatio || 1) * cv.clientWidth / 940, dim = (c, m = .55) => night ? blend(c, "#141b3d", m) : c, { days: all, k } = town;
+  return Array.from({ length: 6 }, (_, s) => {
+    const c = document.createElement("canvas"); c.width = 940 * r; c.height = 640 * r; const g = c.getContext("2d"); g.scale(r, r);
+    for (let i = 0; i < 4; i++) {
+      const j = s - i; if (j < 0 || j > 2) continue; const bx = i * CX, by = j * CY, floor = (e, f) => poly(g, [iso(bx - e, by - e), iso(bx + 6 + e, by - e), iso(bx + 6 + e, by + 7 + e), iso(bx - e, by + 7 + e)], f); floor(.5, dim("#cfd6dc", .7)); floor(.2, dim(["#9bd68b", "#a8dc8c", "#8fd19a"][(i + j) % 3], .66));
+      for (const x of all.filter(x => x.m === i + j * 4).sort((a, b) => a.row + a.w - b.row - b.w)) {
+        const a = bx + x.row, b = by + x.w, up = 1 - (1 - clamp(k * 1.4 - x.i / all.length, 0, .4) / .4) ** 3; if (up <= 0) continue;
+        if (!x.h) { if (x.before && x.s > .4) continue; const [u, v] = iso(a + .5, b + .5); tree(g, u, v + 2, (x.before ? .4 + x.s * .4 : .62 + x.s * .3) * up, dim(x.s < .12 ? "#ff9fbd" : x.s < .25 ? "#f7c04a" : ["#4fae5e", "#66bf62", "#3d9c60"][x.i % 3], .5)); continue; } // antes de empezar con Rastro hay parque
+        const z = (6 + Math.min(12, x.h) * 8.3) * up, m = .1 + x.s * .07, A = a + m, B = b + m, E = a + 1 - m, F = b + 1 - m;
+        poly(g, [iso(A, F), iso(E, F), iso(E, F, z), iso(A, F, z)], dim(tone(x.c, -.12))); poly(g, [iso(E, B), iso(E, F), iso(E, F, z), iso(E, B, z)], dim(tone(x.c, -.34))); poly(g, [iso(A, B, z), iso(E, B, z), iso(E, F, z), iso(A, F, z)], dim(tone(x.c, .42))); if (k < 1) continue;
+        for (let l = 0; l < Math.floor((z - 3) / 7.5); l++) for (let v = 0; v < 2; v++) for (const side of [0, 1]) { // ventanas: de noche se encienden, más si trabajaste de noche
+          const lit = night && (x.s * 97 + l * 3.7 + v * 5.3 + side * 2.1) % 1 < (x.night ? .85 : .34), lo = .16 + v * .4, hi = lo + .27, z0 = 2.5 + l * 7.5, z1 = z0 + 4.2, at = side ? t => [E, B + (F - B) * t] : t => [A + (E - A) * t, F];
+          poly(g, [iso(...at(lo), z0), iso(...at(hi), z0), iso(...at(hi), z1), iso(...at(lo), z1)], lit ? "#ffd977" : night ? "#0c1230" : "#ffffffa0");
+        }
+        if (x.h > 5.2) { const [u, v] = iso((A + E) / 2, (B + F) / 2, z); g.strokeStyle = dim("#7a828c"); g.lineWidth = 1.4; g.beginPath(); g.moveTo(u, v); g.lineTo(u, v - 12); g.stroke(); if (night) { g.fillStyle = "#ff5a5f"; disc(g, u, v - 12, 1.8); } }
+        if (!night) town.hits.push({ i: x.i, s, near: x.row + x.w, p: [iso(A, F), iso(E, F), iso(E, B), iso(E, B, z), iso(A, B, z), iso(A, F, z)] });
+      }
+    }
+    return c;
+  });
+}
+const cityOpen = () => !$("me").hidden && !$("focus").hidden && !document.hidden && $("citycv").clientWidth > 0;
+function cityGo() { if (!town.raf && D && cityOpen()) { town.last = performance.now(); town.raf = requestAnimationFrame(drawCity); } }
+function drawCity(now) {
+  town.raf = 0; if (!cityOpen()) return; const box = $("city").getBoundingClientRect(), calm = still.matches; if (!calm) town.raf = requestAnimationFrame(drawCity);
+  if (!calm && town.layers && town.k >= 1 && (now - town.last < 30 || box.bottom < 0 || box.top > innerHeight)) return; // terminada, basta con unos 30 por segundo
+  const T = town, cv = $("citycv"), dt = Math.min(.05, (now - T.last) / 1000), n = calm ? 0 : now / 1000, g = fit(cv, 640); T.last = now; if (calm) T.k = 1;
+  if (T.k < 1) { T.k = Math.min(1, T.k + dt / 2.6); T.hits = []; T.layers = { w: cv.width, day: cityLayers(false) }; if (T.k >= 1) T.layers = null; }
+  if (!T.layers || T.k >= 1 && T.layers.w !== cv.width) { T.hits = []; T.layers = { w: cv.width, day: cityLayers(false), night: cityLayers(true) }; }
+  if (T.auto && !calm && T.k >= 1) { T.clock += dt; T.want = T.clock % 22 > 11 ? 1 : 0; } T.night = calm ? T.want : T.night + clamp(T.want - T.night, -dt / 2.2, dt / 2.2); const N = soft(T.night), label = T.want ? "Ver de día" : "Ver de noche"; if ($("citynight").textContent !== label) $("citynight").textContent = label;
+  sheet(g, 640, blend("#7cc9f2", "#0c1230", N), blend("#d5f0f2", "#27285a", N)); if (N > 0) { g.fillStyle = `rgba(255,255,255,${N * .8})`; for (let i = 0; i < 50; i++) g.fillRect((i * i * 61.7 + i * 157.3) % 940, (i * i * 29.3 + i * 83.7) % 600, 1.5, 1.5); }
+  const base = [iso(-1.7, -1.7), iso(31.7, -1.7), iso(31.7, 26.7), iso(-1.7, 26.7)], down = ([x, y]) => [x, y + 17]; poly(g, [base[3], base[2], down(base[2]), down(base[3])], blend("#a77b5a", "#1b1a3a", N * .7)); poly(g, [base[2], base[1], down(base[1]), down(base[2])], blend("#8a6248", "#14142e", N * .7)); poly(g, base, blend("#6d7682", "#1d2342", N));
+  g.strokeStyle = `rgba(255,255,255,${.6 - N * .3})`; g.lineWidth = 1.2; g.setLineDash([5, 6]); g.beginPath(); for (let i = 0; i <= 4; i++) { g.moveTo(...iso(i * CX - 1, -1.5)); g.lineTo(...iso(i * CX - 1, 26.5)); } for (let j = 0; j <= 3; j++) { g.moveTo(...iso(-1.5, j * CY - 1)); g.lineTo(...iso(31.5, j * CY - 1)); } g.stroke(); g.setLineDash([]);
+  const cars = CARS.map(c => { const long = c.down ? 28 : 33, p = ((c.from + c.v * n) % long + long) % long - 1.5, o = c.v > 0 ? -.22 : .22; return { c, x: c.down ? c.lane * CX - 1 + o : p, y: c.down ? p : c.lane * CY - 1 - o, s: c.lane + Math.floor(c.down ? (p + 1) / CY : (p + 1) / CX) }; });
+  const car = ({ c, x, y }) => {
+    const a = c.down ? .17 : .36, b = c.down ? .36 : .17, block = (z0, z1, q, col) => { const A = x - a * q, E = x + a * q, B = y - b * q, F = y + b * q; poly(g, [iso(A, F, z0), iso(E, F, z0), iso(E, F, z1), iso(A, F, z1)], tone(col, -.15)); poly(g, [iso(E, B, z0), iso(E, F, z0), iso(E, F, z1), iso(E, B, z1)], tone(col, -.35)); poly(g, [iso(A, B, z1), iso(E, B, z1), iso(E, F, z1), iso(A, F, z1)], col); };
+    if (N > .2) { const d = Math.sign(c.v) * 1.1, [u, v] = iso(x + (c.down ? 0 : d), y + (c.down ? d : 0)), l = g.createRadialGradient(u, v, 0, u, v, 15); l.addColorStop(0, `rgba(255,226,140,${N * .6})`); l.addColorStop(1, "rgba(255,226,140,0)"); g.fillStyle = l; disc(g, u, v, 15); } // faros
+    block(1, 4.5, 1, blend(c.c, "#141b3d", N * .4)); block(4.5, 7.5, .62, blend("#cfe8f5", "#141b3d", N * .4));
+  };
+  for (let s = 0; s <= 7; s++) { for (const c of cars) if (c.s === s) car(c); if (s > 5) continue; g.drawImage(T.layers.day[s], 0, 0, 940, 640); if (N > 0 && T.layers.night) { g.globalAlpha = N; g.drawImage(T.layers.night[s], 0, 0, 940, 640); g.globalAlpha = 1; } }
+  const hot = T.hits.find(h => h.i === T.hot); if (hot) { g.strokeStyle = "#fff"; g.lineWidth = 2.5; g.lineJoin = "round"; g.beginPath(); hot.p.forEach((a, i) => i ? g.lineTo(...a) : g.moveTo(...a)); g.closePath(); g.stroke(); g.fillStyle = "#ffffff40"; g.fill(); }
+  g.textAlign = "center"; g.textBaseline = "middle"; g.font = `500 13px ${FONT}`; T.months.forEach((m, i) => { const [x, y] = iso(i % 4 * CX + 3, Math.floor(i / 4) * CY + 7.9), w = g.measureText(m).width + 16; g.fillStyle = "#0b0f15b8"; g.beginPath(); g.roundRect(x - w / 2, y - 11, w, 22, 11); g.fill(); g.fillStyle = "#fff"; g.fillText(m, x, y + 1); });
+  for (let i = 0; i < 5; i++) puff(g, (i * 271 + n * 9 * (1 + i % 2 * .5)) % 1160 - 110, [150, 250, 420, 90, 540][i], .75 + i % 3 * .25, .5 - N * .32);
+}
+$("citynight").onclick = () => { town.auto = false; town.want = town.want ? 0 : 1; cityGo(); };
+$("citycv").onpointermove = e => {
+  const cv = $("citycv"), [x, y] = spot(cv, e), g = cv.getContext("2d"); g.save(); g.setTransform(1, 0, 0, 1, 0, 0);
+  const hit = [...town.hits].sort((a, b) => b.s - a.s || b.near - a.near).find(h => { g.beginPath(); h.p.forEach((a, i) => i ? g.lineTo(...a) : g.moveTo(...a)); return g.isPointInPath(x, y); }); g.restore();
+  const d = hit && town.days[hit.i]; if (town.hot !== (d?.i ?? -1)) { town.hot = d?.i ?? -1; cityGo(); } if (d) cv.dataset.tip = `${fmt(d.date, { weekday: "long", day: "numeric", month: "long" })} · ${dur(d.h * 60)} · ${d.project || "Sin proyecto"}`; else delete cv.dataset.tip; // el aviso lo muestra data-tip
+};
+$("citycv").onpointerleave = () => { town.hot = -1; cityGo(); };
+document.addEventListener("visibilitychange", cityGo); addEventListener("resize", cityGo);
+
 let shown = "";
 async function load() {
   const text = await (await fetch("data")).text(); D = JSON.parse(text); loadedAt = performance.now(); build();
@@ -987,7 +1067,7 @@ setInterval(changed, 60000);
 let timer; function toast(t, undo) { $("toast").textContent = t; if (undo) { const b = document.createElement("button"); b.textContent = "Deshacer"; b.onclick = () => { $("toast").hidden = true; undo(); }; $("toast").append(b); } $("toast").hidden = false; clearTimeout(timer); timer = setTimeout(() => $("toast").hidden = true, 3500); }
 
 /* ---------- Navegación, tema y ayudas ---------- */
-function view(v) { for (const id of ["feed", "analysis", "tasks", "me"]) $(id).hidden = id !== v; if (v === "tasks") $("task").focus(); if (v === "me") showTab(tab); else place(); closeMenu(); document.querySelectorAll("[data-view]").forEach(b => b.dataset.view === v ? b.setAttribute("aria-current", "page") : b.removeAttribute("aria-current")); scrollTo(0, 0); }
+function view(v) { for (const id of ["feed", "analysis", "tasks", "me"]) $(id).hidden = id !== v; if (v === "tasks") $("task").focus(); if (v === "me") showTab(tab); else { place(); } closeMenu(); document.querySelectorAll("[data-view]").forEach(b => b.dataset.view === v ? b.setAttribute("aria-current", "page") : b.removeAttribute("aria-current")); scrollTo(0, 0); }
 const tabs = [...document.querySelectorAll("[data-view]")]; tabs.forEach((b, i) => { b.onclick = () => view(b.dataset.view); b.title = `${b.textContent || "Perfil"} (Ctrl+${i + 1})`; });
 document.addEventListener("keydown", e => { if (e.ctrlKey && tabs[e.key - 1] && !hi) { e.preventDefault(); view(tabs[e.key - 1].dataset.view); } });
 if (window.chrome?.webview) document.documentElement.classList.add("native");
