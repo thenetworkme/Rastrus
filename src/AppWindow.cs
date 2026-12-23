@@ -13,7 +13,7 @@ static class AppWindow
     static string dir = "", token = "", host = "";
     static Store store = null!;
     static Cloud cloud = null!;
-    static readonly AutoResetEvent syncNow = new(false);
+    static readonly AutoResetEvent syncNow = new(false), readNow = new(false);
     static CancellationTokenSource? entering;
     static int viewers;
     static long lastSeen;
@@ -41,7 +41,7 @@ static class AppWindow
                 _ = Task.Run(() => Serve(c));
             }
         });
-        new Thread(ReadTokens) { IsBackground = true, Priority = ThreadPriority.BelowNormal }.Start();
+        new Thread(ReadLocal) { IsBackground = true, Priority = ThreadPriority.BelowNormal }.Start();
         new Thread(SyncCloud) { IsBackground = true, Priority = ThreadPriority.BelowNormal }.Start();
 
         if (Environment.GetEnvironmentVariable("RASTRO_URL") is { Length: > 0 } file) File.WriteAllText(file, url); // pruebas
@@ -63,21 +63,22 @@ static class AppWindow
         return 0;
     }
 
-    /// <summary>Con la ventana abierta, busca tokens nuevos cada minuto. Usa su propia conexión: así la página se entera de los cambios.</summary>
-    static void ReadTokens()
+    /// <summary>Con la ventana abierta, busca tokens y commits nuevos cada minuto. Usa su propia conexión: así la página se entera de los cambios.</summary>
+    static void ReadLocal()
     {
         while (true)
         {
             try
             {
                 using var own = new Store(Path.Combine(dir, "rastro.db"));
+                Commits.Update(own, Program.Log);
                 ClaudeUsage.Update(own, ClaudeUsage.Root);
                 AgentUsage.Update(own, AgentUsage.Codex);
                 string limits = AgentUsage.Limits(AgentUsage.Codex, AgentUsage.ClaudeLimitsFile);
                 if (limits != own.Get("limits")) own.Set("limits", limits);
             }
             catch (Exception e) { Program.Log(e); }
-            Thread.Sleep(60_000);
+            readNow.WaitOne(60_000);
         }
     }
 
@@ -167,7 +168,7 @@ static class AppWindow
                         n += r;
                     }
                     string body = Encoding.UTF8.GetString(buf, head + 4, size);
-                    int code = path.StartsWith("cloud/") ? Account(path) : Command(path, body);
+                    int code = path.StartsWith("cloud/") ? Account(path) : path.StartsWith("repo") ? Repos(path, body) : Command(path, body);
                     await Reply(s, code, "text/plain", []);
                 }
                 else if (path == "") await Reply(s, 200, "text/html; charset=utf-8", Page());
@@ -264,7 +265,35 @@ static class AppWindow
                 return 200;
             case "start" or "pomodoroset" or "assign" or "taskproject" or "taskadd" or "taskdone" or "taskundo" or "taskdel" or "projectadd" or "projectname" or "projectdel" when body.Length > 400: return 400;
             case "start" or "stop" or "pause" or "resume" or "pomodoroset" or "cutgo" or "cutno" or "update" or "taskadd" or "taskdone" or "taskundo" or "taskdel" or "taskproject" or "assign" or "projectadd" or "projectname" or "projectdel":
-                return Sys.Send(dir, path + "|" + body) switch { 1 => 200, 2 => 202, 3 => 409, _ => 503 };
+                int sent = Sys.Send(dir, path + "|" + body);
+                if (path == "stop") readNow.Set(); // sus commits, sin esperar al minuto
+                return sent switch { 1 => 200, 2 => 202, 3 => 409, _ => 503 };
+        }
+        return 400;
+    }
+
+    /// <summary>Las carpetas de las que se leen los commits. 202: no eligió ninguna; 409: no tiene repositorios.</summary>
+    static int Repos(string path, string body)
+    {
+        lock (gate) if (Cloud.Needed(store)) return 403;
+        switch (path)
+        {
+            case "repoadd": // sin carpeta, la elige en el diálogo del sistema
+                string? folder = body.Length > 0 ? body : Host.PickFolder();
+                if (folder == null) return 202;
+                if (!Path.IsPathFullyQualified(folder)) return 400;
+                using (var own = new Store(Path.Combine(dir, "rastro.db")))
+                {
+                    if (!Commits.Add(own, folder)) return 409;
+                    Commits.Update(own, Program.Log);
+                }
+                return 200;
+            case "repodel":
+                using (var own = new Store(Path.Combine(dir, "rastro.db"))) Commits.Remove(own, body);
+                return 200;
+            case "repono": // no los quiere
+                lock (gate) if (store.Get("repos") == null) store.Set("repos", "");
+                return 200;
         }
         return 400;
     }

@@ -92,10 +92,11 @@ public static class Summary
             w.WriteEndObject();
             var done = store.TasksDone();
             var perSession = done.CountBy(t => t.session).ToDictionary();
+            foreach (var s in sessions) Extend(s, clock);
+            var commits = Commits.BySession(sessions, store.CommitsFrom(from));
             w.WriteStartArray("sessions");
             foreach (var s in sessions)
             {
-                Extend(s, clock);
                 w.WriteStartObject();
                 w.WriteNumber("id", s.Id);
                 w.WriteString("project", s.Project);
@@ -115,9 +116,31 @@ public static class Summary
                     w.WriteEndArray();
                 }
                 w.WriteEndArray();
+                if (commits.TryGetValue(s.Id, out var made))
+                {
+                    w.WriteStartArray("commits");
+                    foreach (var c in made)
+                    {
+                        w.WriteStartArray();
+                        w.WriteNumberValue(c.At);
+                        w.WriteStringValue(Path.GetFileName(c.Repo));
+                        w.WriteStringValue(c.Subject);
+                        w.WriteNumberValue(c.Added);
+                        w.WriteNumberValue(c.Removed);
+                        w.WriteEndArray();
+                    }
+                    w.WriteEndArray();
+                }
                 w.WriteEndObject();
             }
             w.WriteEndArray();
+            w.WriteStartObject("repos");
+            w.WriteBoolean("git", Commits.Git != null);
+            w.WriteBoolean("asked", store.Get("repos") != null);
+            w.WriteStartArray("folders");
+            foreach (string f in Commits.Folders(store)) w.WriteStringValue(f);
+            w.WriteEndArray();
+            w.WriteEndObject();
             w.WriteStartArray("tasks");
             foreach (var t in store.Tasks(0, from))
             {

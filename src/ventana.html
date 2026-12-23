@@ -180,12 +180,16 @@ textarea { font: inherit; letter-spacing: inherit; color: inherit; width: 100%; 
 #pomo .plan { display: flex; align-items: center; gap: 8px; } #pomo .plan b { flex: 1; height: 26px; border-radius: 8px; background: light-dark(rgba(0,0,0,.07), rgba(255,255,255,.12)); display: grid; place-items: center; font-weight: 500; font-size: 14px; } #pomo .plan b.is { background: var(--live); color: var(--page); } #pomo .plan i, #pomo .key i { flex: none; width: 13px; height: 3px; background: repeating-linear-gradient(90deg, var(--go) 0 5px, transparent 5px 8px); } #pomo .plan i.long { width: 61px; mask: linear-gradient(90deg, #000 40%, rgba(0,0,0,.25)); } #pomo .plan i.is { height: 6px; }
 #pomo .key { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-top: 14px; color: var(--ink2); font-size: 13px; } #pomo .key span { display: flex; align-items: center; gap: 7px; } #pomo .key .sq { width: 12px; height: 12px; border-radius: 4px; background: light-dark(rgba(0,0,0,.12), rgba(255,255,255,.16)); }
 
-/* Dibujos animados: repetición del día y ciudad del año. */
+/* Dibujos animados: repetición del día, ciudad del año y commits de cada sesión. */
 .stage { position: relative; border-radius: 24px; overflow: hidden; color: #fff; } .stage canvas { display: block; width: 100%; } .hud { position: absolute; inset: 22px 28px auto; display: flex; align-items: start; gap: 30px; pointer-events: none; text-shadow: 0 1px 14px rgba(0,0,0,.35); font-variant-numeric: tabular-nums; } .hud > div:not(.big) { white-space: nowrap; } .hud .big, .hud .push { margin-right: auto; } .hud b { display: block; font-size: 23px; font-weight: 500; letter-spacing: -.03em; line-height: 1.2; } .hud .big { font-size: 54px; font-weight: 500; letter-spacing: -.06em; line-height: 1; } .hud .big small { display: block; font-size: 16px; font-weight: 400; letter-spacing: -.01em; margin-top: 8px; }
 .hud button { pointer-events: auto; height: 38px; padding: 0 16px; border-radius: 99px; background: rgba(11,15,21,.6); color: #fff; }
 #replay { width: min(1040px, calc(100vw - 40px), calc((100vh - 60px) * 1.67)); padding: 0; border: 0; border-radius: 24px; overflow: hidden; } #replay .ctl { position: absolute; inset: auto 28px 20px 24px; display: flex; align-items: center; gap: 16px; } #replay .ctl button { width: 46px; height: 46px; padding: 0; border-radius: 50%; background: #fff; color: #161717; display: grid; place-items: center; flex: none; } #replay .ctl button.shut { background: rgba(11,15,21,.6); color: #fff; } #replay input { flex: 1; min-width: 0; width: auto; height: 24px; margin: 0; padding: 0; border: 0; background: none; accent-color: #fff; }
 .again { display: flex; align-items: center; gap: 8px; height: 38px; margin: 0 0 26px; padding: 0 16px 0 12px; border-radius: 99px; background: var(--card); color: var(--ink); } .again:hover { background: var(--raise); } .panel .again { margin: 12px 0 0; width: 100%; justify-content: center; background: var(--raise); } .panel .again:hover { background: var(--d0); } .again .ico { width: 16px; height: 16px; }
 .leg { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 14px 4px 26px; color: var(--ink2); font-size: 14px; } .leg span { display: flex; align-items: center; gap: 7px; } .leg i { width: 11px; height: 11px; border-radius: 3px; }
+.gc { --c0: light-dark(#2f7fe0, #58a6f7); --c1: light-dark(#8a5be0, #a583f5); --c2: light-dark(#0f9c8c, #2fc9b5); --c3: light-dark(#d9771f, #ffab57); --c4: light-dark(#c94b8d, #f585bd); --del: light-dark(#d43f44, #ff6f73); max-width: 640px; margin-top: 14px; padding: 18px 20px 12px; border-radius: 18px; background: var(--card); overflow: hidden; font-variant-numeric: tabular-nums; } .gc .head { display: flex; align-items: start; gap: 16px; } .gc .head > div { flex: 1; min-width: 0; overflow-wrap: anywhere; } .gc strong { display: block; font-size: 18px; font-weight: 500; letter-spacing: -.025em; line-height: 1.25; } .gc small { color: var(--ink2); font-size: 14px; } .gc .pm { font-size: 24px; font-weight: 500; letter-spacing: -.045em; line-height: 1.1; white-space: nowrap; } .gc em { font-style: normal; color: var(--del); margin-left: 6px; }
+.gc canvas { display: block; width: 100%; height: 190px; margin-top: 4px; } .gc .worth { display: block; margin-top: 8px; font-size: 13px; } .commits { margin-top: 10px; } .commits button { display: flex; gap: 10px; align-items: baseline; width: calc(100% + 20px); margin: 0 -10px; padding: 8px 10px; border-radius: 10px; text-align: left; font-size: 14px; } .commits button:hover, .commits button.on { background: var(--raise); } .commits i { width: 11px; height: 11px; border-radius: 3px; background: var(--c); flex: none; } .commits span { flex: 1; min-width: 0; overflow-wrap: anywhere; } .commits time { color: var(--ink2); } .commits .all { color: var(--ink2); }
+.gc.ask { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 14px 14px 14px 18px; } .gc.ask p { flex: 1 1 240px; margin: 0; color: var(--ink2); font-size: 14px; } .gc.ask .go { height: 38px; padding: 0 16px; font-size: 14px; } .gc.ask .no { height: 38px; padding: 0 12px; border-radius: 99px; color: var(--ink2); font-size: 14px; } .gc.ask .no:hover { background: var(--raise); color: var(--ink); }
+.repos .task span { flex: 1; min-width: 0; overflow-wrap: anywhere; } .repos .foot { padding: 14px 0; display: flex; } .repos .go { height: 38px; padding: 0 16px; font-size: 14px; } .repos p { margin: 14px 0; color: var(--ink2); }
 
 @media (max-width: 940px) { main { padding-inline: 24px; } .bar { margin-inline: -24px; padding-inline: 24px; } .banner { margin-inline: -24px; } .feed { grid-template-columns: minmax(0, 1fr) 230px; gap: 24px; } }
 @media (max-width: 720px) {
@@ -240,7 +244,7 @@ textarea { font: inherit; letter-spacing: inherit; color: inherit; width: 100%; 
       <div id="activity"></div>
       <div id="focus"><div class="stage" id="city"><canvas id="citycv" role="img" aria-label="Ciudad de los últimos 12 meses: un edificio por cada día con sesiones"></canvas><div class="hud"><div><b id="cityhours"></b>en sesión</div><div class="push"><b id="citycount"></b>edificios</div><button id="citynight">Ver de noche</button></div></div><div class="leg" id="cityleg"></div><div class="card pad"><div class="stats" id="stats"></div><div class="yearbox" id="dots"></div></div><div class="card pad" id="top"></div></div>
       <div id="cards"></div>
-      <div id="projects"><div class="card rowlist" id="projectrows"></div></div>
+      <div id="projects"><div class="card rowlist" id="projectrows"></div><h2>Commits de cada sesión</h2><div class="card repos" id="repos"></div><p class="note">Rastro solo lee tus propios commits: la hora, el mensaje y cuántas líneas cambiaron. Se quedan en este PC.</p></div>
       <div id="medals"><h2>Retos de esta semana, 100 XP cada uno</h2><div class="card goals" id="goals"></div><h2 id="won"></h2><div class="trophies" id="badges"></div><p class="note" id="xpnote"></p></div>
       <div id="seasons"><h2>Ligas, según tus horas en sesión de los últimos 7 días</h2><div class="leagues" id="leagues"></div><h2>Mes a mes</h2><div class="card rowlist" id="months"></div></div>
       <p class="note" style="margin-top:36px">Rastro {VERSION}</p>
@@ -490,15 +494,16 @@ function feed(force) {
   put("byproject", `<h2>Últimos 7 días <span>${by.length || ""}</span></h2>` + (by.slice(0, 6).map(([p, m]) => `<button class="mate" data-only="${esc(p ? "=" + p : "all")}"><span class="ring ${live?.state === 1 && live.project === p ? "on" : ""}"><span class="av tilt" style="--h:${hue(p)}">${p ? esc([...p][0].toUpperCase()) : "·"}</span></span><span class="grow"><span>${named(p)}</span><small>${dur(m)} en sesión</small></span></button>`).join("") || "<small>Aún sin sesiones.</small>"));
   if (!force && $("posts").contains(document.activeElement) && document.activeElement.matches("textarea, input")) return; // se está escribiendo
   const list = all.filter(p => only === "all" || (only === "liked" ? p.liked : p.s?.project === only.slice(1)));
+  const lastSession = D.repos.git && !D.repos.asked && list.find(p => p.s); // se ofrece una sola vez, en la última
   put("posts", list.slice(0, shownPosts).map(p => {
     const over = p.s ? `<span class="on flag">${MARK}</span><span class="on handle">${handle()}</span><span class="on time"><b>${dur(p.len)}</b><small>${fmt(new Date(p.s.start), { weekday: "short", day: "numeric", month: "short" })}</small></span>` : "";
     const cover = p.s || p.image ? `<button class="cover ${p.image ? "" : "made"} ${p.s ? "" : "bare"}" style="--h:${hue(p.s?.project || "")}" data-photo title="${p.image ? "Cambiar foto" : "Poner una foto"}">${p.image ? `<img src="photo/${p.image}" alt="">` : ""}${over}</button>` : "", n = p.comments.length;
     return `<article class="post" data-ref="${p.ref}"><span class="av">${face()}</span><div class="grow"><header><b>${esc(D.me.name)}</b><time title="${esc(new Date(p.at).toLocaleString("es"))}">· ${ago(p.at)}</time><button class="round" data-more aria-label="Opciones" aria-haspopup="true">${DOTS}</button></header>`
       + (p.text ? `<p class="say">${esc(p.text)}</p>` : p.s?.project ? `<p class="say">${esc(p.s.project)}</p>` : "") + cover
-      + (p.s ? `<div class="facts"><span title="Tiempo en sesión">${CLOCK}${dur(p.len)}</span><span title="XP ganado">${UP}${num(p.s.xp)} XP</span>${p.s.tasks ? `<span>${CHECK}${plural(p.s.tasks, "tarea", "tareas")}</span>` : ""}${p.text && p.s.project ? `<span>${esc(p.s.project)}</span>` : ""}${p.s.apps.length ? `<span>${p.s.apps.map(a => `<i style="font-style:normal" title="${esc(D.apps[a])}">${icon(a)}</i>`).join("")}</span>` : ""}</div>` : "")
+      + (p.s ? `<div class="facts"><span title="Tiempo en sesión">${CLOCK}${dur(p.len)}</span><span title="XP ganado">${UP}${num(p.s.xp)} XP</span>${p.s.tasks ? `<span>${CHECK}${plural(p.s.tasks, "tarea", "tareas")}</span>` : ""}${p.text && p.s.project ? `<span>${esc(p.s.project)}</span>` : ""}${p.s.apps.length ? `<span>${p.s.apps.map(a => `<i style="font-style:normal" title="${esc(D.apps[a])}">${icon(a)}</i>`).join("")}</span>` : ""}</div>` + commitBox(p) + (p === lastSession ? askCommits() : "") : "")
       + `<div class="react"><button data-like aria-pressed="${p.liked}" aria-label="Celebrar" title="Celebrar"><span class="cheer">🎉</span>${p.liked ? 1 : ""}</button><button data-talk aria-label="Comentar" title="Comentar" aria-expanded="${openThread === p.ref}">${TALK}${n || ""}</button></div>`
       + (openThread === p.ref ? p.comments.map(c => `<div class="comment"><p>${esc(c.text)}</p><time>${ago(c.at)}</time><button class="drop" data-uncomment="${c.id}" aria-label="Borrar comentario" title="Borrar">${CROSS}</button></div>`).join("") + '<input class="reply" maxlength="1000" autocomplete="off" placeholder="Añade un comentario y pulsa Enter" aria-label="Comentario">' : "") + "</div></article>";
-  }).join("") + (list.length > shownPosts ? '<button class="further" data-further>Ver anteriores</button>' : "") || `<p style="color:var(--ink2)">${only === "all" ? "Cuando termines una sesión, aparecerá aquí." : "No hay publicaciones con este filtro."}</p>`);
+  }).join("") + (list.length > shownPosts ? '<button class="further" data-further>Ver anteriores</button>' : "") || `<p style="color:var(--ink2)">${only === "all" ? "Cuando termines una sesión, aparecerá aquí." : "No hay publicaciones con este filtro."}</p>`); blocks();
 }
 async function post(cmd, body) { const code = await send(cmd, body); if (code !== 200) { toast(code === 400 ? "No se pudo guardar." : LOST); return false; } await load(); return true; }
 // La foto se reduce aquí antes de guardarla. side: lado máximo; square: recortada al centro.
@@ -564,7 +569,7 @@ const SOCIAL = {
 };
 let tab = "focus";
 const place = () => { const home = !$("me").hidden && tab === "activity" ? $("activity") : $("stream"); if ($("posts").parentElement !== home) home.append($("posts")); }; // la lista de publicaciones es una sola
-function showTab(t) { tab = t; if (t === "activity" && only !== "all") { only = "all"; feed(); } for (const b of $("tabs").children) { b.setAttribute("aria-pressed", b.dataset.tab === t); $(b.dataset.tab).hidden = b.dataset.tab !== t; } place(); if (t === "cards") cards(); cityGo(); }
+function showTab(t) { tab = t; if (t === "activity" && only !== "all") { only = "all"; feed(); } for (const b of $("tabs").children) { b.setAttribute("aria-pressed", b.dataset.tab === t); $(b.dataset.tab).hidden = b.dataset.tab !== t; } place(); if (t === "cards") cards(); cityGo(); blockGo(); }
 function me() {
   const m = D.me, live = running(), own = D.posts.filter(p => !p.hidden), week = {}; for (const d of days.slice(-7)) for (const s of d.sessions) if (s.project) week[s.project] = (week[s.project] || 0) + s.len;
   const crew = Object.entries(week).sort((a, b) => b[1] - a[1])[0]?.[0], links = Object.keys(SOCIAL).filter(k => m[k]), n = D.progress.sessions, free = own.filter(p => !p.session).length, liked = own.filter(p => p.liked).length;
@@ -1052,13 +1057,81 @@ $("citycv").onpointermove = e => {
   const d = hit && town.days[hit.i]; if (town.hot !== (d?.i ?? -1)) { town.hot = d?.i ?? -1; cityGo(); } if (d) cv.dataset.tip = `${fmt(d.date, { weekday: "long", day: "numeric", month: "long" })} · ${dur(d.h * 60)} · ${d.project || "Sin proyecto"}`; else delete cv.dataset.tip; // el aviso lo muestra data-tip
 };
 $("citycv").onpointerleave = () => { town.hot = -1; cityGo(); };
-document.addEventListener("visibilitychange", cityGo); addEventListener("resize", cityGo);
+document.addEventListener("visibilitychange", () => { cityGo(); blockGo(); }); addEventListener("resize", () => { cityGo(); blockGo(true); });
+
+/* ---------- Commits de cada sesión: cada bloque que cae son líneas añadidas, con el color de su commit ---------- */
+const SIDE = 13, STEP = 16, TALL = 190, falls = new Map(), wideOpen = new Set(); let blockRaf = 0, blockLast = 0; // falls: la caída de cada sesión, para no repetirla al redibujar el feed
+const listed = a => a.length < 2 ? a.join("") : a.slice(0, -1).join(", ") + " y " + a.at(-1), plus = (a, b) => `+${num(a)}<em>−${num(b)}</em>`;
+function commitBox(p) {
+  const all = p.s.commits; if (!all) return "";
+  const add = sum(all.map(c => c[3])), del = sum(all.map(c => c[4])), show = all.length <= 6 || wideOpen.has(p.ref) ? all : all.slice(0, 5), worth = worthOf(add);
+  return `<div class="gc" data-gc="${p.ref}"><div class="head"><div><strong>${plural(all.length, "commit", "commits")}</strong><small>en ${esc(listed([...new Set(all.map(c => c[1]))]))}</small></div><span class="pm">${plus(add, del)}</span></div>`
+    + (add + del ? `<canvas title="Clic para verlo otra vez" aria-hidden="true"></canvas>${worth > 1 ? `<small class="worth">Cada bloque son ${num(worth)} líneas</small>` : ""}` : "")
+    + `<div class="commits">${show.map((c, i) => `<button data-commit="${i}" style="--c:var(--c${i % 5})"><i></i><span>${esc(c[2] || "Sin mensaje")}</span><time>${new Date(c[0]).toLocaleTimeString("es", { hour: "numeric", minute: "2-digit" })}</time></button>`).join("")}${show.length < all.length ? `<button class="all" data-allcommits>Ver ${all.length - show.length} más</button>` : ""}</div></div>`;
+}
+const worthOf = lines => { for (let n = 1; ; n *= 10) for (const k of [1, 2, 5]) if (lines / (n * k) <= 260) return n * k; };
+const askCommits = () => '<div class="gc ask"><p>Rastro puede mostrar aquí los commits de cada sesión. Los lee en este PC y no los envía a ningún sitio.</p><button class="no" data-repono>No, gracias</button><button class="go" data-repoadd>Elegir carpeta</button></div>';
+function blocks() { // después de dibujar el feed
+  for (const el of $("posts").querySelectorAll(".gc[data-gc]")) {
+    if (!el.querySelector("canvas")) continue; const ref = el.dataset.gc, all = D.sessions.find(s => "s" + s.id === ref).commits, sign = JSON.stringify(all); let f = falls.get(ref);
+    if (f?.sign !== sign) falls.set(ref, f = { sign, all, t: 0, hot: -1, wide: 0 }); f.el = el; f.fresh = true;
+  }
+  blockGo();
+}
+function stack(f, wide) { // dónde acaba cada bloque
+  const cols = Math.max(1, Math.floor((wide + STEP - SIDE) / STEP)), high = Array(cols).fill(0), r = dice(f.all[0][0] % 1e9), worth = worthOf(sum(f.all.map(c => c[3]))), gap = Math.min(.55, 2 / f.all.length), rows = Math.floor(TALL / STEP); f.wide = wide; f.set = []; f.gone = []; let n = 0;
+  f.all.forEach((c, i) => { const mid = (.18 + .64 * (f.all.length < 2 ? .5 : i / (f.all.length - 1))) * cols; for (let k = c[3] ? Math.max(1, Math.round(c[3] / worth)) : 0; k--;) { let x, go = 0; do x = Math.round(mid + (r() + r() + r() - 1.5) * cols * .42); while ((x < 0 || x >= cols || high[x] >= rows) && go++ < 60); x = clamp(x, 0, cols - 1); if (high[x] >= rows) x = high.indexOf(Math.min(...high)); if (high[x] >= rows) continue; f.set.push({ x, y: high[x]++, i, at: i * gap + n++ * .0075, a: .78 + r() * .22 }); } });
+  const del = sum(f.all.map(c => c[4])), many = del ? clamp(Math.round(del / worth), 1, 60) : 0; for (let k = 0; k < many; k++) f.gone.push({ x: r() * wide, at: .2 + r() * 1.9, vx: (r() - .5) * 260, vy: -230 - r() * 170, turn: r() * 6 });
+  f.end = Math.max(0, ...f.set.map(b => b.at + 1.4), ...f.gone.map(b => b.at + 1.6)); if (still.matches) f.t = f.end;
+}
+function blockGo(all) { if (all) for (const f of falls.values()) f.fresh = true; if (!blockRaf && falls.size && !document.hidden) { blockLast = performance.now(); blockRaf = requestAnimationFrame(blockStep); } }
+function blockStep(now) { // solo sigue mientras cae algo a la vista
+  blockRaf = 0; const dt = Math.min(.05, (now - blockLast) / 1000); blockLast = now; let more = false;
+  for (const f of falls.values()) {
+    const cv = f.el?.isConnected && f.el.querySelector("canvas"), box = cv && cv.getBoundingClientRect(); if (!box?.width || box.bottom < 60 || box.top > innerHeight - 60) continue;
+    if (f.wide !== cv.clientWidth) { stack(f, cv.clientWidth); f.fresh = true; } if (f.t < f.end) { f.t += dt; f.fresh = more = true; } if (f.fresh) paintBlocks(f, cv);
+  }
+  if (more) blockRaf = requestAnimationFrame(blockStep);
+}
+function paintBlocks(f, cv) {
+  f.fresh = false; const r = Math.min(2, devicePixelRatio || 1), w = Math.round(f.wide * r); if (cv.width !== w) { cv.width = w; cv.height = TALL * r; } const g = cv.getContext("2d"), probe = f.probe?.isConnected ? f.probe : f.probe = f.el.querySelector(".commits i"); g.setTransform(r, 0, 0, r, 0, 0); g.clearRect(0, 0, f.wide, TALL);
+  const color = v => { const old = probe.style.color; probe.style.color = `var(--${v})`; const c = getComputedStyle(probe).color; probe.style.color = old; return c; }, C = [0, 1, 2, 3, 4].map(i => color("c" + i)), box = (x, y, s) => { g.beginPath(); g.roundRect(x, y, s, s, 3.5); g.fill(); };
+  for (const b of f.set) {
+    const e = f.t - b.at; if (e < 0) continue; const to = TALL - (b.y + 1) * STEP + STEP - SIDE, land = Math.sqrt((to + SIDE * 2) / 750), y = e > land ? to - Math.abs(Math.sin((e - land) * 13)) * 9 * Math.exp((land - e) * 7) : 750 * e * e - SIDE * 2, hot = f.hot === b.i;
+    g.globalAlpha = f.hot < 0 || hot ? b.a : .16; g.fillStyle = C[b.i % 5]; box(b.x * STEP, y - (hot ? 1.5 : 0), SIDE);
+  }
+  g.fillStyle = color("del"); for (const x of f.gone) { const e = f.t - x.at; if (e < 0 || e > 1.6) continue; g.globalAlpha = 1 - e / 1.6; g.save(); g.translate(x.x + x.vx * e, TALL * .75 + x.vy * e + 210 * e * e); g.rotate(x.turn + e * 6); box(-SIDE / 2, -SIDE / 2, SIDE); g.restore(); } // lo que quitaste sale volando
+  g.globalAlpha = 1;
+}
+function hotCommit(el, i) {
+  const f = falls.get(el?.dataset.gc); if (!f || f.hot === i) return; f.hot = i; f.fresh = true; const c = f.all[i], of = c ? [c[3], c[4]] : [sum(f.all.map(c => c[3])), sum(f.all.map(c => c[4]))];
+  el.querySelector(".pm").innerHTML = plus(...of); for (const b of el.querySelectorAll("[data-commit]")) b.classList.toggle("on", +b.dataset.commit === i); blockGo();
+}
+$("posts").addEventListener("pointermove", e => {
+  const el = e.target.closest(".gc[data-gc]"); for (const o of $("posts").querySelectorAll(".gc:has(.on)")) if (o !== el) hotCommit(o, -1); if (!el) return; const row = e.target.closest("[data-commit]"); if (row) return hotCommit(el, +row.dataset.commit);
+  if (e.target.tagName !== "CANVAS") return hotCommit(el, -1); const b = e.target.getBoundingClientRect(), x = Math.floor((e.clientX - b.left) / STEP), y = Math.floor((TALL - (e.clientY - b.top)) / STEP); hotCommit(el, falls.get(el.dataset.gc).set?.find(q => q.x === x && q.y === y)?.i ?? -1);
+});
+$("posts").addEventListener("pointerleave", () => { for (const o of $("posts").querySelectorAll(".gc[data-gc]")) hotCommit(o, -1); });
+$("posts").addEventListener("focusin", e => { const b = e.target.closest("[data-commit]"); if (b) hotCommit(b.closest(".gc"), +b.dataset.commit); }); $("posts").addEventListener("focusout", e => { const b = e.target.closest("[data-commit]"); if (b) hotCommit(b.closest(".gc"), -1); });
+$("posts").addEventListener("click", e => {
+  const el = e.target.closest(".gc[data-gc]"); if (!el) return; if (e.target.tagName === "CANVAS" && !still.matches) { falls.get(el.dataset.gc).t = 0; blockGo(); }
+  if (e.target.closest("[data-allcommits]")) { wideOpen.add(el.dataset.gc); feed(true); }
+});
+addEventListener("scroll", () => blockGo());
+function repoList() {
+  const r = D.repos; put("repos", !r.git ? "<p>Con Git instalado en este PC, aquí podrás elegir las carpetas de tus proyectos.</p>" : (r.folders.map(f => `<div class="task"><span>${esc(f)}</span><button class="drop" data-repodel="${esc(f)}" aria-label="Quitar ${esc(f)}" title="Quitar">${CROSS}</button></div>`).join("") || "<p>Elige la carpeta donde guardas tus proyectos y cada sesión mostrará los commits que hiciste en ella.</p>") + `<div class="foot"><button class="go" data-repoadd>${r.folders.length ? "Añadir otra carpeta" : "Elegir carpeta"}</button></div>`);
+}
+document.addEventListener("click", async e => {
+  const b = e.target.closest?.("[data-repoadd], [data-repodel], [data-repono]"); if (!b) return; b.disabled = true;
+  const code = "repoadd" in b.dataset ? await send("repoadd") : "repono" in b.dataset ? await send("repono") : await send("repodel", b.dataset.repodel); b.disabled = false;
+  if (code === 200) { if ("repoadd" in b.dataset) toast("Listo. Tus commits aparecen en cada sesión."); await load(); } else if (code === 409) toast("Esa carpeta no tiene repositorios de Git."); else if (code !== 202) toast(LOST);
+});
 
 let shown = "";
 async function load() {
   const text = await (await fetch("data")).text(); D = JSON.parse(text); loadedAt = performance.now(); build();
   if (!document.activeElement?.matches("#goal input, #rows input")) { goal = D.goal; draw(); }
-  taskList(); feed(); aiPanel(); progress(); me(); cards(); rail(); liveBox(); if ($("cloud").open && step === "on" && D.cloud.on && !$("cloudbox").querySelector(":disabled")) cloudBox(); if (!shown) { dark = D.theme ? D.theme === "dark" : matchMedia("(prefers-color-scheme: dark)").matches; paint(); view("feed"); document.body.hidden = false; shown = "x"; }
+  taskList(); feed(); aiPanel(); progress(); me(); repoList(); cards(); rail(); liveBox(); if ($("cloud").open && step === "on" && D.cloud.on && !$("cloudbox").querySelector(":disabled")) cloudBox(); if (!shown) { dark = D.theme ? D.theme === "dark" : matchMedia("(prefers-color-scheme: dark)").matches; paint(); view("feed"); document.body.hidden = false; shown = "x"; }
   hello();
 }
 let wait; const changed = () => { wait ??= setTimeout(() => { wait = null; load().catch(() => { }); }, 1500); };
@@ -1067,13 +1140,13 @@ setInterval(changed, 60000);
 let timer; function toast(t, undo) { $("toast").textContent = t; if (undo) { const b = document.createElement("button"); b.textContent = "Deshacer"; b.onclick = () => { $("toast").hidden = true; undo(); }; $("toast").append(b); } $("toast").hidden = false; clearTimeout(timer); timer = setTimeout(() => $("toast").hidden = true, 3500); }
 
 /* ---------- Navegación, tema y ayudas ---------- */
-function view(v) { for (const id of ["feed", "analysis", "tasks", "me"]) $(id).hidden = id !== v; if (v === "tasks") $("task").focus(); if (v === "me") showTab(tab); else { place(); } closeMenu(); document.querySelectorAll("[data-view]").forEach(b => b.dataset.view === v ? b.setAttribute("aria-current", "page") : b.removeAttribute("aria-current")); scrollTo(0, 0); }
+function view(v) { for (const id of ["feed", "analysis", "tasks", "me"]) $(id).hidden = id !== v; if (v === "tasks") $("task").focus(); if (v === "me") showTab(tab); else { place(); blockGo(); } closeMenu(); document.querySelectorAll("[data-view]").forEach(b => b.dataset.view === v ? b.setAttribute("aria-current", "page") : b.removeAttribute("aria-current")); scrollTo(0, 0); }
 const tabs = [...document.querySelectorAll("[data-view]")]; tabs.forEach((b, i) => { b.onclick = () => view(b.dataset.view); b.title = `${b.textContent || "Perfil"} (Ctrl+${i + 1})`; });
 document.addEventListener("keydown", e => { if (e.ctrlKey && tabs[e.key - 1] && !hi) { e.preventDefault(); view(tabs[e.key - 1].dataset.view); } });
 if (window.chrome?.webview) document.documentElement.classList.add("native");
 document.querySelectorAll("#modes button").forEach(b => b.onclick = () => { mode = b.dataset.mode; offset = 0; draw(); });
 $("back").onclick = () => { offset--; draw(); }; $("next").onclick = () => { offset++; draw(); };
-let dark = true; function paint() { document.documentElement.style.colorScheme = dark ? "dark" : "light"; }
+let dark = true; function paint() { document.documentElement.style.colorScheme = dark ? "dark" : "light"; blockGo(true); }
 document.addEventListener("pointermove", e => { const t = e.target.closest?.("[data-tip]"), tip = $("tip"); tip.hidden = !t; if (!t) return; tip.textContent = t.dataset.tip; tip.style.left = Math.max(8, Math.min(e.clientX + 14, innerWidth - tip.offsetWidth - 8)) + "px"; tip.style.top = e.clientY - 38 + "px"; });
 load();
 </script>

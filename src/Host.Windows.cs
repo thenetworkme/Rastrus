@@ -24,6 +24,48 @@ static unsafe partial class Host
     [LibraryImport("dwmapi")] private static partial int DwmSetWindowAttribute(nint h, uint attr, int* v, uint n);
     [LibraryImport("dwmapi")] private static partial int DwmExtendFrameIntoClientArea(nint h, Native.RECT* margins);
 
+    [LibraryImport("ole32")] private static partial int CoCreateInstance(Guid* id, nint outer, uint where, Guid* face, nint* made);
+    [LibraryImport("ole32")] private static partial void CoTaskMemFree(nint p);
+
+    /// <summary>El diálogo de Windows para elegir una carpeta, o null si se canceló. Espera a que se cierre.</summary>
+    public static string? PickFolder()
+    {
+        string? picked = null;
+        Exception? error = null;
+        var t = new Thread(() =>
+        {
+            try { picked = Pick(); }
+            catch (Exception e) { error = e; }
+        });
+        t.SetApartmentState(ApartmentState.STA); // lo exige el diálogo; .NET prepara COM en este hilo
+        t.Start();
+        t.Join();
+        return error == null ? picked : throw error;
+    }
+
+    static string? Pick()
+    {
+        Guid dialog = new("DC1C5A9C-E88A-4DDE-A5A1-60F82A20AEF7"), face = new("D57C7288-D4AD-4768-BE02-9D969532D960");
+        nint d, item = 0, name;
+        Marshal.ThrowExceptionForHR(CoCreateInstance(&dialog, 0, 1, &face, &d));
+        try // los números son el lugar de cada función en IFileDialog y en IShellItem
+        {
+            Marshal.ThrowExceptionForHR(((delegate* unmanaged<nint, uint, int>)(*(nint**)d)[9])(d, 0x20 | 0x40)); // solo carpetas del disco
+            fixed (char* title = "Elige la carpeta donde guardas tus proyectos") ((delegate* unmanaged<nint, char*, int>)(*(nint**)d)[17])(d, title);
+            if (((delegate* unmanaged<nint, nint, int>)(*(nint**)d)[3])(d, window) != 0) return null; // cancelado
+            Marshal.ThrowExceptionForHR(((delegate* unmanaged<nint, nint*, int>)(*(nint**)d)[20])(d, &item));
+            Marshal.ThrowExceptionForHR(((delegate* unmanaged<nint, uint, nint*, int>)(*(nint**)item)[5])(item, 0x80058000 /* su ruta */, &name));
+            string path = new((char*)name);
+            CoTaskMemFree(name);
+            return path;
+        }
+        finally
+        {
+            if (item != 0) Marshal.Release(item);
+            Marshal.Release(d);
+        }
+    }
+
     static nint window;
     static Action<string> save = _ => { };
 

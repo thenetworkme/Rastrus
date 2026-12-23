@@ -43,6 +43,7 @@ Rastro registra todo el día. Una sesión marca además el rato en que trabajas 
 ## Feed
 Lo primero que ves al abrir la ventana, al estilo de una red social pero solo para ti: nadie más lo ve.
 - **Sesiones:** cada una se publica sola al terminar, con su tiempo, XP, tareas y apps. En **···** le pones texto o foto, o la ocultas; sus horas se conservan.
+- **Commits:** si eliges la carpeta de tus proyectos, cada sesión muestra los commits que hiciste en ella como bloques que caen, con un color por commit. Pasa el mouse por uno para resaltarlo. Las carpetas se cambian en tu perfil, pestaña **Proyectos**. Necesita Git; solo cuenta tus propios commits y no modifica nada.
 - **Ver tu día:** repite el día en unos 15 s, con una burbuja por app que crece según la usas. También está en Análisis, vista Día, para cualquier fecha con actividad.
 - **Publicaciones:** escribe arriba, con foto si quieres (también se puede pegar), y guarda con Ctrl+Enter. Se pueden editar, celebrar y comentar.
 - Las fotos se guardan reducidas. Lo que borres se puede deshacer al momento y se elimina del todo la próxima vez que abras la ventana.
@@ -119,7 +120,7 @@ Agrupan el tiempo del reporte por app o título y no dependen de los proyectos d
 ## Cuenta y sincronización
 La primera vez, Rastro te pide entrar con GitHub en tu navegador y elegir tu meta semanal. Sin cuenta no se puede usar la ventana ni iniciar sesiones; el registro de apps funciona igual y se queda en tu PC. Si la sesión caduca no pierdes el acceso: vuelve a entrar desde tu perfil, en **···** > **Cuenta y sincronización**. Rastro nunca ve tu contraseña, y de GitHub solo recibe tu perfil y tu correo. Tus datos se copian en la nube (Supabase) y aparecen en tus otros PC.
 - **Se sube:** sesiones terminadas, tareas, proyectos, metas, perfil, publicaciones, comentarios y sus fotos.
-- **Se queda en tu PC:** títulos de ventana, tiempo por app, tipos de app, tokens y límites de Claude Code y Codex, y `config.json`.
+- **Se queda en tu PC:** títulos de ventana, tiempo por app, tipos de app, tokens y límites de Claude Code y Codex, los commits y sus carpetas, y `config.json`.
 - **Cuándo:** al terminar una sesión, cada 15 min, y al abrir la ventana y cada 5 min mientras siga abierta. Una vez dentro, sin internet todo funciona igual y se sube después.
 - **Si cambias lo mismo en dos PC** antes de sincronizar, queda lo del último que sincronice.
 - **Cerrar sesión** deja de sincronizar, conserva lo de ambos lados y te devuelve a la entrada. **Cerrar sesión en todos los PC** hace lo mismo en todos, útil si pierdes uno: los demás dejan de sincronizar en una hora como máximo, pero conservan lo que ya tenían guardado. **Borrar cuenta** elimina todo lo de la nube, no lo de tus PC.

@@ -310,6 +310,17 @@ Test("repetición: tramos de un día, unidos y cortados a medianoche", () =>
     s.SetEnd(s.Open(A, "x", z - 30 * M), z + 30 * M); s.SetEnd(s.Open(A, "y", z + 30 * M), z + 45 * M); s.SetEnd(s.Open(B, "x", z + 60 * M), z + 70 * M); s.SetEnd(s.Open(A, "x", z + 1430 * M), z + 1500 * M);
     Eq("[[1,0,45],[2,60,70],[1,1430,1440]]", System.Text.Encoding.UTF8.GetString(Summary.Day(s, day))); Eq("[]", System.Text.Encoding.UTF8.GetString(Summary.Day(s, day.AddDays(5))));
 });
+Test("commits: lectura del registro de git", () =>
+{
+    var c = Commits.Parse("\u001eaaa\u001f1800000000\u001fAñade el carrito\n\n12\t3\tsrc/a.js\n-\t-\tfoto.png\n30\t0\tb con\ttab.js\n\u001ebbb\u001f1800000600\u001f\n", "/r/tienda").ToList();
+    Eq(2, c.Count); Eq("Añade el carrito", c[0].Subject); Eq(42, c[0].Added); Eq(3, c[0].Removed); Eq(1800000000000, c[0].At); Eq(0, c[1].Added);
+});
+Test("commits: cada uno va a la sesión en la que se hizo", () =>
+{
+    List<SessionRow> s = [new(1, "", T, SessionState.Ended, [(T, T + 10 * M), (T + 20 * M, T + 30 * M)]), new(2, "", T + 32 * M, SessionState.Ended, [(T + 32 * M, T + 40 * M)])];
+    var r = Commits.BySession(s, [.. new long[] { -1, 5, 15, 31, 33, 44, 46 }.Select(m => new CommitRow("h" + m, "r", T + m * M, "", 1, 0))]);
+    Eq("h5 h15 h31", string.Join(' ', r[1].Select(c => c.Hash))); Eq("h33 h44", string.Join(' ', r[2].Select(c => c.Hash)));
+});
 Test("cards: XP y racha de cada semana", () =>
 {
     var now = new DateTime(2026, 12, 23, 23, 0, 0); Eq(0, Progress.Build([], [], now).Weeks.Count);
@@ -615,6 +626,29 @@ Test("nube: un nombre de foto manipulado no llega a una ruta", () =>
     var f = new FakeCloud(); var (c, s, _) = Pc(f, "c12"); Enter(c); string id = "22222222-2222-2222-2222-222222222222";
     f.Tables["post"] = new() { [id] = System.Text.Json.Nodes.JsonNode.Parse($$"""{"id":"{{id}}","session_id":null,"at_utc":1,"text":"x","image":"../../rastro","liked":false,"hidden":false,"deleted":false,"rev":999}""")!.AsObject() };
     c.Sync(); Eq("", s.Posts().Single().Image); s.Dispose();
+});
+Test("commits: solo los tuyos, de las carpetas elegidas, y sin enviarlos", () =>
+{
+    if (Commits.Git == null) { Console.WriteLine("      (sin git)"); return; }
+    string root = Path.Combine(dir, "código"), repo = Path.Combine(root, "web", "tienda-web"); Directory.CreateDirectory(repo); Directory.CreateDirectory(Path.Combine(root, "vacía"));
+    long at = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() - 60 * M; string When(int m) => $"@{(at + m * M) / 1000} +0000";
+    void Git(string who, int m, params string[] a)
+    {
+        var i = new System.Diagnostics.ProcessStartInfo(Commits.Git!) { RedirectStandardOutput = true, RedirectStandardError = true }; foreach (string x in (string[])["-C", repo, "-c", "commit.gpgsign=false", "-c", "core.hooksPath=", .. a]) i.ArgumentList.Add(x);
+        (i.Environment["GIT_AUTHOR_NAME"], i.Environment["GIT_AUTHOR_EMAIL"], i.Environment["GIT_COMMITTER_NAME"], i.Environment["GIT_COMMITTER_EMAIL"]) = (who, who, who, who); i.Environment["GIT_AUTHOR_DATE"] = i.Environment["GIT_COMMITTER_DATE"] = When(m);
+        using var p = System.Diagnostics.Process.Start(i)!; string err = p.StandardError.ReadToEnd(); p.WaitForExit(); if (p.ExitCode != 0) throw new Exception(string.Join(' ', a) + ": " + err);
+    }
+    void Save(string who, int m, string text, string message) { File.WriteAllText(Path.Combine(repo, "a.txt"), text); Git(who, m, "add", "."); Git(who, m, "commit", "-m", message); }
+    Git("yo@x.co", 0, "init", "-q"); Git("yo@x.co", 0, "config", "user.email", "yo@x.co");
+    Save("yo@x.co", 5, "1\n2\n3\n", "Añade precios"); Save("otra@x.co", 6, "1\n", "De otra persona"); Save("yo@x.co", 8, "1\nb\n", "Cambia uno");
+    using var s = new Store(Path.Combine(dir, "commits.db")); long id = s.Begin("Tienda", at); s.SetEnd(s.Open(A, "x", at), at + 10 * M); s.EndPart(s.OpenPart(id, at), at + 10 * M); s.SetState(id, SessionState.Ended);
+    Eq(false, Commits.Add(s, Path.Combine(root, "vacía"))); Eq(null, s.Get("repos")); Eq(true, Commits.Add(s, root)); Eq(true, Commits.Add(s, root)); Eq(1, Commits.Folders(s).Length);
+    Eq(repo, Commits.Find(Directory.CreateDirectory(Path.Combine(repo, "src")).FullName).Single()); // elegir una carpeta de dentro también vale
+    Commits.Update(s, e => throw e); var c = s.CommitsFrom(0); Eq("Añade precios 3 0, Cambia uno 1 0", string.Join(", ", c.Select(x => $"{x.Subject} {x.Added} {x.Removed}")));
+    Git("yo@x.co", 9, "commit", "--amend", "-m", "Cambia dos"); Commits.Update(s, e => throw e); Eq("Añade precios, Cambia dos", string.Join(", ", s.CommitsFrom(0).Select(x => x.Subject))); // rehecho: no queda doble
+    using (var doc = JsonDocument.Parse(Summary.Build(s, DateTime.Now))) { var x = doc.RootElement.GetProperty("sessions")[0].GetProperty("commits"); Eq(2, x.GetArrayLength()); Eq("tienda-web", x[0][1].GetString()); }
+    Commits.Remove(s, root); Eq(0, s.CommitsFrom(0).Count); Eq("", s.Get("repos")); Commits.Add(s, root); Commits.Update(s, e => throw e); Eq(2, s.CommitsFrom(0).Count);
+    var f = new FakeCloud(); var (cloud, mine, _) = Pc(f, "commits"); mine.Set("repos", root); mine.SetCommits(repo, 0, [new("h", repo, at, "mensaje secreto", 1, 1)]); Enter(cloud); Eq(false, string.Join('\n', f.Log).Contains("secreto")); Eq(false, f.Tables.Values.SelectMany(t => t.Values).Any(v => v.ToJsonString().Contains("secreto") || v.ToJsonString().Contains("tienda-web"))); mine.Dispose();
 });
 
 Console.WriteLine($"{total - failed}/{total} correctas");

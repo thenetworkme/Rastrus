@@ -39,6 +39,7 @@ public sealed unsafe partial class Store : ISink, ISessionSink, IDisposable
         Run("CREATE TABLE IF NOT EXISTS setting(key TEXT PRIMARY KEY, value TEXT NOT NULL) WITHOUT ROWID");
         Run("CREATE TABLE IF NOT EXISTS post(id INTEGER PRIMARY KEY, session_id INTEGER NOT NULL DEFAULT 0, parent INTEGER NOT NULL DEFAULT 0, at_utc INTEGER NOT NULL, text TEXT NOT NULL DEFAULT '', image TEXT NOT NULL DEFAULT '', liked INTEGER NOT NULL DEFAULT 0, hidden INTEGER NOT NULL DEFAULT 0)");
         Run("CREATE TABLE IF NOT EXISTS cloud(kind TEXT NOT NULL, uid TEXT NOT NULL, id INTEGER NOT NULL, hash TEXT NOT NULL, PRIMARY KEY(kind,uid)) WITHOUT ROWID"); // ver CloudStore.cs
+        Run("CREATE TABLE IF NOT EXISTS work_commit(hash TEXT PRIMARY KEY, repo TEXT NOT NULL, at_utc INTEGER NOT NULL, subject TEXT NOT NULL, added INTEGER NOT NULL, removed INTEGER NOT NULL) WITHOUT ROWID"); // no se sincroniza
         Column("app", "path", "TEXT NOT NULL DEFAULT ''");
         Column("app", "kind", "INTEGER NOT NULL DEFAULT -1"); // -1: sin elegir
         Column("token", "tool", "INTEGER NOT NULL DEFAULT 0"); // los de antes son de Claude Code
@@ -291,6 +292,37 @@ public sealed unsafe partial class Store : ISink, ISessionSink, IDisposable
         var r = new List<TokenRow>();
         Query("SELECT day,model,folder,SUM(fresh),SUM(output),SUM(cached),tool FROM token WHERE day>=? GROUP BY day,tool,model,folder ORDER BY day",
             s => r.Add(new(0, (int)Int(s, 0), Text(s, 1), Text(s, 2), Int(s, 3), Int(s, 4), Int(s, 5), (Tool)Int(s, 6))), fromDay);
+        return r;
+    }
+
+    // --- Commits ---
+
+    public List<string> CommitRepos()
+    {
+        var r = new List<string>();
+        Query("SELECT DISTINCT repo FROM work_commit", s => r.Add(Text(s, 0)));
+        return r;
+    }
+
+    public void DeleteCommits(string repo, long since) => Run("DELETE FROM work_commit WHERE repo=? AND at_utc>=?", repo, since);
+
+    /// <summary>Los de un repositorio desde un momento; reemplazan a los que hubiera, porque pudieron rehacerse.</summary>
+    public void SetCommits(string repo, long since, List<CommitRow> rows)
+    {
+        Run("BEGIN IMMEDIATE");
+        try
+        {
+            DeleteCommits(repo, since);
+            foreach (var c in rows) Run("INSERT OR IGNORE INTO work_commit VALUES(?,?,?,?,?,?)", c.Hash, c.Repo, c.At, c.Subject, c.Added, c.Removed); // el mismo puede estar en dos copias del proyecto
+            Run("COMMIT");
+        }
+        catch { Run("ROLLBACK"); throw; }
+    }
+
+    public List<CommitRow> CommitsFrom(long from)
+    {
+        var r = new List<CommitRow>();
+        Query("SELECT hash,repo,at_utc,subject,added,removed FROM work_commit WHERE at_utc>=? ORDER BY at_utc", s => r.Add(new(Text(s, 0), Text(s, 1), Int(s, 2), Text(s, 3), (int)Int(s, 4), (int)Int(s, 5))), from);
         return r;
     }
 

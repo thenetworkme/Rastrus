@@ -64,6 +64,28 @@ static unsafe partial class Host
         Gtk.gtk_main();
     }
 
+    /// <summary>El diálogo del escritorio para elegir una carpeta, o null si se canceló. Espera a que se cierre.</summary>
+    public static string? PickFolder()
+    {
+        if (window == 0) return null; // la página está abierta en el navegador
+        var done = new TaskCompletionSource<string?>(TaskCreationOptions.RunContinuationsAsynchronously);
+        Gtk.Invoke(() =>
+        {
+            try
+            {
+                nint d = Gtk.gtk_file_chooser_native_new("Elige la carpeta donde guardas tus proyectos", window, 2 /* carpeta */, "Elegir", "Cancelar"), name = 0;
+                Gtk.gtk_file_chooser_set_current_folder(d, Environment.GetFolderPath(Environment.SpecialFolder.UserProfile)); // en «Recientes» no se puede elegir
+                if (Gtk.gtk_native_dialog_run(d) == -3) name = Gtk.gtk_file_chooser_get_filename(d);
+                string? path = name == 0 ? null : Gtk.Str(name);
+                Gtk.g_free(name);
+                Gtk.g_object_unref(d);
+                done.SetResult(path);
+            }
+            catch (Exception e) { done.SetException(e); }
+        });
+        return done.Task.GetAwaiter().GetResult();
+    }
+
     static bool Dark()
     {
         nint name = Gtk.GetString(Gtk.gtk_settings_get_default(), "gtk-theme-name");

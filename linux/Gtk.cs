@@ -73,6 +73,10 @@ static unsafe partial class Gtk
     [LibraryImport(T)] public static partial void gtk_widget_set_sensitive(nint w, int on);
     [LibraryImport(T)] public static partial void gtk_container_add(nint w, nint child);
     [LibraryImport(T)] public static partial nint gtk_settings_get_default();
+    [LibraryImport(T, StringMarshalling = U)] public static partial nint gtk_file_chooser_native_new(string title, nint parent, int action, string accept, string cancel);
+    [LibraryImport(T)] public static partial int gtk_native_dialog_run(nint d);
+    [LibraryImport(T)] public static partial nint gtk_file_chooser_get_filename(nint d);
+    [LibraryImport(T, StringMarshalling = U)] public static partial int gtk_file_chooser_set_current_folder(nint d, string path);
     [LibraryImport(O, StringMarshalling = U)] public static partial void g_object_set_property(nint o, string name, Value* v);
     [LibraryImport(O, StringMarshalling = U)] public static partial void g_object_get_property(nint o, string name, Value* v);
     [LibraryImport(O)] public static partial Value* g_value_init(Value* v, nuint type);
