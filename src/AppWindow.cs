@@ -276,6 +276,9 @@ static class AppWindow
             case "habitmark" when Habits.ReadMark(body, DateTime.Now) is { } mark:
                 lock (gate) store.MarkHabit(mark.id, mark.day, mark.on);
                 return 200;
+            case "habitcount" when Habits.ReadCount(body, DateTime.Now) is { } made:
+                lock (gate) store.CountHabit(made.id, made.day, made.count, made.add);
+                return 200;
             case "habitarchive" when body.Split('|') is [var of, "0" or "1"] && long.TryParse(of, out long kept):
                 lock (gate) store.SetHabitArchived(kept, body.EndsWith('1'));
                 return 200;

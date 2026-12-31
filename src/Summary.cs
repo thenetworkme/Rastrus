@@ -318,9 +318,14 @@ public static class Summary
             w.WriteNumber("on", h.Days);
             w.WriteString("project", h.Project);
             w.WriteNumber("minutes", h.Minutes);
+            w.WriteNumber("amount", h.Amount);
+            w.WriteString("unit", h.Unit);
             w.WriteBoolean("archived", h.Archived);
             w.WriteStartArray("days");
             foreach (var s in v.States) w.WriteNumberValue((int)s);
+            w.WriteEndArray();
+            w.WriteStartArray("counts");
+            foreach (int n in v.Counts) w.WriteNumberValue(n);
             w.WriteEndArray();
             w.WriteStartArray("wave");
             foreach (double l in v.Levels) w.WriteNumberValue(Math.Round(l, 3));

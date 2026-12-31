@@ -577,7 +577,7 @@ string View(Store s) => string.Join(";", s.Sessions(0).Select(x => $"{x.Project}
     + "|" + string.Join(";", s.Projects().Select(p => $"{p.name}:{s.Goals()[p.id]}").Order())
     + "|" + string.Join(";", s.Posts().Where(p => p.Parent == 0).Select(p => $"{p.Text}:{(p.Session == 0 ? "" : s.Sessions(0).Single(x => x.Id == p.Session).Project)}:{string.Join("+", p.Photos)}:{p.Liked}({string.Join(",", s.Posts().Where(c => c.Parent == p.Id).Select(c => c.Text))})").Order())
     + "|" + s.Get("bio") + s.Get("goal") + string.Join(";", s.MoneyRows().Select(m => $"{m.Day}:{m.Cents}:{m.Source}:{m.Note}").Order())
-    + string.Join(";", s.HabitRows().Select(h => $"{h with { Id = 0 }}:{string.Join(",", (s.HabitMarks().GetValueOrDefault(h.Id) ?? []).Order())}").Order());
+    + string.Join(";", s.HabitRows().Select(h => $"{h with { Id = 0 }}:{string.Join(",", (s.HabitMarks().GetValueOrDefault(h.Id) ?? []).OrderBy(d => d.Key))}").Order());
 
 Test("ganancias: montos, orígenes y lo que se rechaza", () =>
 {
@@ -599,7 +599,7 @@ Test("nube: las ganancias van y vuelven, y borrarlas no deja rastro", () =>
 var thursday = new DateTime(2026, 12, 31, 12, 0, 0); // la semana empieza el lunes 28
 long Utc(DateTime d) => new DateTimeOffset(d).ToUnixTimeMilliseconds();
 Habits Hab(int times, int days, string marks, DateTime? made = null, int minutes = 0, List<SessionRow>? ses = null, DateTime? now = null) => Habits.Build(new(1, "h", times, days, minutes > 0 ? "P" : "", minutes, Utc(made ?? new(2026, 12, 1, 9, 0, 0))),
-    marks.Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(int.Parse).Select(d => d > 100 ? 20261100 + d - 100 : 20261200 + d).ToHashSet(), Habits.Time(ses ?? []), now ?? thursday);
+    marks.Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(int.Parse).Select(d => d > 100 ? 20261100 + d - 100 : 20261200 + d).ToDictionary(d => d, _ => 0), Habits.Time(ses ?? []), now ?? thursday);
 Test("hábitos: seguidos en días fijos, sin que hoy ni los descansos los corten", () =>
 {
     Eq(3, Hab(0, 127, "28 29 30").Run); Eq(4, Hab(0, 127, "28 29 30 31").Run); Eq(2, Hab(0, 127, "27 29 30").Run); Eq(0, Hab(0, 127, "28 29").Run);
@@ -625,14 +625,33 @@ Test("hábitos: se cumplen con las sesiones del proyecto, también al pasar la m
 });
 Test("hábitos: lo que se rechaza, guardar, archivar y renombrar el proyecto", () =>
 {
-    foreach (string bad in new[] { "", "Leer", "\nt3\n\n0", "Leer\nt0\n\n0", "Leer\nt8\n\n0", "Leer\nd0\n\n0", "Leer\nd128\n\n0", "Leer\nx3\n\n0", "Leer\nt-3\n\n0", "Leer\nt3\n\n30", "Leer\nt3\nP\n0", "Leer\nt3\nP\n601", "Leer\nt3\nP\n30\n", new string('a', 400) }) Eq(null, Habits.Read(bad));
-    Eq(new Habit(0, "Leer más", 3, 0), Habits.Read("  Leer   más \nt3\n\n0")); Eq(new Habit(0, "Leer", 0, 127, "P", 30), Habits.Read("Leer\nt7\nP\n30")); Eq(21, Habits.Read("Gimnasio\nd21\n\n0")!.Days);
+    foreach (string bad in new[] { "", "Leer", "\nt3\n\n0\n0\n", "Leer\nt0\n\n0\n0\n", "Leer\nt8\n\n0\n0\n", "Leer\nd0\n\n0\n0\n", "Leer\nd128\n\n0\n0\n", "Leer\nx3\n\n0\n0\n", "Leer\nt-3\n\n0\n0\n", "Leer\nt3\n\n30\n0\n", "Leer\nt3\nP\n0\n0\n", "Leer\nt3\nP\n601\n0\n", "Leer\nt3\nP\n30", new string('a', 400) }) Eq(null, Habits.Read(bad));
+    Eq(new Habit(0, "Leer más", 3, 0), Habits.Read("  Leer   más \nt3\n\n0\n0\n")); Eq(new Habit(0, "Leer", 0, 127, "P", 30), Habits.Read("Leer\nt7\nP\n30\n0\n")); Eq(21, Habits.Read("Gimnasio\nd21\n\n0\n0\n")!.Days);
     foreach (string bad in new[] { "", "1|20261231", "1|20261231|2", "x|20261231|1", "1|20270101|1", "1|20261224|1", "1|20261340|1" }) Eq(null, Habits.ReadMark(bad, thursday)); Eq((1L, 20261225, true), Habits.ReadMark("1|20261225|1", thursday)); Eq((1L, 20261231, false), Habits.ReadMark("1|20261231|0", thursday));
-    using var s = new Store(Path.Combine(dir, "habitos.db")); s.AddProject("P", T); long a = s.AddHabit(Habits.Read("Leer\nt3\nP\n30")!, T), b = s.AddHabit(Habits.Read("Correr\nt1\n\n0")!, T + 1);
+    using var s = new Store(Path.Combine(dir, "habitos.db")); s.AddProject("P", T); long a = s.AddHabit(Habits.Read("Leer\nt3\nP\n30\n0\n")!, T), b = s.AddHabit(Habits.Read("Correr\nt1\n\n0\n0\n")!, T + 1);
     s.MarkHabit(a, 20261230, true); s.MarkHabit(a, 20261230, true); s.MarkHabit(b, 20261231, true); s.MarkHabit(99, 20261231, true); Eq(1, s.HabitMarks()[a].Count); Eq(2, s.HabitMarks().Count); s.MarkHabit(a, 20261230, false); Eq(false, s.HabitMarks().ContainsKey(a));
-    s.RenameProject(1, "Q"); Eq("Q", s.HabitRows()[0].Project); s.SetHabit(a, Habits.Read("Leer algo\nd1\n\n0")!); Eq(new Habit(a, "Leer algo", 0, 1, "", 0, T), s.HabitRows()[0]); s.SetHabitArchived(a, true); Eq(true, s.HabitRows()[0].Archived);
+    s.RenameProject(1, "Q"); Eq("Q", s.HabitRows()[0].Project); s.SetHabit(a, Habits.Read("Leer algo\nd1\n\n0\n0\n")!); Eq(new Habit(a, "Leer algo", 0, 1, "", 0, T), s.HabitRows()[0]); s.SetHabitArchived(a, true); Eq(true, s.HabitRows()[0].Archived);
     using (var doc = JsonDocument.Parse(Summary.Build(s, thursday))) { var h = doc.RootElement.GetProperty("habits")[1]; Eq("Correr", h.GetProperty("name").GetString()); Eq(32, h.GetProperty("days").GetArrayLength()); Eq(1, h.GetProperty("days")[31].GetInt32()); Eq(1, h.GetProperty("run").GetInt32()); }
     s.DeleteHabit(b); Eq(0, s.HabitMarks().Count); Eq(1, s.HabitRows().Count);
+});
+Test("hábitos: con cantidad, a medias no cumple pero baja menos la ola", () =>
+{
+    Habits Q(int times, int days, params (int day, int n)[] made) => Habits.Build(new(1, "Agua", times, days, Created: Utc(new(2026, 12, 1, 9, 0, 0)), Amount: 8, Unit: "vasos"), made.ToDictionary(m => 20261200 + m.day, m => m.n), [], thursday);
+    var v = Q(0, 127, (27, 8), (28, 0), (29, 9), (30, 6), (31, 3)); Eq("Done,Done,Done,Missed,Rest", string.Join(",", v.States[^5..])); Eq("8,8,9,6,3", string.Join(",", v.Counts[^5..])); Eq(0, v.Run); Eq(true, v.Must); // 0: marcado antes de ponerle cantidad
+    double After(int n) => Q(0, 127, (27, 8), (28, 8), (29, 8), (30, n)).Levels[^1]; double full = After(8), most = After(7), some = After(2), none = Q(0, 127, (27, 8), (28, 8), (29, 8)).Levels[^1], old = Q(0, 127, (27, 8), (28, 8), (29, 8)).Levels[^3];
+    Eq(true, full > old && old > most && most > some && some > none); Eq(4, Q(0, 127, (28, 8), (29, 8), (30, 8), (31, 8)).Run); Eq(false, Q(0, 127, (31, 8)).Must);
+    double Week(int n) => Q(2, 0, (14, 8), (16, 8), (22, 8), (24, n)).Levels[^4]; Eq(true, Week(8) > Week(7) && Week(7) > Week(1)); Eq(1, Q(2, 0, (28, 8), (29, 7)).Week);
+    foreach (string bad in new[] { "Agua\nt3\n\n0\n8", "Agua\nt3\n\n0\n-1\n", "Agua\nt3\n\n0\n10001\nx", "Agua\nt3\n\n0\n0\nvasos", "Agua\nt3\nP\n30\n8\nvasos", "Agua\nt3\n\n0\n1.5\nl" }) Eq(null, Habits.Read(bad)); Eq(new Habit(0, "Agua", 0, 127, Amount: 8, Unit: "vasos"), Habits.Read("Agua\nt7\n\n0\n8\n vasos "));
+    foreach (string bad in new[] { "1|20261231|-1", "1|20261231|+0", "1|20261231|+", "1|20261231|100001", "1|20261224|1", "1|20270101|1" }) Eq(null, Habits.ReadCount(bad, thursday)); Eq((1L, 20261231, 1, true), Habits.ReadCount("1|20261231|+1", thursday)); Eq((1L, 20261231, 0, false), Habits.ReadCount("1|20261231|0", thursday));
+    using var s = new Store(Path.Combine(dir, "cantidad.db")); long a = s.AddHabit(new(0, "Agua", 0, 127, Amount: 8, Unit: "vasos"), T), b = s.AddHabit(new(0, "Leer", 0, 127), T); int? N(long h) => s.HabitMarks().GetValueOrDefault(h)?.GetValueOrDefault(20261231, -1);
+    s.CountHabit(a, 20261231, 1, true); s.CountHabit(a, 20261231, 1, true); Eq(2, N(a)); s.CountHabit(a, 20261231, 20, false); Eq(20, N(a)); s.CountHabit(a, 20261231, 100000, true); Eq(100000, N(a)); s.CountHabit(a, 20261231, 0, false); Eq(null, N(a)); s.CountHabit(b, 20261231, 3, false); Eq(null, N(b));
+    s.MarkHabit(b, 20261231, true); s.SetHabit(b, new(0, "Leer", 0, 127, Amount: 20, Unit: "páginas")); s.CountHabit(b, 20261231, 1, true); Eq(0, N(b)); using var doc = JsonDocument.Parse(Summary.Build(s, thursday)); Eq(20, doc.RootElement.GetProperty("habits")[1].GetProperty("counts")[31].GetInt32()); // lo ya hecho sigue hecho
+});
+Test("nube: las cantidades van y vuelven, y si chocan queda una", () =>
+{
+    var f = new FakeCloud(); var (c1, a, _) = Pc(f, "q1"); var (c2, b, _) = Pc(f, "q2"); long h = a.AddHabit(new(0, "Agua", 0, 127, Amount: 8, Unit: "vasos"), T); a.CountHabit(h, 20261231, 3, false); Enter(c1, c2); Eq(View(a), View(b)); long k = b.HabitRows().Single().Id; Eq(3, b.HabitMarks()[k][20261231]);
+    b.CountHabit(k, 20261231, 1, true); c2.Sync(); c1.Sync(); Eq(4, a.HabitMarks()[h][20261231]); a.CountHabit(h, 20261231, 1, true); b.CountHabit(k, 20261231, 3, true); c1.Sync(); c2.Sync(); c1.Sync(); Eq(View(a), View(b)); Eq(7, a.HabitMarks()[h][20261231]); Eq(1, f.Tables["habit_day"].Count);
+    b.CountHabit(k, 20261231, 0, false); c2.Sync(); c1.Sync(); Eq(0, a.HabitMarks().Count); a.Dispose(); b.Dispose();
 });
 Test("nube: los hábitos van y vuelven, y marcar lo mismo en dos PC no duplica", () =>
 {

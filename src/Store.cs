@@ -50,6 +50,9 @@ public sealed unsafe partial class Store : ISink, ISessionSink, IDisposable
         Run("CREATE TABLE IF NOT EXISTS money(id INTEGER PRIMARY KEY, day INTEGER NOT NULL, cents INTEGER NOT NULL, source TEXT NOT NULL, note TEXT NOT NULL DEFAULT '', created_utc INTEGER NOT NULL)");
         Run("CREATE TABLE IF NOT EXISTS habit(id INTEGER PRIMARY KEY, name TEXT NOT NULL, times INTEGER NOT NULL, days INTEGER NOT NULL, project TEXT NOT NULL, minutes INTEGER NOT NULL, created_utc INTEGER NOT NULL, archived INTEGER NOT NULL DEFAULT 0)");
         Run("CREATE TABLE IF NOT EXISTS habit_day(id INTEGER PRIMARY KEY, habit_id INTEGER NOT NULL, day INTEGER NOT NULL, UNIQUE(habit_id, day))");
+        Column("habit", "amount", "INTEGER NOT NULL DEFAULT 0");
+        Column("habit", "unit", "TEXT NOT NULL DEFAULT ''");
+        Column("habit_day", "count", "INTEGER NOT NULL DEFAULT 0"); // 0: hecho sin más
         Column("app", "path", "TEXT NOT NULL DEFAULT ''");
         Column("app", "kind", "INTEGER NOT NULL DEFAULT -1"); // -1: sin elegir
         Column("token", "tool", "INTEGER NOT NULL DEFAULT 0"); // los de antes son de Claude Code
@@ -442,18 +445,18 @@ public sealed unsafe partial class Store : ISink, ISessionSink, IDisposable
     public List<Habit> HabitRows()
     {
         var r = new List<Habit>();
-        Query("SELECT id,name,times,days,project,minutes,created_utc,archived FROM habit ORDER BY created_utc,id",
-            s => r.Add(new(Int(s, 0), Text(s, 1), (int)Int(s, 2), (int)Int(s, 3), Text(s, 4), (int)Int(s, 5), Int(s, 6), Int(s, 7) != 0)));
+        Query("SELECT id,name,times,days,project,minutes,created_utc,archived,amount,unit FROM habit ORDER BY created_utc,id",
+            s => r.Add(new(Int(s, 0), Text(s, 1), (int)Int(s, 2), (int)Int(s, 3), Text(s, 4), (int)Int(s, 5), Int(s, 6), Int(s, 7) != 0, (int)Int(s, 8), Text(s, 9))));
         return r;
     }
 
     public long AddHabit(Habit h, long now)
     {
-        Run("INSERT INTO habit(name,times,days,project,minutes,created_utc) VALUES(?,?,?,?,?,?)", h.Name, h.Times, h.Days, h.Project, h.Minutes, now);
+        Run("INSERT INTO habit(name,times,days,project,minutes,created_utc,amount,unit) VALUES(?,?,?,?,?,?,?,?)", h.Name, h.Times, h.Days, h.Project, h.Minutes, now, h.Amount, h.Unit);
         return Native.sqlite3_last_insert_rowid(db);
     }
 
-    public void SetHabit(long id, Habit h) => Run("UPDATE habit SET name=?,times=?,days=?,project=?,minutes=? WHERE id=?", h.Name, h.Times, h.Days, h.Project, h.Minutes, id);
+    public void SetHabit(long id, Habit h) => Run("UPDATE habit SET name=?,times=?,days=?,project=?,minutes=?,amount=?,unit=? WHERE id=?", h.Name, h.Times, h.Days, h.Project, h.Minutes, h.Amount, h.Unit, id);
     public void SetHabitArchived(long id, bool on) => Run("UPDATE habit SET archived=? WHERE id=?", on ? 1 : 0, id);
 
     /// <summary>Con todas sus marcas.</summary>
@@ -469,11 +472,18 @@ public sealed unsafe partial class Store : ISink, ISessionSink, IDisposable
         else Run("DELETE FROM habit_day WHERE habit_id=? AND day=?", id, day);
     }
 
-    /// <summary>Los días marcados a mano de cada hábito.</summary>
-    public Dictionary<long, HashSet<int>> HabitMarks()
+    /// <summary>La cantidad de un día. add: se suma a la que hubiera; así no se pierden pulsaciones seguidas.</summary>
+    public void CountHabit(long id, int day, int count, bool add)
     {
-        var r = new Dictionary<long, HashSet<int>>();
-        Query("SELECT habit_id,day FROM habit_day", s => { if (!r.TryGetValue(Int(s, 0), out var d)) r[Int(s, 0)] = d = []; d.Add((int)Int(s, 1)); });
+        if (count == 0) { MarkHabit(id, day, false); return; }
+        Run($"INSERT INTO habit_day(habit_id,day,count) SELECT id,?,? FROM habit WHERE id=? AND amount>0 ON CONFLICT(habit_id,day) DO UPDATE SET count={(add ? $"CASE WHEN count=0 THEN 0 ELSE MIN(count+excluded.count,{Habits.MaxCount}) END" : "excluded.count")}", day, count, id);
+    }
+
+    /// <summary>Los días anotados de cada hábito, con su cantidad.</summary>
+    public Dictionary<long, Dictionary<int, int>> HabitMarks()
+    {
+        var r = new Dictionary<long, Dictionary<int, int>>();
+        Query("SELECT habit_id,day,count FROM habit_day", s => { if (!r.TryGetValue(Int(s, 0), out var d)) r[Int(s, 0)] = d = []; d[(int)Int(s, 1)] = (int)Int(s, 2); });
         return r;
     }
 

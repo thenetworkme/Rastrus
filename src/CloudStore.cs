@@ -20,8 +20,8 @@ public sealed unsafe partial class Store
         ("post", ["id", "session_id", "at_utc", "text", "image", "liked", "hidden", "deleted"]),
         ("comment", ["id", "post_id", "at_utc", "text", "deleted"]),
         ("money", ["id", "day", "cents", "source", "note", "created_utc", "deleted"]),
-        ("habit", ["id", "name", "times", "days", "project", "minutes", "created_utc", "archived", "deleted"]),
-        ("habit_day", ["id", "habit_id", "day", "deleted"]),
+        ("habit", ["id", "name", "times", "days", "project", "minutes", "created_utc", "archived", "amount", "unit", "deleted"]),
+        ("habit_day", ["id", "habit_id", "day", "count", "deleted"]),
         ("album", ["id", "images", "deleted"]), // las publicaciones con varias fotos. Aparte de post: las versiones que no la conocen no pueden estropearla
     ];
 
@@ -74,8 +74,8 @@ public sealed unsafe partial class Store
         "post" => Body(kind, uid, null, 0, "", "", false, false, true),
         "album" => Body(kind, uid, "", true),
         "money" => Body(kind, uid, 0, 0, "", "", 0, true),
-        "habit" => Body(kind, uid, "", 0, 0, "", 0, 0, false, true),
-        "habit_day" => Body(kind, uid, null, 0, true),
+        "habit" => Body(kind, uid, "", 0, 0, "", 0, 0, false, 0, "", true),
+        "habit_day" => Body(kind, uid, null, 0, 0, true),
         _ => Body(kind, uid, null, 0, "", true),
     };
 
@@ -135,12 +135,12 @@ public sealed unsafe partial class Store
             if (Uid("habit", h.Id) is { } uid)
             {
                 habits[h.Id] = uid;
-                all["habit"][uid] = Body("habit", uid, h.Name, h.Times, h.Days, h.Project, h.Minutes, h.Created, h.Archived, false);
+                all["habit"][uid] = Body("habit", uid, h.Name, h.Times, h.Days, h.Project, h.Minutes, h.Created, h.Archived, h.Amount, h.Unit, false);
             }
-        var marks = new List<(long id, long habit, long day)>();
-        Query("SELECT id,habit_id,day FROM habit_day", s => marks.Add((Int(s, 0), Int(s, 1), Int(s, 2))));
+        var marks = new List<(long id, long habit, long day, long count)>();
+        Query("SELECT id,habit_id,day,count FROM habit_day", s => marks.Add((Int(s, 0), Int(s, 1), Int(s, 2), Int(s, 3))));
         foreach (var m in marks)
-            if (habits.TryGetValue(m.habit, out var habit) && Uid("habit_day", m.id, HabitDayUid(habit, m.day)) is { } uid) all["habit_day"][uid] = Body("habit_day", uid, habit, m.day, false);
+            if (habits.TryGetValue(m.habit, out var habit) && Uid("habit_day", m.id, HabitDayUid(habit, m.day)) is { } uid) all["habit_day"][uid] = Body("habit_day", uid, habit, m.day, m.count, false);
         return all;
     }
 
@@ -282,13 +282,14 @@ public sealed unsafe partial class Store
             case "habit":
                 if (deleted) { DeleteHabit(id); return false; }
                 if (id == 0) id = AddHabit(new(0, "", 0, 0), 0);
-                Run("UPDATE habit SET name=?,times=?,days=?,project=?,minutes=?,created_utc=?,archived=? WHERE id=?", Str("name"), Num("times"), Num("days"), Str("project"), Num("minutes"), Num("created_utc"), row.GetProperty("archived").GetBoolean() ? 1 : 0, id);
+                Run("UPDATE habit SET name=?,times=?,days=?,project=?,minutes=?,created_utc=?,archived=?,amount=?,unit=? WHERE id=?", Str("name"), Num("times"), Num("days"), Str("project"), Num("minutes"), Num("created_utc"), row.GetProperty("archived").GetBoolean() ? 1 : 0, Num("amount"), Str("unit"), id);
                 break;
             case "habit_day":
                 if (deleted) { Run("DELETE FROM habit_day WHERE id=?", id); return false; }
                 long marked = Linked("habit", row.GetProperty("habit_id").GetString()), on = Num("day");
                 if (marked == 0 || uid != HabitDayUid(row.GetProperty("habit_id").GetString()!, on)) return false; // su hábito se borró
                 MarkHabit(marked, (int)on, true); // pudo marcarse también aquí
+                Run("UPDATE habit_day SET count=? WHERE habit_id=? AND day=?", Num("count"), marked, on);
                 Query("SELECT id FROM habit_day WHERE habit_id=? AND day=?", s => id = Int(s, 0), marked, on);
                 break;
         }

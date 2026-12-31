@@ -71,6 +71,7 @@ No tienen página propia: el proyecto es un dato de cada sesión.
 Para lo que quieres repetir: leer, entrenar, estudiar. Cada hábito es una ola que sube cuando cumples y baja cuando fallas, y termina en el botón de hoy.
 - **Crear:** pulsa **Nuevo hábito** y elige cuántas **veces por semana**, de lunes a domingo, o en qué **días fijos**. Los días que no tocan no cuentan como fallo.
 - **Automáticos:** con **Cumplirlo solo** eliges un proyecto y unos minutos, y se marca al llegar a ellos en las sesiones de ese día. Mientras, el botón muestra lo que falta. También puedes marcarlo a mano.
+- **Con cantidad:** pon una meta diaria, como 8 vasos. Cada pulsación del botón suma 1 y el aro se llena; con metas de más de 15 se abre un cuadro para escribir el número. Para corregirla, pulsa «3 de 8 vasos». Un día a medias corta los días seguidos, pero baja menos la ola que uno en blanco. Si cambias la meta, también se aplica a los días pasados.
 - **Corregir:** hoy y los seis días anteriores; pulsa el día en la ola. Lo cumplido con tus sesiones no se desmarca.
 - **Seguidos:** días, veces o semanas. Hoy y la semana en curso no los cortan hasta que terminan. Es aparte de la racha de tus sesiones, y no da XP.
 - **Archivar:** pulsa el nombre del hábito. Conserva su historial y se puede recuperar; desde **Archivados** se borra del todo.
@@ -139,7 +140,7 @@ Agrupan el tiempo del reporte por app o título y no dependen de los proyectos d
 
 ## Cuenta y sincronización
 La primera vez, Rastro te pide entrar con GitHub en tu navegador y elegir tu meta semanal. Sin cuenta no se puede usar la ventana ni iniciar sesiones; el registro de apps funciona igual y se queda en tu PC. Si la sesión caduca no pierdes el acceso: vuelve a entrar desde tu perfil, en **···** > **Cuenta y sincronización**. Rastro nunca ve tu contraseña, y de GitHub solo recibe tu perfil y tu correo. Tus datos se copian en la nube (Supabase) y aparecen en tus otros PC.
-- **Se sube:** sesiones terminadas, tareas, proyectos, metas, perfil, publicaciones, comentarios y sus fotos, tus ganancias con sus notas, y tus hábitos con los días marcados.
+- **Se sube:** sesiones terminadas, tareas, proyectos, metas, perfil, publicaciones, comentarios y sus fotos, tus ganancias con sus notas, y tus hábitos con los días marcados y sus cantidades.
 - **Se queda en tu PC:** títulos de ventana, tiempo por app, tipos de app, tokens y límites de Claude Code y Codex, los commits y sus carpetas, y `config.json`.
 - **Cuándo:** al terminar una sesión, cada 15 min, y al abrir la ventana y cada 5 min mientras siga abierta. Una vez dentro, sin internet todo funciona igual y se sube después.
 - **Si cambias lo mismo en dos PC** antes de sincronizar, queda lo del último que sincronice.
