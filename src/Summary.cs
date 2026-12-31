@@ -258,6 +258,7 @@ public static class Summary
             w.WriteEndArray();
             var all = store.Sessions(0); // el progreso cuenta desde siempre, no solo el último año
             foreach (var s in all) Extend(s, clock);
+            WriteHabits(w, store, all, now);
             WriteProgress(w, Progress.Build(all, done.Select(t => t.at), now));
             w.WriteNumber("tokens", store.Tokens(0).Where(t => t.Tool == Tool.Claude).Sum(t => t.Fresh + t.Output));
             w.WriteEndObject();
@@ -299,6 +300,39 @@ public static class Summary
     static void Extend(SessionRow s, long clock)
     {
         if (s.State == SessionState.Running) s.Parts[^1] = (s.Parts[^1].start, Math.Max(s.Parts[^1].end, clock));
+    }
+
+    /// <summary>days: el estado de cada día hasta hoy (ver HabitState). wave: la altura de la ola en ellos.</summary>
+    static void WriteHabits(Utf8JsonWriter w, Store store, List<SessionRow> sessions, DateTime now)
+    {
+        var marks = store.HabitMarks();
+        var time = Habits.Time(sessions);
+        w.WriteStartArray("habits");
+        foreach (var h in store.HabitRows())
+        {
+            var v = Habits.Build(h, marks.GetValueOrDefault(h.Id) ?? [], time, now);
+            w.WriteStartObject();
+            w.WriteNumber("id", h.Id);
+            w.WriteString("name", h.Name);
+            w.WriteNumber("times", h.Times);
+            w.WriteNumber("on", h.Days);
+            w.WriteString("project", h.Project);
+            w.WriteNumber("minutes", h.Minutes);
+            w.WriteBoolean("archived", h.Archived);
+            w.WriteStartArray("days");
+            foreach (var s in v.States) w.WriteNumberValue((int)s);
+            w.WriteEndArray();
+            w.WriteStartArray("wave");
+            foreach (double l in v.Levels) w.WriteNumberValue(Math.Round(l, 3));
+            w.WriteEndArray();
+            w.WriteNumber("run", v.Run);
+            w.WriteNumber("week", v.Week);
+            w.WriteBoolean("due", v.Due);
+            w.WriteBoolean("must", v.Must);
+            w.WriteNumber("today", v.Today);
+            w.WriteEndObject();
+        }
+        w.WriteEndArray();
     }
 
     static void WriteProgress(Utf8JsonWriter w, Progress p)

@@ -59,13 +59,22 @@ Lo primero que ves al abrir la ventana, al estilo de una red social pero solo pa
 ## Proyectos
 No tienen página propia: el proyecto es un dato de cada sesión.
 - **En la píldora:** pulsa **Proyecto** en el panel. **+ Nuevo** crea uno y lo pone en la sesión en curso. Muestra los 8 más recientes.
-- **En la ventana:** pulsa el nombre del proyecto junto al botón de la sesión, o en cualquier sesión de Análisis > **Sesiones** para corregir una pasada. El menú busca, crea, renombra y quita. Renombrar también cambia las sesiones pasadas. Quitar solo lo saca de la lista: sus horas se conservan y puedes recuperarlo escribiendo su nombre.
+- **En la ventana:** pulsa el nombre del proyecto junto al botón de la sesión, o en cualquier sesión de Análisis > **Sesiones** para corregir una pasada. El menú busca, crea, renombra y quita. Renombrar también cambia las sesiones pasadas y los hábitos. Quitar solo lo saca de la lista: sus horas se conservan y puedes recuperarlo escribiendo su nombre.
 
 ## Tareas
 - Lo que no completes sigue pendiente en la siguiente sesión. Cada tarea puede tener un proyecto, y los filtros de arriba muestran solo los de uno.
 - Una tarea anotada en la píldora va al proyecto del filtro o, si ves todas, al de la sesión.
 - **En la píldora:** con una sesión en marcha, abre la flecha y anótala en **Sesión** o en **Tareas**. Enter guarda y deja escribir otra; Esc termina. Solo mientras escribes la píldora toma el teclado; después lo devuelve a tu app. Muestra hasta 5, y aparte las hechas en la sesión.
 - **En la ventana:** en **Tareas** están todas, más las completadas de los últimos 7 días. Solo se borran las pendientes, porque las completadas cuentan para retos y logros.
+
+## Hábitos
+Para lo que quieres repetir: leer, entrenar, estudiar. Cada hábito es una ola que sube cuando cumples y baja cuando fallas, y termina en el botón de hoy.
+- **Crear:** pulsa **Nuevo hábito** y elige cuántas **veces por semana**, de lunes a domingo, o en qué **días fijos**. Los días que no tocan no cuentan como fallo.
+- **Automáticos:** con **Cumplirlo solo** eliges un proyecto y unos minutos, y se marca al llegar a ellos en las sesiones de ese día. Mientras, el botón muestra lo que falta. También puedes marcarlo a mano.
+- **Corregir:** hoy y los seis días anteriores; pulsa el día en la ola. Lo cumplido con tus sesiones no se desmarca.
+- **Seguidos:** días, veces o semanas. Hoy y la semana en curso no los cortan hasta que terminan. Es aparte de la racha de tus sesiones, y no da XP.
+- **Archivar:** pulsa el nombre del hábito. Conserva su historial y se puede recuperar; desde **Archivados** se borra del todo.
+- En el Feed, el panel **HÁBITOS DE HOY** sirve para marcarlos sin cambiar de sección. Nunca salen en tu perfil, tus cards ni tus publicaciones.
 
 ## Ganancias
 Para anotar lo que ganas o pierdes cada día, venga de donde venga: trabajo, inversiones, cripto, apuestas o lo que quieras.
@@ -130,7 +139,7 @@ Agrupan el tiempo del reporte por app o título y no dependen de los proyectos d
 
 ## Cuenta y sincronización
 La primera vez, Rastro te pide entrar con GitHub en tu navegador y elegir tu meta semanal. Sin cuenta no se puede usar la ventana ni iniciar sesiones; el registro de apps funciona igual y se queda en tu PC. Si la sesión caduca no pierdes el acceso: vuelve a entrar desde tu perfil, en **···** > **Cuenta y sincronización**. Rastro nunca ve tu contraseña, y de GitHub solo recibe tu perfil y tu correo. Tus datos se copian en la nube (Supabase) y aparecen en tus otros PC.
-- **Se sube:** sesiones terminadas, tareas, proyectos, metas, perfil, publicaciones, comentarios y sus fotos, y tus ganancias con sus notas.
+- **Se sube:** sesiones terminadas, tareas, proyectos, metas, perfil, publicaciones, comentarios y sus fotos, tus ganancias con sus notas, y tus hábitos con los días marcados.
 - **Se queda en tu PC:** títulos de ventana, tiempo por app, tipos de app, tokens y límites de Claude Code y Codex, los commits y sus carpetas, y `config.json`.
 - **Cuándo:** al terminar una sesión, cada 15 min, y al abrir la ventana y cada 5 min mientras siga abierta. Una vez dentro, sin internet todo funciona igual y se sube después.
 - **Si cambias lo mismo en dos PC** antes de sincronizar, queda lo del último que sincronice.
@@ -161,6 +170,8 @@ Necesitas Windows, [Git](https://git-scm.com) y el [SDK de .NET 10](https://dotn
     dotnet run --project tests
     dotnet run --project src -- --data "$env:TEMP\rastro-dev" --open
 
+Para ir más rápido, `dotnet run --project tests -- 1/4` pasa una de cada cuatro pruebas; las cuatro partes pueden ir a la vez.
+
 Con `--data` trabajas en una carpeta de datos aparte: no toca tus datos reales y puede estar abierta a la vez que tu Rastro instalado. Para ver un cambio, sal de esa copia desde su ícono junto al reloj y vuelve a ejecutar el último comando.
 
 La ventana usa WebView2, que ya viene en Windows 11; si falta, la página se abre en el navegador.
@@ -178,6 +189,7 @@ C# sin WinForms ni WPF: API de Windows directa, SQLite del propio sistema y una 
 | `src/Recap.cs` | Cuándo avisar de que tu día está listo |
 | `src/Phone.cs` | Los avisos del pomodoro en el teléfono, con ntfy |
 | `src/Money.cs` | Leer y escribir los montos de Ganancias |
+| `src/Habits.cs` | Reglas de los hábitos: qué días tocan, cuáles se cumplieron, los seguidos y la ola |
 | `src/Store.cs` | Base de datos, y las columnas nuevas al actualizar |
 | `src/Update.cs` | Buscar, comprobar y descargar versiones nuevas |
 | `src/Cloud.cs` | Cuenta y conexión con Supabase |

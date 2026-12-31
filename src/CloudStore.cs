@@ -20,6 +20,8 @@ public sealed unsafe partial class Store
         ("post", ["id", "session_id", "at_utc", "text", "image", "liked", "hidden", "deleted"]),
         ("comment", ["id", "post_id", "at_utc", "text", "deleted"]),
         ("money", ["id", "day", "cents", "source", "note", "created_utc", "deleted"]),
+        ("habit", ["id", "name", "times", "days", "project", "minutes", "created_utc", "archived", "deleted"]),
+        ("habit_day", ["id", "habit_id", "day", "deleted"]),
         ("album", ["id", "images", "deleted"]), // las publicaciones con varias fotos. Aparte de post: las versiones que no la conocen no pueden estropearla
     ];
 
@@ -27,6 +29,8 @@ public sealed unsafe partial class Store
 
     static string[] Fields(string kind) => CloudTables.First(t => t.Kind == kind).Fields;
     static string Hash(string body) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(body)));
+    /// <summary>El mismo en todos los PC: si dos marcan el mismo día, escriben la misma fila.</summary>
+    static string HabitDayUid(string habit, long day) => new Guid(SHA256.HashData(Encoding.UTF8.GetBytes($"{habit}|{day}")).AsSpan(0, 16)).ToString();
     public static bool IsPhoto(string name) => name.Length == 32 && name.All(char.IsAsciiHexDigitLower);
     public const int MaxPhotos = 10;
     public static bool ArePhotos(string names) => names.Split(',') is { Length: <= MaxPhotos } all && all.All(IsPhoto) && all.Distinct().Count() == all.Length;
@@ -70,6 +74,8 @@ public sealed unsafe partial class Store
         "post" => Body(kind, uid, null, 0, "", "", false, false, true),
         "album" => Body(kind, uid, "", true),
         "money" => Body(kind, uid, 0, 0, "", "", 0, true),
+        "habit" => Body(kind, uid, "", 0, 0, "", 0, 0, false, true),
+        "habit_day" => Body(kind, uid, null, 0, true),
         _ => Body(kind, uid, null, 0, "", true),
     };
 
@@ -124,6 +130,17 @@ public sealed unsafe partial class Store
         Query("SELECT id,day,cents,source,note,created_utc FROM money", s => money.Add((Int(s, 0), Int(s, 1), Int(s, 2), Text(s, 3), Text(s, 4), Int(s, 5))));
         foreach (var m in money)
             if (Uid("money", m.id) is { } uid) all["money"][uid] = Body("money", uid, m.day, m.cents, m.source, m.note, m.created, false);
+        var habits = new Dictionary<long, string>();
+        foreach (var h in HabitRows())
+            if (Uid("habit", h.Id) is { } uid)
+            {
+                habits[h.Id] = uid;
+                all["habit"][uid] = Body("habit", uid, h.Name, h.Times, h.Days, h.Project, h.Minutes, h.Created, h.Archived, false);
+            }
+        var marks = new List<(long id, long habit, long day)>();
+        Query("SELECT id,habit_id,day FROM habit_day", s => marks.Add((Int(s, 0), Int(s, 1), Int(s, 2))));
+        foreach (var m in marks)
+            if (habits.TryGetValue(m.habit, out var habit) && Uid("habit_day", m.id, HabitDayUid(habit, m.day)) is { } uid) all["habit_day"][uid] = Body("habit_day", uid, habit, m.day, false);
         return all;
     }
 
@@ -261,6 +278,18 @@ public sealed unsafe partial class Store
                 if (deleted) { DeleteMoney(id); return false; }
                 if (id == 0) id = AddMoney(new(0, 0, 0, "", ""), 0);
                 Run("UPDATE money SET day=?,cents=?,source=?,note=?,created_utc=? WHERE id=?", Num("day"), Num("cents"), Str("source"), Str("note"), Num("created_utc"), id);
+                break;
+            case "habit":
+                if (deleted) { DeleteHabit(id); return false; }
+                if (id == 0) id = AddHabit(new(0, "", 0, 0), 0);
+                Run("UPDATE habit SET name=?,times=?,days=?,project=?,minutes=?,created_utc=?,archived=? WHERE id=?", Str("name"), Num("times"), Num("days"), Str("project"), Num("minutes"), Num("created_utc"), row.GetProperty("archived").GetBoolean() ? 1 : 0, id);
+                break;
+            case "habit_day":
+                if (deleted) { Run("DELETE FROM habit_day WHERE id=?", id); return false; }
+                long marked = Linked("habit", row.GetProperty("habit_id").GetString()), on = Num("day");
+                if (marked == 0 || uid != HabitDayUid(row.GetProperty("habit_id").GetString()!, on)) return false; // su hábito se borró
+                MarkHabit(marked, (int)on, true); // pudo marcarse también aquí
+                Query("SELECT id FROM habit_day WHERE habit_id=? AND day=?", s => id = Int(s, 0), marked, on);
                 break;
         }
         Link(kind, uid, kind is "project" or "setting" ? 0 : id, "");

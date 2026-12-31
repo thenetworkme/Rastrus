@@ -48,6 +48,8 @@ public sealed unsafe partial class Store : ISink, ISessionSink, IDisposable
         Run("CREATE TABLE IF NOT EXISTS cloud(kind TEXT NOT NULL, uid TEXT NOT NULL, id INTEGER NOT NULL, hash TEXT NOT NULL, PRIMARY KEY(kind,uid)) WITHOUT ROWID"); // ver CloudStore.cs
         Run("CREATE TABLE IF NOT EXISTS work_commit(hash TEXT PRIMARY KEY, repo TEXT NOT NULL, at_utc INTEGER NOT NULL, subject TEXT NOT NULL, added INTEGER NOT NULL, removed INTEGER NOT NULL) WITHOUT ROWID"); // no se sincroniza
         Run("CREATE TABLE IF NOT EXISTS money(id INTEGER PRIMARY KEY, day INTEGER NOT NULL, cents INTEGER NOT NULL, source TEXT NOT NULL, note TEXT NOT NULL DEFAULT '', created_utc INTEGER NOT NULL)");
+        Run("CREATE TABLE IF NOT EXISTS habit(id INTEGER PRIMARY KEY, name TEXT NOT NULL, times INTEGER NOT NULL, days INTEGER NOT NULL, project TEXT NOT NULL, minutes INTEGER NOT NULL, created_utc INTEGER NOT NULL, archived INTEGER NOT NULL DEFAULT 0)");
+        Run("CREATE TABLE IF NOT EXISTS habit_day(id INTEGER PRIMARY KEY, habit_id INTEGER NOT NULL, day INTEGER NOT NULL, UNIQUE(habit_id, day))");
         Column("app", "path", "TEXT NOT NULL DEFAULT ''");
         Column("app", "kind", "INTEGER NOT NULL DEFAULT -1"); // -1: sin elegir
         Column("token", "tool", "INTEGER NOT NULL DEFAULT 0"); // los de antes son de Claude Code
@@ -232,7 +234,7 @@ public sealed unsafe partial class Store : ISink, ISessionSink, IDisposable
         return (name, true);
     }
 
-    /// <summary>También cambia sus sesiones y tareas. Devuelve el nombre anterior, o null si el nuevo ya lo usa otro o no existe el proyecto.</summary>
+    /// <summary>También cambia sus sesiones, tareas y hábitos. Devuelve el nombre anterior, o null si el nuevo ya lo usa otro o no existe el proyecto.</summary>
     public string? RenameProject(long id, string name)
     {
         string? old = Projects().Where(p => p.id == id).Select(p => p.name).FirstOrDefault();
@@ -243,6 +245,7 @@ public sealed unsafe partial class Store : ISink, ISessionSink, IDisposable
             Run("UPDATE project SET name=? WHERE id=?", name, id);
             Run("UPDATE session SET project=? WHERE project=?", name, old);
             Run("UPDATE task SET project=? WHERE project=?", name, old);
+            Run("UPDATE habit SET project=? WHERE project=?", name, old);
             Run("COMMIT");
         }
         catch { Run("ROLLBACK"); throw; }
@@ -430,6 +433,47 @@ public sealed unsafe partial class Store : ISink, ISessionSink, IDisposable
     {
         var r = new List<string>();
         Query("SELECT source FROM money GROUP BY source ORDER BY MAX(created_utc) DESC,MAX(id) DESC", s => r.Add(Text(s, 0)));
+        return r;
+    }
+
+    // --- Hábitos ---
+
+    /// <summary>En el orden en que se crearon.</summary>
+    public List<Habit> HabitRows()
+    {
+        var r = new List<Habit>();
+        Query("SELECT id,name,times,days,project,minutes,created_utc,archived FROM habit ORDER BY created_utc,id",
+            s => r.Add(new(Int(s, 0), Text(s, 1), (int)Int(s, 2), (int)Int(s, 3), Text(s, 4), (int)Int(s, 5), Int(s, 6), Int(s, 7) != 0)));
+        return r;
+    }
+
+    public long AddHabit(Habit h, long now)
+    {
+        Run("INSERT INTO habit(name,times,days,project,minutes,created_utc) VALUES(?,?,?,?,?,?)", h.Name, h.Times, h.Days, h.Project, h.Minutes, now);
+        return Native.sqlite3_last_insert_rowid(db);
+    }
+
+    public void SetHabit(long id, Habit h) => Run("UPDATE habit SET name=?,times=?,days=?,project=?,minutes=? WHERE id=?", h.Name, h.Times, h.Days, h.Project, h.Minutes, id);
+    public void SetHabitArchived(long id, bool on) => Run("UPDATE habit SET archived=? WHERE id=?", on ? 1 : 0, id);
+
+    /// <summary>Con todas sus marcas.</summary>
+    public void DeleteHabit(long id)
+    {
+        Run("DELETE FROM habit_day WHERE habit_id=?", id);
+        Run("DELETE FROM habit WHERE id=?", id);
+    }
+
+    public void MarkHabit(long id, int day, bool on)
+    {
+        if (on) Run("INSERT OR IGNORE INTO habit_day(habit_id,day) SELECT id,? FROM habit WHERE id=?", day, id);
+        else Run("DELETE FROM habit_day WHERE habit_id=? AND day=?", id, day);
+    }
+
+    /// <summary>Los días marcados a mano de cada hábito.</summary>
+    public Dictionary<long, HashSet<int>> HabitMarks()
+    {
+        var r = new Dictionary<long, HashSet<int>>();
+        Query("SELECT habit_id,day FROM habit_day", s => { if (!r.TryGetValue(Int(s, 0), out var d)) r[Int(s, 0)] = d = []; d.Add((int)Int(s, 1)); });
         return r;
     }
 

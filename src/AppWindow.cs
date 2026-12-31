@@ -267,6 +267,21 @@ static class AppWindow
             case "moneydel" when long.TryParse(body, out long noted):
                 lock (gate) store.DeleteMoney(noted);
                 return 200;
+            case "habitadd" when Habits.Read(body) is { } fresh:
+                lock (gate) store.AddHabit(fresh, Program.Now);
+                return 200;
+            case "habitedit" when body.Split('\n', 2) is [var of, var rest] && long.TryParse(of, out long edited) && Habits.Read(rest) is { } changed:
+                lock (gate) store.SetHabit(edited, changed);
+                return 200;
+            case "habitmark" when Habits.ReadMark(body, DateTime.Now) is { } mark:
+                lock (gate) store.MarkHabit(mark.id, mark.day, mark.on);
+                return 200;
+            case "habitarchive" when body.Split('|') is [var of, "0" or "1"] && long.TryParse(of, out long kept):
+                lock (gate) store.SetHabitArchived(kept, body.EndsWith('1'));
+                return 200;
+            case "habitdel" when long.TryParse(body, out long gone): // solo los archivados
+                lock (gate) if (store.HabitRows().Exists(h => h.Id == gone && h.Archived)) store.DeleteHabit(gone);
+                return 200;
             case "moneyhide" when body is "0" or "1":
                 lock (gate) store.Set(path, body);
                 return 200;

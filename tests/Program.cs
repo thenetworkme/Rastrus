@@ -2,12 +2,14 @@ using System.Text.Json;
 using Rastro;
 
 Console.OutputEncoding = System.Text.Encoding.UTF8;
-int failed = 0, total = 0;
+int failed = 0, total = 0, seen = 0;
+int[] share = args is [var some] ? [.. some.Split('/').Select(int.Parse)] : [1, 1]; // 1/4: solo una de cada cuatro, para pasarlas a la vez
 AppId A = new("a", "App A"), B = new("b", "App B");
 const long T = 1_800_000_000_000, S = 1000, M = 60_000;
 
 void Test(string name, Action body)
 {
+    if (seen++ % share[1] != share[0] - 1) return;
     total++;
     try { body(); Console.WriteLine($"ok    {name}"); }
     catch (Exception e) { failed++; Console.WriteLine($"FALLA {name}: {e.Message}"); }
@@ -574,7 +576,8 @@ string View(Store s) => string.Join(";", s.Sessions(0).Select(x => $"{x.Project}
     + "|" + string.Join(";", s.Tasks(0, 0).Select(t => $"{t.Text}:{t.Project}:{t.Done}").Order())
     + "|" + string.Join(";", s.Projects().Select(p => $"{p.name}:{s.Goals()[p.id]}").Order())
     + "|" + string.Join(";", s.Posts().Where(p => p.Parent == 0).Select(p => $"{p.Text}:{(p.Session == 0 ? "" : s.Sessions(0).Single(x => x.Id == p.Session).Project)}:{string.Join("+", p.Photos)}:{p.Liked}({string.Join(",", s.Posts().Where(c => c.Parent == p.Id).Select(c => c.Text))})").Order())
-    + "|" + s.Get("bio") + s.Get("goal") + string.Join(";", s.MoneyRows().Select(m => $"{m.Day}:{m.Cents}:{m.Source}:{m.Note}").Order());
+    + "|" + s.Get("bio") + s.Get("goal") + string.Join(";", s.MoneyRows().Select(m => $"{m.Day}:{m.Cents}:{m.Source}:{m.Note}").Order())
+    + string.Join(";", s.HabitRows().Select(h => $"{h with { Id = 0 }}:{string.Join(",", (s.HabitMarks().GetValueOrDefault(h.Id) ?? []).Order())}").Order());
 
 Test("ganancias: montos, orígenes y lo que se rechaza", () =>
 {
@@ -591,6 +594,54 @@ Test("nube: las ganancias van y vuelven, y borrarlas no deja rastro", () =>
     var f = new FakeCloud(); var (c1, a, _) = Pc(f, "m1"); var (c2, b, _) = Pc(f, "m2"); a.AddMoney(new(0, 20261221, 12850, "Cripto", "nota ñ"), T); b.AddMoney(new(0, 20261220, -3500, "Polymarket", ""), T + 1);
     Enter(c1, c2); c1.Sync(); Eq(View(a), View(b)); Eq(2, a.MoneyRows().Count); int before = f.Log.Count(l => l.StartsWith("POST rest")); c1.Sync(); c2.Sync(); Eq(before, f.Log.Count(l => l.StartsWith("POST rest")));
     b.DeleteMoney(b.MoneyRows().Single(m => m.Source == "Cripto").Id); c2.Sync(); c1.Sync(); Eq(View(a), View(b)); Eq(-3500L, a.MoneyRows().Single().Cents); Eq(false, Sent(f).Contains("nota")); a.Dispose(); b.Dispose();
+});
+
+var thursday = new DateTime(2026, 12, 31, 12, 0, 0); // la semana empieza el lunes 28
+long Utc(DateTime d) => new DateTimeOffset(d).ToUnixTimeMilliseconds();
+Habits Hab(int times, int days, string marks, DateTime? made = null, int minutes = 0, List<SessionRow>? ses = null, DateTime? now = null) => Habits.Build(new(1, "h", times, days, minutes > 0 ? "P" : "", minutes, Utc(made ?? new(2026, 12, 1, 9, 0, 0))),
+    marks.Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(int.Parse).Select(d => d > 100 ? 20261100 + d - 100 : 20261200 + d).ToHashSet(), Habits.Time(ses ?? []), now ?? thursday);
+Test("hábitos: seguidos en días fijos, sin que hoy ni los descansos los corten", () =>
+{
+    Eq(3, Hab(0, 127, "28 29 30").Run); Eq(4, Hab(0, 127, "28 29 30 31").Run); Eq(2, Hab(0, 127, "27 29 30").Run); Eq(0, Hab(0, 127, "28 29").Run);
+    var g = Hab(0, 1 | 4 | 16, "21 23 25 28 30"); Eq(5, g.Run); Eq(false, g.Due); Eq(false, g.Must); Eq(5, Hab(0, 1 | 4 | 16, "21 23 25 27 28 30").Run); // lunes, miércoles y viernes; uno de más no suma
+    Eq(HabitState.Missed, Hab(0, 127, "30").States[^3]); Eq(HabitState.Rest, Hab(0, 127, "30").States[^1]); Eq(HabitState.Rest, g.States[^3]); Eq(true, Hab(0, 127, "").Must); Eq(false, Hab(0, 127, "31").Must); Eq(true, Hab(0, 127, "31").Due);
+    var fresh = Hab(0, 127, "", thursday); Eq(0, fresh.States.Count(s => s == HabitState.Missed)); Eq(1, Hab(0, 127, "29", thursday).States.Count(s => s == HabitState.Missed)); Eq(32, fresh.Levels.Length);
+    var w = Hab(0, 127, "28 30").Levels; Eq(true, w[^4] > w[^5] && w[^3] < w[^4] && w[^2] > w[^3] && w[^1] == w[^2]);
+});
+Test("hábitos: veces por semana, de lunes a domingo", () =>
+{
+    Eq(2, Hab(3, 0, "14 16 18 21 23 27 29").Run); Eq(3, Hab(3, 0, "14 16 18 21 23 27 28 29 30").Run); Eq(0, Hab(3, 0, "14 16 18 21 23").Run); Eq(1, Hab(3, 0, "29").Week);
+    Eq(true, Hab(3, 0, "29").Due); Eq(false, Hab(3, 0, "28 29 30").Due); Eq(false, Hab(3, 0, "29").Must); Eq(true, Hab(4, 0, "").Must); Eq(true, Hab(1, 0, "", now: new(2027, 1, 3, 9, 0, 0)).Must); Eq(false, Hab(1, 0, "", new(2027, 1, 3), now: new(2027, 1, 3, 9, 0, 0)).Must); // creado hoy, domingo
+    Eq(0, Hab(3, 0, "").States.Count(s => s == HabitState.Missed)); var w = Hab(3, 0, "14 16 18 21").Levels; Eq(true, w[^5] < w[^6]); Eq(true, w[^12] == w[^13]); // baja el domingo 27, no el 20
+    var made = Hab(3, 0, "", new(2026, 12, 24)).Levels; Eq(made[0], made[^1]); // la semana en que se creó no cuenta
+    Eq(1, Hab(1, 0, "28", now: new(2027, 1, 1, 9, 0, 0)).Run); Eq(1, Hab(1, 0, "28", now: new(2027, 1, 4, 9, 0, 0)).Run); // cambia el año y la semana
+});
+Test("hábitos: se cumplen con las sesiones del proyecto, también al pasar la medianoche", () =>
+{
+    SessionRow P(DateTime a, int min, string project = "P") => new(1, project, Utc(a), SessionState.Ended, [(Utc(a), Utc(a) + min * M)]);
+    var v = Hab(0, 127, "28", minutes: 30, ses: [P(new(2026, 12, 29, 23, 40, 0), 60), P(new(2026, 12, 29, 9, 0, 0), 10), P(new(2026, 12, 31, 8, 0, 0), 18), P(new(2026, 12, 31, 9, 0, 0), 50, "Otro")]);
+    Eq("Done,Auto,Auto,Rest", string.Join(",", v.States[^4..])); Eq(18, v.Today); Eq(3, v.Run); Eq(true, v.Must);
+    Eq(HabitState.Rest, Hab(0, 127, "", thursday, 30, [P(new(2026, 12, 30, 9, 0, 0), 60)]).States[^2]); // antes de crearlo
+});
+Test("hábitos: lo que se rechaza, guardar, archivar y renombrar el proyecto", () =>
+{
+    foreach (string bad in new[] { "", "Leer", "\nt3\n\n0", "Leer\nt0\n\n0", "Leer\nt8\n\n0", "Leer\nd0\n\n0", "Leer\nd128\n\n0", "Leer\nx3\n\n0", "Leer\nt-3\n\n0", "Leer\nt3\n\n30", "Leer\nt3\nP\n0", "Leer\nt3\nP\n601", "Leer\nt3\nP\n30\n", new string('a', 400) }) Eq(null, Habits.Read(bad));
+    Eq(new Habit(0, "Leer más", 3, 0), Habits.Read("  Leer   más \nt3\n\n0")); Eq(new Habit(0, "Leer", 0, 127, "P", 30), Habits.Read("Leer\nt7\nP\n30")); Eq(21, Habits.Read("Gimnasio\nd21\n\n0")!.Days);
+    foreach (string bad in new[] { "", "1|20261231", "1|20261231|2", "x|20261231|1", "1|20270101|1", "1|20261224|1", "1|20261340|1" }) Eq(null, Habits.ReadMark(bad, thursday)); Eq((1L, 20261225, true), Habits.ReadMark("1|20261225|1", thursday)); Eq((1L, 20261231, false), Habits.ReadMark("1|20261231|0", thursday));
+    using var s = new Store(Path.Combine(dir, "habitos.db")); s.AddProject("P", T); long a = s.AddHabit(Habits.Read("Leer\nt3\nP\n30")!, T), b = s.AddHabit(Habits.Read("Correr\nt1\n\n0")!, T + 1);
+    s.MarkHabit(a, 20261230, true); s.MarkHabit(a, 20261230, true); s.MarkHabit(b, 20261231, true); s.MarkHabit(99, 20261231, true); Eq(1, s.HabitMarks()[a].Count); Eq(2, s.HabitMarks().Count); s.MarkHabit(a, 20261230, false); Eq(false, s.HabitMarks().ContainsKey(a));
+    s.RenameProject(1, "Q"); Eq("Q", s.HabitRows()[0].Project); s.SetHabit(a, Habits.Read("Leer algo\nd1\n\n0")!); Eq(new Habit(a, "Leer algo", 0, 1, "", 0, T), s.HabitRows()[0]); s.SetHabitArchived(a, true); Eq(true, s.HabitRows()[0].Archived);
+    using (var doc = JsonDocument.Parse(Summary.Build(s, thursday))) { var h = doc.RootElement.GetProperty("habits")[1]; Eq("Correr", h.GetProperty("name").GetString()); Eq(32, h.GetProperty("days").GetArrayLength()); Eq(1, h.GetProperty("days")[31].GetInt32()); Eq(1, h.GetProperty("run").GetInt32()); }
+    s.DeleteHabit(b); Eq(0, s.HabitMarks().Count); Eq(1, s.HabitRows().Count);
+});
+Test("nube: los hábitos van y vuelven, y marcar lo mismo en dos PC no duplica", () =>
+{
+    var f = new FakeCloud(); var (c1, a, _) = Pc(f, "h1"); var (c2, b, _) = Pc(f, "h2"); long h = a.AddHabit(new(0, "Médico ñ", 3, 0, "P", 30), T); a.MarkHabit(h, 20261228, true); b.AddHabit(new(0, "Correr", 0, 21), T + 1);
+    Enter(c1, c2); c1.Sync(); Eq(View(a), View(b)); Eq(2, a.HabitRows().Count); int Posted() => f.Log.Count(l => l.StartsWith("POST rest")); int n = Posted(); c1.Sync(); c2.Sync(); Eq(n, Posted());
+    long k = b.HabitRows().Single(x => x.Project == "P").Id; a.MarkHabit(h, 20261230, true); b.MarkHabit(k, 20261230, true); b.MarkHabit(k, 20261231, true); c1.Sync(); c2.Sync(); c1.Sync(); Eq(View(a), View(b)); Eq(3, f.Tables["habit_day"].Count); Eq(3, a.HabitMarks()[h].Count);
+    a.MarkHabit(h, 20261230, false); c1.Sync(); c2.Sync(); Eq(2, b.HabitMarks()[k].Count); b.MarkHabit(k, 20261230, true); c2.Sync(); c1.Sync(); Eq(View(a), View(b)); Eq(3, a.HabitMarks()[h].Count); Eq(3, f.Tables["habit_day"].Count); // quitar y volver a marcar
+    b.SetHabitArchived(k, true); c2.Sync(); c1.Sync(); Eq(true, a.HabitRows().Single(x => x.Id == h).Archived); a.DeleteHabit(h); c1.Sync(); c2.Sync(); Eq(View(a), View(b)); Eq(0, b.HabitMarks().Count); Eq(1, b.HabitRows().Count); Eq(false, Sent(f).Contains("dico")); n = Posted(); c1.Sync(); c2.Sync(); c1.Sync(); Eq(n, Posted());
+    a.Dispose(); b.Dispose();
 });
 Test("feed: varias fotos en una publicación", () =>
 {

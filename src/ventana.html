@@ -225,6 +225,20 @@ textarea { font: inherit; letter-spacing: inherit; color: inherit; width: 100%; 
 .jot .memo { width: 100%; height: 38px; margin: 10px 0; padding: 0 2px; border: 0; border-bottom: 1px solid var(--line); background: none; color: var(--ink); outline: none; } .jot .memo:focus { border-color: var(--ink3); } .jot .memo::placeholder { color: var(--ink3); } .jot .save { width: 100%; height: 42px; border-radius: 14px; background: var(--ink); color: var(--page); font-weight: 500; } .jot .save:disabled { opacity: .35; }
 .gain { color: var(--gain); } .loss { color: var(--loss); }
 @media (max-width: 760px) { #money .total { font-size: 52px; } }
+/* Hábitos */
+#habits .top { margin-bottom: 14px; } #habits .status { margin: 0 0 26px; } #habits, #habitpanel { --under: var(--page); } #habitpanel { --under: var(--card); }
+.dates { position: relative; height: 20px; margin-right: 52px; color: var(--ink2); font-size: 13px; } .dates span { position: absolute; white-space: nowrap; } .dates .mid { transform: translateX(-50%); } .dates .now { right: -41px; color: var(--ink); }
+.habit { position: relative; padding: 14px 0 6px; } .habit .head { display: flex; align-items: baseline; gap: 10px; } .habit small { color: var(--ink2); font-size: 13.5px; } .habit .head small { flex: 1; min-width: 0; } .habit .head > span { color: var(--ink2); font-size: 14px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.habit .call { display: flex; align-items: center; gap: 5px; padding: 0; text-align: left; overflow-wrap: anywhere; } .habit .call .ico { width: 17px; height: 17px; flex: none; color: var(--ink3); } .habit .call:hover .ico { color: var(--ink); }
+.swell { position: relative; height: 52px; margin-right: 52px; } .swell svg { width: 100%; height: 100%; overflow: visible; } .swell .day { position: absolute; top: 0; height: 100%; padding: 0; border-radius: 8px; } .swell .day:hover { background: color-mix(in srgb, var(--ink) 7%, transparent); }
+.knot { position: absolute; right: 0; bottom: 10px; width: 44px; height: 44px; padding: 0; border-radius: 50%; display: grid; place-items: center; border: 2px solid var(--c); color: transparent; transition: transform .15s; } .knot:hover { background: color-mix(in srgb, var(--c) 16%, transparent); } .knot:active { transform: scale(.9); } .knot .ico { width: 20px; height: 20px; stroke-width: 2.6; }
+.knot.rest { border: 2px dashed var(--ink3); } .knot.did { background: var(--c); color: #161717; } .knot.part { border: 0; background: conic-gradient(var(--c) var(--p), var(--d0) 0); } .knot.part .ico { display: none; } .knot.part::after { content: attr(data-left); position: absolute; inset: 3px; border-radius: 50%; background: var(--under); color: var(--ink); display: grid; place-items: center; font-size: 12.5px; }
+#habitpanel .cap2 { width: 100%; padding: 0; display: flex; justify-content: space-between; } #habitpanel .cap2:hover { color: var(--ink); } #habitpanel .habit { padding: 5px 0; } #habitpanel .habit small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } #habitpanel .swell { height: 28px; margin-right: 34px; } #habitpanel .knot { width: 26px; height: 26px; bottom: 6px; } #habitpanel .knot .ico { width: 13px; height: 13px; }
+.newhabit { padding: 22px 24px; display: grid; gap: 16px; margin-bottom: 24px; } .newhabit input:not([type=checkbox]), .newhabit select { height: 46px; border: 1px solid var(--line); border-radius: 14px; background: var(--page); color: inherit; padding: 0 16px; min-width: 0; font: inherit; } .newhabit > input { width: 100%; } .newhabit [type=number] { width: 92px; } .newhabit select { max-width: 240px; } .newhabit .hint, .newhabit .tools { margin: 0; } .newhabit .quiet { margin-left: auto; height: 36px; padding: 0 14px; color: var(--ink2); } .newhabit .quiet:hover { color: var(--ink); } .newhabit .tools .go { margin-left: 0; }
+.opts { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; } .opts .group { background: var(--page); } .nums { display: flex; gap: 4px; } .nums button { width: 36px; height: 36px; padding: 0; border-radius: 50%; color: var(--ink2); background: var(--page); } .nums button:hover { color: var(--ink); } .nums [aria-pressed=true], .nums [aria-pressed=true]:hover { background: var(--ink); color: var(--page); }
+.switch { display: flex; align-items: center; gap: 12px; cursor: pointer; } .switch input { appearance: none; margin: 0; width: 42px; height: 25px; border-radius: 99px; background: var(--ink3); position: relative; flex: none; cursor: pointer; } .switch input::after { content: ""; position: absolute; width: 19px; height: 19px; border-radius: 50%; background: #fff; left: 3px; top: 3px; transition: left .15s; } .switch input:checked { background: var(--live); } .switch input:checked::after { left: 20px; }
+#habits .none { color: var(--ink2); max-width: 52ch; } #habits .sure { color: var(--loss); } #habitold .set { margin: 0 0 0 6px; }
+@media (max-width: 620px) { .habit .head { flex-wrap: wrap; gap: 0 10px; } .habit .head small { flex-basis: 100%; order: 3; } .habit .head > span { margin-left: auto; } }
 </style>
 </head>
 <body hidden>
@@ -233,6 +247,7 @@ textarea { font: inherit; letter-spacing: inherit; color: inherit; width: 100%; 
   <button data-view="feed"><svg viewBox="0 0 24 24"><path d="M10.700 3.500a2 2 0 0 1 2.600 0l6.500 5.500A3.400 3.400 0 0 1 21 11.600V18a3 3 0 0 1-3 3h-3v-5a1.500 1.500 0 0 0-1.500-1.500h-3A1.500 1.500 0 0 0 9 16v5H6a3 3 0 0 1-3-3v-6.400A3.400 3.400 0 0 1 4.200 9z"/></svg>Feed</button>
   <button data-view="analysis"><svg viewBox="0 0 24 24"><rect x="3" y="12" width="4.600" height="9" rx="1.600"/><rect x="9.700" y="3" width="4.600" height="18" rx="1.600"/><rect x="16.400" y="8" width="4.600" height="13" rx="1.600"/></svg>Análisis</button>
   <button data-view="tasks"><svg viewBox="0 0 24 24"><path fill-rule="evenodd" d="M12 2.500a9.500 9.500 0 1 0 0 19 9.500 9.500 0 0 0 0-19zm4.900 7.600-5.400 5.800a1.200 1.200 0 0 1-1.700 0l-2.700-2.700a1.200 1.200 0 0 1 1.700-1.700l1.800 1.800 4.500-4.900a1.200 1.200 0 0 1 1.800 1.700z"/></svg>Tareas</button>
+  <button data-view="habits"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="8" height="8" rx="4"/><rect x="13" y="3" width="8" height="8" rx="4"/><rect x="3" y="13" width="8" height="8" rx="4"/><path fill-rule="evenodd" d="M17 13a4 4 0 1 0 0 8 4 4 0 0 0 0-8zm0 1.800a2.200 2.200 0 1 1 0 4.400 2.200 2.200 0 0 1 0-4.400z"/></svg>Hábitos</button>
   <button data-view="money"><svg viewBox="0 0 24 24"><path d="M2.500 13.500c2.600 0 3.300-7.500 6.500-7.500s3.600 7.500 6.300 7.500c2.400 0 2.900-3.500 6.200-3.500V17a3.500 3.500 0 0 1-3.500 3.500H6A3.500 3.500 0 0 1 2.500 17z"/></svg>Ganancias</button>
   <button class="end" data-view="me" aria-label="Perfil"><span class="av" id="railme"></span><span id="raillevel"></span></button>
 </aside>
@@ -254,12 +269,16 @@ textarea { font: inherit; letter-spacing: inherit; color: inherit; width: 100%; 
       <div id="news" hidden></div><div id="recapnews" hidden></div><div id="cardnews" hidden></div><div class="startbox" id="startbox"></div>
       <form class="compose" id="compose"><button type="button" class="av" data-avatar aria-label="Cambiar tu foto" title="Cambiar tu foto"></button><div class="grow"><textarea id="post" rows="1" maxlength="3900" placeholder="¿Qué estás haciendo?" aria-label="Nueva publicación"></textarea><div id="preview"></div><div class="tools"><button type="button" class="round" id="addphoto" aria-label="Añadir foto" title="Añadir foto"></button><button class="go">Publicar</button></div></div></form>
       <div id="posts"></div>
-    </div><aside class="side-col"><div class="panel"><div class="cap2 withbell">HOY<button data-bell aria-haspopup="true"><svg class="ico" viewBox="0 0 24 24"><path d="M6.500 16.500V11a5.500 5.500 0 0 1 11 0v5.500l1.500 1.500H5zM10 20.500h4"/><path class="off" d="M4.500 4.500l15 15"/></svg></button></div><div class="big"><b id="today"></b><span id="streak"></span></div><div class="agains"><button class="again" id="againtoday" data-replay="today" hidden><svg class="ico" viewBox="0 0 24 24"><path d="M8 5.500v13l10.500-6.500z" fill="currentColor"/></svg>Ver hoy</button><button class="again" id="againyesterday" data-replay="yesterday" hidden><svg class="ico" viewBox="0 0 24 24"><path d="M8 5.500v13l10.500-6.500z" fill="currentColor"/></svg>Ver ayer</button></div></div><div class="panel" id="ai" hidden><div class="airow"><div id="aistack"></div><div class="aiend"><span id="ainum"></span><span id="ailabel"></span></div></div><div class="aibox"><svg viewBox="0 0 270 96" preserveAspectRatio="none" aria-hidden="true"><path id="aiwave"/></svg><div id="ailim" aria-hidden="true"></div></div></div><button class="panel" id="moneypanel" hidden><div class="cap2">GANANCIAS DE HOY</div><div class="big"><b id="feedday"></b><span id="feedweek"></span></div><canvas id="feedsea" aria-hidden="true"></canvas></button><div class="panel" id="mine"></div><div class="panel" id="tags" hidden></div><div class="panel" id="byproject"></div></aside></div>
+    </div><aside class="side-col"><div class="panel"><div class="cap2 withbell">HOY<button data-bell aria-haspopup="true"><svg class="ico" viewBox="0 0 24 24"><path d="M6.500 16.500V11a5.500 5.500 0 0 1 11 0v5.500l1.500 1.500H5zM10 20.500h4"/><path class="off" d="M4.500 4.500l15 15"/></svg></button></div><div class="big"><b id="today"></b><span id="streak"></span></div><div class="agains"><button class="again" id="againtoday" data-replay="today" hidden><svg class="ico" viewBox="0 0 24 24"><path d="M8 5.500v13l10.500-6.500z" fill="currentColor"/></svg>Ver hoy</button><button class="again" id="againyesterday" data-replay="yesterday" hidden><svg class="ico" viewBox="0 0 24 24"><path d="M8 5.500v13l10.500-6.500z" fill="currentColor"/></svg>Ver ayer</button></div></div><div class="panel" id="habitpanel" hidden></div><div class="panel" id="ai" hidden><div class="airow"><div id="aistack"></div><div class="aiend"><span id="ainum"></span><span id="ailabel"></span></div></div><div class="aibox"><svg viewBox="0 0 270 96" preserveAspectRatio="none" aria-hidden="true"><path id="aiwave"/></svg><div id="ailim" aria-hidden="true"></div></div></div><button class="panel" id="moneypanel" hidden><div class="cap2">GANANCIAS DE HOY</div><div class="big"><b id="feedday"></b><span id="feedweek"></span></div><canvas id="feedsea" aria-hidden="true"></canvas></button><div class="panel" id="mine"></div><div class="panel" id="tags" hidden></div><div class="panel" id="byproject"></div></aside></div>
   </div>
   <div class="view" id="tasks" hidden>
     <div class="top"><h1>Tareas</h1></div>
     <form class="add" id="add"><input id="task" maxlength="120" autocomplete="off" placeholder="¿Qué vas a hacer?" aria-label="Nueva tarea"><span id="addpick" style="display:contents"></span><button class="go">Añadir</button></form>
     <div class="chips" id="filters"></div><div id="tasklist"></div>
+  </div>
+  <div class="view" id="habits" hidden>
+    <div class="top"><h1>Hábitos</h1><button class="go" id="habitnew">Nuevo hábito</button></div>
+    <p class="status" id="habitsay" role="status"></p><div id="habitform"></div><div id="habitlist"></div><div id="habitold"></div>
   </div>
   <div class="view" id="money" hidden>
     <div class="top"><h1>Ganancias</h1><div class="group"><button class="step" id="moneyback" aria-label="Anterior"><svg class="ico" viewBox="0 0 24 24"><path d="m14 6-6 6 6 6"/></svg></button><output id="moneywhen"></output><button class="step" id="moneynext" aria-label="Siguiente"><svg class="ico" viewBox="0 0 24 24"><path d="m10 6 6 6-6 6"/></svg></button></div><div class="group"><button data-span="month">Mes</button><button data-span="year">Año</button></div></div>
@@ -1372,11 +1391,82 @@ return {
 };
 })();
 
+/* ---------- Hábitos: una ola por hábito, que sube al cumplir y baja al fallar, y termina en el botón de hoy ---------- */
+const tides = (() => {
+const HUES = ["#3fc1dd", "#f2b33d", "#f58bb6", "#a3cc5a", "#8b93ff", "#ff9a62", "#b59bff"], DAY = ["L", "M", "X", "J", "V", "S", "D"], LONG = "lunes martes miércoles jueves viernes sábado domingo".split(" ");
+const LAST = 31, EDIT = 6, done = s => s === 1 || s === 2; // days: 32 estados hasta hoy. 1: hecho, 2: hecho con sus sesiones, 3: fallo
+const at = i => { const d = new Date(today); d.setDate(d.getDate() - LAST + i); return d; }, dk = d => d.getFullYear() * 1e4 + (d.getMonth() + 1) * 100 + d.getDate(), wd = d => (d.getDay() + 6) % 7;
+const cad = h => (h.minutes ? `${h.minutes} min en ${esc(h.project)}, ` : "") + (h.times ? `${plural(h.times, "vez", "veces")} por semana` : h.on === 127 ? "cada día" : LONG.filter((_, i) => h.on >> i & 1).join(", ").replace(/, ([^,]*)$/, " y $1"));
+const run = h => h.times && h.week < h.times ? `${h.week} de ${h.times} esta semana` : h.times ? plural(h.run, "semana seguida", "semanas seguidas") : h.on === 127 ? plural(h.run, "día seguido", "días seguidos") : plural(h.run, "vez seguida", "veces seguidas");
+const word = (h, i) => `${esc(h.name)}, ${i === LAST ? "hoy" : `${LONG[wd(at(i))]} ${at(i).getDate()}`}: ${done(h.days[i]) ? "hecho" : "sin hacer"}${h.days[i] === 2 ? " con tus sesiones" : ""}`;
+const active = () => D.habits.filter(h => !h.archived), tint = h => HUES[D.habits.indexOf(h) % HUES.length];
+// Los días que se pueden corregir ocupan el doble.
+function scale(w, a, big) { const u = i => big && i >= LAST - EDIT ? 2 : 1, x = [0]; for (let i = a; i < LAST; i++) x.push(x.at(-1) + u(i)); const k = w / x.at(-1); return { l: i => x[i - a] * k, w: i => u(i) * k, c: i => i === LAST ? w : (x[i - a] + u(i) / 2) * k }; }
+function swell(h, f, w, g, a, big, id) {
+  const x = scale(w, a, big), y = v => g - 4 - v * (g - 9), p = [[0, y(f[a])]]; for (let i = a; i <= LAST; i++) p.push([x.c(i), y(f[i])]);
+  const d = "M" + p[0].map(v => v.toFixed(1)) + p.slice(1).map(([X, Y], k) => { const [c, e] = p[k], q = ((c + X) / 2).toFixed(1); return `C${q} ${e.toFixed(1)} ${q} ${Y.toFixed(1)} ${X.toFixed(1)} ${Y.toFixed(1)}`; }).join("");
+  return `<defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--c)" stop-opacity=".5"/><stop offset="1" stop-color="var(--c)" stop-opacity="0"/></linearGradient></defs><path d="${d}L${w} ${g}L0 ${g}Z" fill="url(#${id})"/><path d="${d}" fill="none" stroke="var(--c)" stroke-width="${big ? 3 : 2}" stroke-linecap="round"/>`
+    + p.slice(1, -1).map(([X, Y], k) => { const s = h.days[a + k]; return s === 3 ? `<circle cx="${X}" cy="${Y}" r="${big ? 3.5 : 2.5}" fill="var(--under)" stroke="var(--c)" stroke-width="1.5"/>` : big && done(s) && a + k >= LAST - EDIT ? `<circle cx="${X}" cy="${Y}" r="4" fill="var(--c)"/>` : ""; }).join("");
+}
+function knot(h, big) {
+  const s = h.days[LAST], ok = done(s), part = !ok && h.minutes && h.today > 0;
+  return `<button class="knot ${ok ? "did" : part ? "part" : h.due ? "" : "rest"}" ${part ? `style="--p:${Math.min(100, h.today / h.minutes * 100)}%" data-left="${big ? h.minutes - h.today + "m" : ""}"` : ""} data-mark="${h.id}" data-day="${LAST}" aria-pressed="${ok}" aria-label="${word(h, LAST)}" title="${s === 2 ? "Hecho con tus sesiones" : ok ? "Quitar la marca" : part ? `Llevas ${h.today} de ${h.minutes} min. Pulsa si ya lo hiciste` : "Marcar hoy"}">${CHECK}</button>`;
+}
+const before = new Map(); let editing = 0; // before: la ola de la última vez, para moverla hasta la nueva
+function waves(host, big) {
+  host.querySelectorAll(".swell").forEach(e => {
+    const h = D.habits.find(h => h.id === +e.dataset.of), g = e.clientHeight, a = big ? 0 : LAST - 14, id = (big ? "w" : "p") + h.id; if (!e.clientWidth) return;
+    const to = h.wave, was = before.get(id), from = was?.length === to.length ? was : to, svg = e.firstChild, t0 = performance.now(), same = still.matches || from.every((v, i) => v === to[i]); before.set(id, to);
+    const step = t => { if (!e.isConnected) return; const u = same ? 1 : Math.min(1, (t - t0) / 450), z = 1 - (1 - u) ** 3; svg.innerHTML = swell(h, to.map((v, i) => from[i] + (v - from[i]) * z), e.clientWidth, g, a, big, id); if (u < 1) requestAnimationFrame(step); }; step(t0);
+  });
+}
+function keepFocus(host, work) { const f = host.contains(document.activeElement) ? document.activeElement : null, q = f?.dataset.mark ? `[data-mark="${f.dataset.mark}"][data-day="${f.dataset.day}"]` : f?.dataset.habit ? `[data-habit="${f.dataset.habit}"]` : ""; work(); if (q && !f.isConnected) host.querySelector(q)?.focus({ preventScroll: true }); }
+function list() {
+  const l = active(), old = D.habits.filter(h => h.archived), must = l.filter(h => h.must).map(h => `<b>${esc(h.name)}</b>`), x = scale(100, 0, true);
+  $("habitsay").innerHTML = !l.length ? "" : must.length ? `Te queda${must.length > 1 ? "n" : ""} ${must.join(", ").replace(/, (<b>[^]*?<\/b>)$/, " y $1")}.` : l.some(h => done(h.days[LAST])) ? "Hoy ya está todo." : "Hoy no te toca ninguno."; $("habitsay").hidden = !l.length;
+  const dates = Array.from({ length: LAST }, (_, i) => i).filter(i => i >= LAST - EDIT || wd(at(i)) === 0 && i < LAST - EDIT - 2).map((i, n) => i >= LAST - EDIT ? `<span class="mid" style="left:${x.c(i)}%">${DAY[wd(at(i))]}</span>` : `<span style="left:${x.l(i)}%">${at(i).getDate()}${n === 0 || at(i).getDate() <= 7 ? " " + fmt(at(i), { month: "short" }) : ""}</span>`).join("");
+  keepFocus($("habitlist"), () => put("habitlist", l.length ? `<div class="dates" aria-hidden="true">${dates}<span class="now">Hoy</span></div>` + l.map(h => `<div class="habit" style="--c:${tint(h)}"><div class="head"><button class="call" data-habit="${h.id}" data-more aria-haspopup="true" title="Editar o archivar">${esc(h.name)}${DOTS}</button><small>${cad(h)}</small><span>${run(h)}</span></div><div class="swell" data-of="${h.id}"><svg aria-hidden="true"></svg>${Array.from({ length: EDIT }, (_, j) => LAST - EDIT + j).map(i => `<button class="day" style="left:${x.l(i)}%;width:${x.w(i)}%" data-mark="${h.id}" data-day="${i}" aria-pressed="${done(h.days[i])}" aria-label="${word(h, i)}" title="${word(h, i)}"></button>`).join("")}</div>${knot(h, true)}</div>`).join("")
+    : `<p class="none">Lo que quieras repetir: leer, entrenar, estudiar. Cada hábito es una ola que crece mientras lo mantienes.</p>`));
+  put("habitold", old.length ? `<h2 class="sub">Archivados</h2><div class="card">${old.map(h => `<div class="task"><span class="grow">${esc(h.name)}</span><button class="set" data-back="${h.id}">Recuperar</button><button class="set" data-kill="${h.id}">Borrar</button></div>`).join("")}</div>` : "");
+  if (!$("habits").hidden) waves($("habitlist"), true);
+}
+function panel() {
+  const l = active().filter(h => h.due || done(h.days[LAST])), fixed = l.filter(h => h.must || done(h.days[LAST])); $("habitpanel").hidden = !l.length;
+  keepFocus($("habitpanel"), () => put("habitpanel", l.length ? `<button class="cap2" data-seehabits>HÁBITOS DE HOY<span>${fixed.length ? `${fixed.filter(h => !h.must).length} de ${fixed.length}` : ""}</span></button>` + l.slice(0, 6).map(h => `<div class="habit" style="--c:${tint(h)}"><small>${esc(h.name)}</small><div class="swell" data-of="${h.id}"><svg aria-hidden="true"></svg></div>${knot(h)}</div>`).join("") + (l.length > 6 ? `<button class="textlink" data-seehabits>Ver ${l.length - 6} más</button>` : "") : ""));
+  if (!$("feed").hidden) waves($("habitpanel"), false);
+}
+function form(h) {
+  editing = h?.id || 0; let fixed = !!h && !h.times && h.on !== 127, times = h ? h.times || 7 : 3, on = fixed ? h.on : 21; const names = [...new Set([...D.projects.map(p => p.name), ...(h?.project ? [h.project] : [])])], box = $("habitform");
+  box.innerHTML = `<form class="card newhabit"><input maxlength="40" required autocomplete="off" placeholder="¿Qué quieres repetir?" aria-label="Nombre del hábito" value="${esc(h?.name || "")}"><div class="opts"><div class="group"><button type="button" data-fixed="0">Veces por semana</button><button type="button" data-fixed="1">Días fijos</button></div><div class="nums"></div></div><p class="hint"></p>${names.length ? `<label class="switch"><input type="checkbox"${h?.minutes ? " checked" : ""}>Cumplirlo solo, con mis sesiones de un proyecto</label><div class="opts" data-auto><input type="number" min="5" max="600" value="${h?.minutes || 30}" aria-label="Minutos al día"> min al día en <select aria-label="Proyecto">${names.map(n => `<option${n === h?.project ? " selected" : ""}>${esc(n)}</option>`).join("")}</select></div>` : ""}<div class="tools"><button type="button" class="quiet">Cancelar</button><button class="go">${h ? "Guardar" : "Crear hábito"}</button></div></form>`;
+  const f = box.firstChild, q = s => f.querySelector(s), auto = q("[type=checkbox]"), paint = () => {
+    f.querySelectorAll("[data-fixed]").forEach(b => b.setAttribute("aria-pressed", !!+b.dataset.fixed === fixed)); q(".nums").innerHTML = (fixed ? DAY : [1, 2, 3, 4, 5, 6, 7]).map((l, i) => `<button type="button" data-n="${i}" aria-label="${fixed ? LONG[i] : plural(l, "vez", "veces") + " por semana"}" aria-pressed="${fixed ? !!(on >> i & 1) : times === l}">${l}</button>`).join("");
+    q(".hint").textContent = fixed ? "Los demás días no cuentan como fallo." : times === 7 ? "Cada día." : "El día que quieras. La semana cuenta de lunes a domingo."; if (auto) { q("[data-auto]").hidden = !auto.checked; q("[type=number]").disabled = !auto.checked; }
+  }; paint();
+  f.onclick = e => { const b = e.target.closest("button"); if (!b) return; if (b.dataset.fixed) fixed = !!+b.dataset.fixed; else if (b.dataset.n) { const n = +b.dataset.n; if (!fixed) times = n + 1; else if (on ^ 1 << n) on ^= 1 << n; } else { if (b.matches(".quiet")) shut(); return; } paint(); f.querySelector(b.dataset.n ? `[data-n="${b.dataset.n}"]` : `[data-fixed="${b.dataset.fixed}"]`).focus(); };
+  if (auto) auto.onchange = paint;
+  f.onsubmit = async e => { e.preventDefault(); const name = q("input").value.trim(), go = q(".go"); if (!name || go.disabled) return; go.disabled = true; if (await post(editing ? "habitedit" : "habitadd", `${editing ? editing + "\n" : ""}${name}\n${fixed ? "d" + on : "t" + times}\n${auto?.checked ? q("select").value : ""}\n${auto?.checked ? +q("[type=number]").value : 0}`)) shut(); else go.disabled = false; };
+  f.onkeydown = e => { if (e.key === "Escape") shut(); }; $("habitnew").hidden = true; q("input").focus();
+}
+const shut = () => { $("habitform").innerHTML = ""; $("habitnew").hidden = false; };
+const archive = (h, on) => post("habitarchive", `${h.id}|${on ? 1 : 0}`);
+$("habitnew").onclick = () => form();
+document.addEventListener("click", async e => {
+  const b = e.target.closest?.("[data-mark], [data-habit], [data-back], [data-kill], [data-seehabits]"); if (!b) return; const d = b.dataset, h = D.habits.find(h => h.id === +(d.mark || d.habit || d.back || d.kill));
+  if ("seehabits" in d) view("habits"); else if (!h) return;
+  else if (d.mark) { const i = +d.day; if (h.days[i] === 2) toast("Se cumplió con tus sesiones."); else post("habitmark", `${h.id}|${dk(at(i))}|${done(h.days[i]) ? 0 : 1}`); }
+  else if (d.habit) popup(b, "habit" + h.id, [["Editar", () => form(h)], ["Archivar", async () => { if (editing === h.id) shut(); if (await archive(h, true)) toast("Archivado", () => archive(h, false)); }]]);
+  else if (d.back) archive(h, false);
+  else if (b.classList.contains("sure")) { if (await post("habitdel", String(h.id))) toast("Borrado con su historial"); } else { b.classList.add("sure"); b.textContent = "¿Borrar todo su historial?"; b.onblur = () => { b.classList.remove("sure"); b.textContent = "Borrar"; }; }
+});
+for (const [id, big] of [["habitlist", true], ["habitpanel", false]]) { let wide = 0; new ResizeObserver(([e]) => { const w = e.contentRect.width; if (D && w && w !== wide) { wide = w; waves($(id), big); } }).observe($(id)); } // también cuando aparece la barra de desplazamiento
+return { load() { list(); panel(); }, show() { waves($("habitlist"), true); if (!active().length && !$("habitform").firstChild) form(); }, panel() { waves($("habitpanel"), false); } };
+})();
+
 let shown = "";
 async function load() {
   const text = await (await fetch("data")).text(); D = JSON.parse(text); loadedAt = performance.now(); build();
   if (!document.activeElement?.matches("#goal input, #rows input")) { goal = D.goal; draw(); }
-  taskList(); feed(); aiPanel(); progress(); me(); repoList(); cards(); rail(); liveBox(); purse.load(); if ($("cloud").open && step === "on" && D.cloud.on && !$("cloudbox").querySelector(":disabled")) cloudBox(); if (!shown) { dark = D.theme ? D.theme === "dark" : matchMedia("(prefers-color-scheme: dark)").matches; paint(); view("feed"); document.body.hidden = false; shown = "x"; }
+  taskList(); feed(); aiPanel(); progress(); me(); repoList(); cards(); rail(); liveBox(); tides.load(); purse.load(); if ($("cloud").open && step === "on" && D.cloud.on && !$("cloudbox").querySelector(":disabled")) cloudBox(); if (!shown) { dark = D.theme ? D.theme === "dark" : matchMedia("(prefers-color-scheme: dark)").matches; paint(); view("feed"); document.body.hidden = false; shown = "x"; }
   hello(); recapShow();
 }
 let wait; const changed = () => { wait ??= setTimeout(() => { wait = null; load().catch(() => { }); }, 1500); };
@@ -1385,7 +1475,7 @@ setInterval(changed, 60000);
 let timer; function toast(t, undo) { $("toast").textContent = t; if (undo) { const b = document.createElement("button"); b.textContent = "Deshacer"; b.onclick = () => { $("toast").hidden = true; undo(); }; $("toast").append(b); } $("toast").hidden = false; clearTimeout(timer); timer = setTimeout(() => $("toast").hidden = true, 3500); }
 
 /* ---------- Navegación, tema y ayudas ---------- */
-function view(v) { for (const id of ["feed", "analysis", "tasks", "money", "me"]) $(id).hidden = id !== v; if (v === "tasks") $("task").focus(); if (v === "me") showTab(tab); else { place(); blockGo(); } if (v === "money") purse.show(); else if (v === "feed") purse.load(); closeMenu(); document.querySelectorAll("[data-view]").forEach(b => b.dataset.view === v ? b.setAttribute("aria-current", "page") : b.removeAttribute("aria-current")); scrollTo(0, 0); }
+function view(v) { for (const id of ["feed", "analysis", "tasks", "habits", "money", "me"]) $(id).hidden = id !== v; if (v === "tasks") $("task").focus(); if (v === "me") showTab(tab); else { place(); blockGo(); } if (v === "money") purse.show(); else if (v === "habits") tides.show(); else if (v === "feed") { purse.load(); tides.panel(); } closeMenu(); document.querySelectorAll("[data-view]").forEach(b => b.dataset.view === v ? b.setAttribute("aria-current", "page") : b.removeAttribute("aria-current")); scrollTo(0, 0); }
 const tabs = [...document.querySelectorAll("[data-view]")]; tabs.forEach((b, i) => { b.onclick = () => { if (b.dataset.view === "feed" && query && !$("feed").hidden) search(""); view(b.dataset.view); }; b.title = `${b.textContent || "Perfil"} (Ctrl+${i + 1})`; });
 document.addEventListener("keydown", e => { if (e.ctrlKey && tabs[e.key - 1] && !hi) { e.preventDefault(); view(tabs[e.key - 1].dataset.view); } });
 if (window.chrome?.webview) document.documentElement.classList.add("native");
