@@ -52,14 +52,14 @@ Lo primero que ves al abrir la ventana, al estilo de una red social pero solo pa
 - **Buscar:** arriba, o con Ctrl+F desde cualquier parte de la ventana. Busca palabras y hashtags en tus publicaciones, comentarios y nombres de proyecto; con varias, deben estar todas. Alcanza las sesiones del último año y todas las demás publicaciones.
 - Las fotos se guardan reducidas. Lo que borres se puede deshacer al momento y se elimina del todo la próxima vez que abras la ventana.
 
-## Tipos de app y metas
+## Tipos de app y metas semanales
 - **Tipos:** cada app es de enfoque (verde), neutral (gris) o distracción (rojo). Rastro marca las evidentes; el resto se cambia en Análisis > **Apps**, pulsando su cuadro de color. No afectan al XP.
-- **Metas:** la fila **Metas** de la vista Semana reúne tu meta de horas, la de cada proyecto y los retos. Las horas van «al día» repartidas de lunes a viernes; los retos, en los siete días.
+- **Metas semanales:** la fila **Horas y retos** de la vista Semana reúne tu meta de horas, la de cada proyecto y los retos. Las horas van «al día» repartidas de lunes a viernes; los retos, en los siete días.
 
 ## Proyectos
 No tienen página propia: el proyecto es un dato de cada sesión.
 - **En la píldora:** pulsa **Proyecto** en el panel. **+ Nuevo** crea uno y lo pone en la sesión en curso. Muestra los 8 más recientes.
-- **En la ventana:** pulsa el nombre del proyecto junto al botón de la sesión, o en cualquier sesión de Análisis > **Sesiones** para corregir una pasada. El menú busca, crea, renombra y quita. Renombrar también cambia las sesiones pasadas y los hábitos. Quitar solo lo saca de la lista: sus horas se conservan y puedes recuperarlo escribiendo su nombre.
+- **En la ventana:** pulsa el nombre del proyecto junto al botón de la sesión, o en cualquier sesión de Análisis > **Sesiones** para corregir una pasada. El menú busca, crea, renombra y quita. Renombrar también cambia las sesiones pasadas, los hábitos y las submetas. Quitar solo lo saca de la lista: sus horas se conservan y puedes recuperarlo escribiendo su nombre.
 
 ## Tareas
 - Lo que no completes sigue pendiente en la siguiente sesión. Cada tarea puede tener un proyecto, y los filtros de arriba muestran solo los de uno.
@@ -76,6 +76,15 @@ Para lo que quieres repetir: leer, entrenar, estudiar. Cada hábito es una ola q
 - **Seguidos:** días, veces o semanas. Hoy y la semana en curso no los cortan hasta que terminan. Es aparte de la racha de tus sesiones, y no da XP.
 - **Archivar:** pulsa el nombre del hábito. Conserva su historial y se puede recuperar; desde **Archivados** se borra del todo.
 - En el Feed, el panel **HÁBITOS DE HOY** sirve para marcarlos sin cambiar de sección. Nunca salen en tu perfil, tus cards ni tus publicaciones.
+
+## Metas
+Para lo que quieres lograr: cada meta es un anillo con un trozo por submeta, que se llena a medida que avanzas.
+- **Crear:** pulsa **Nueva meta** y responde cuatro preguntas: qué quieres lograr, cómo sabrás que lo lograste, qué pasos te llevan ahí y qué harás cuando algo te frene. Lleva fecha de inicio y, si quieres, fecha final; cada submeta también puede tener la suya. Si no sabes cómo medirla, el formulario da ideas.
+- **Submetas:** hasta 8, en orden. La primera sin terminar es la de ahora, y **Anotarla en Tareas** la pone entre tus pendientes.
+- **Cómo se miden:** a mano; con un número que anotas, que puede subir o bajar; con las horas o las tareas de un proyecto; con las semanas que cumples un hábito; o con lo que ganas al mes, durante los meses seguidos que elijas. Las horas, tareas, semanas y ganancias se cuentan solas desde que empieza la meta.
+- **Hasta 6 activas:** las demás esperan en **Más adelante**. Puedes pausar una meta, darla por lograda o recuperarla; para borrarla, antes hay que sacarla de las activas.
+- **Revisión semanal:** cada domingo Rastro pregunta, meta por meta, qué te frenó y si sigues, ajustas o pausas. El aviso llega a la hora del de tu día y no dice el nombre de ninguna meta.
+- El ojo de **Ganancias** también oculta aquí los montos. Las metas nunca salen en tu perfil, tus cards ni tus publicaciones, y no dan XP.
 
 ## Ganancias
 Para anotar lo que ganas o pierdes cada día, venga de donde venga: trabajo, inversiones, cripto, apuestas o lo que quieras.
@@ -140,7 +149,7 @@ Agrupan el tiempo del reporte por app o título y no dependen de los proyectos d
 
 ## Cuenta y sincronización
 La primera vez, Rastro te pide entrar con GitHub en tu navegador y elegir tu meta semanal. Sin cuenta no se puede usar la ventana ni iniciar sesiones; el registro de apps funciona igual y se queda en tu PC. Si la sesión caduca no pierdes el acceso: vuelve a entrar desde tu perfil, en **···** > **Cuenta y sincronización**. Rastro nunca ve tu contraseña, y de GitHub solo recibe tu perfil y tu correo. Tus datos se copian en la nube (Supabase) y aparecen en tus otros PC.
-- **Se sube:** sesiones terminadas, tareas, proyectos, metas, perfil, publicaciones, comentarios y sus fotos, tus ganancias con sus notas, y tus hábitos con los días marcados y sus cantidades.
+- **Se sube:** sesiones terminadas, tareas, proyectos, metas semanales, perfil, publicaciones, comentarios y sus fotos, tus ganancias con sus notas, y tus hábitos con los días marcados y sus cantidades, y tus metas con sus submetas.
 - **Se queda en tu PC:** títulos de ventana, tiempo por app, tipos de app, tokens y límites de Claude Code y Codex, los commits y sus carpetas, y `config.json`.
 - **Cuándo:** al terminar una sesión, cada 15 min, y al abrir la ventana y cada 5 min mientras siga abierta. Una vez dentro, sin internet todo funciona igual y se sube después.
 - **Si cambias lo mismo en dos PC** antes de sincronizar, queda lo del último que sincronice.
@@ -191,6 +200,7 @@ C# sin WinForms ni WPF: API de Windows directa, SQLite del propio sistema y una 
 | `src/Phone.cs` | Los avisos del pomodoro en el teléfono, con ntfy |
 | `src/Money.cs` | Leer y escribir los montos de Ganancias |
 | `src/Habits.cs` | Reglas de los hábitos: qué días tocan, cuáles se cumplieron, los seguidos y la ola |
+| `src/Aims.cs` | Reglas de las metas: qué se acepta, cómo avanza cada submeta y cuándo toca revisarlas |
 | `src/Store.cs` | Base de datos, y las columnas nuevas al actualizar |
 | `src/Update.cs` | Buscar, comprobar y descargar versiones nuevas |
 | `src/Cloud.cs` | Cuenta y conexión con Supabase |

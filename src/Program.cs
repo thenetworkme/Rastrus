@@ -150,6 +150,7 @@ static partial class Program
         Refresh();
         SyncPomodoro();
         SyncRecap();
+        SyncAims();
         pill?.Refresh();
         if (ticks % 40 == 0 || race?.Current(DateTime.Now) == false) SetRace(); // otra semana, o llegaron sesiones de otro PC
         if (ticks % 1440 == 8) StartUpdate(); // a los 2 min de abrir y cada 6 h
@@ -184,6 +185,17 @@ static partial class Program
         Notify("Tu día está listo", $"{text}. Míralo en 15 segundos.");
         toast = "recap";
         pill?.SetRecap(text);
+    }
+
+    /// <summary>Los domingos, a la hora del aviso del día y después de él, recuerda revisar las metas. No dice cuáles son.</summary>
+    static void SyncAims()
+    {
+        var now = DateTime.Now;
+        if (recapUntil != 0 || !Aims.NoticeDue(store.Get("recap"), store.Get("aimday"), now, session.Active || tracker.Idle || tracker.Holding is not (Hold.None or Hold.Paused))) return;
+        if (!store.AimRows().Exists(a => Aims.ReviewDue(a, now)) || Cloud.Needed(store)) return;
+        store.Set("aimday", Recap.Key(now));
+        Notify("Revisa tus metas", "Un minuto para ver cómo fue la semana.");
+        toast = "aims";
     }
 
     static void HideRecap()
@@ -293,6 +305,10 @@ static partial class Program
             case "ok": break;
             case "recap":
                 store.Set("recapshow", store.Get("recapday") ?? "");
+                Do(Command.Open);
+                break;
+            case "aims":
+                store.Set("aimshow", "1");
                 Do(Command.Open);
                 break;
             case "start":

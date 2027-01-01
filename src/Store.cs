@@ -50,6 +50,8 @@ public sealed unsafe partial class Store : ISink, ISessionSink, IDisposable
         Run("CREATE TABLE IF NOT EXISTS money(id INTEGER PRIMARY KEY, day INTEGER NOT NULL, cents INTEGER NOT NULL, source TEXT NOT NULL, note TEXT NOT NULL DEFAULT '', created_utc INTEGER NOT NULL)");
         Run("CREATE TABLE IF NOT EXISTS habit(id INTEGER PRIMARY KEY, name TEXT NOT NULL, times INTEGER NOT NULL, days INTEGER NOT NULL, project TEXT NOT NULL, minutes INTEGER NOT NULL, created_utc INTEGER NOT NULL, archived INTEGER NOT NULL DEFAULT 0)");
         Run("CREATE TABLE IF NOT EXISTS habit_day(id INTEGER PRIMARY KEY, habit_id INTEGER NOT NULL, day INTEGER NOT NULL, UNIQUE(habit_id, day))");
+        Run("CREATE TABLE IF NOT EXISTS aim(id INTEGER PRIMARY KEY, name TEXT NOT NULL, know TEXT NOT NULL, from_day INTEGER NOT NULL, to_day INTEGER NOT NULL, plan_if TEXT NOT NULL, plan_then TEXT NOT NULL, created_utc INTEGER NOT NULL, state INTEGER NOT NULL DEFAULT 0, reviewed INTEGER NOT NULL DEFAULT 0, why INTEGER NOT NULL DEFAULT 0, seen INTEGER NOT NULL DEFAULT 0)"); // ver Aims.cs
+        Run("CREATE TABLE IF NOT EXISTS aim_step(id INTEGER PRIMARY KEY, aim_id INTEGER NOT NULL, pos INTEGER NOT NULL, name TEXT NOT NULL, kind INTEGER NOT NULL, target INTEGER NOT NULL, base INTEGER NOT NULL, ref TEXT NOT NULL, habit_id INTEGER NOT NULL, months INTEGER NOT NULL, to_day INTEGER NOT NULL, value INTEGER NOT NULL)");
         Column("habit", "amount", "INTEGER NOT NULL DEFAULT 0");
         Column("habit", "unit", "TEXT NOT NULL DEFAULT ''");
         Column("habit_day", "count", "INTEGER NOT NULL DEFAULT 0"); // 0: hecho sin más
@@ -237,7 +239,7 @@ public sealed unsafe partial class Store : ISink, ISessionSink, IDisposable
         return (name, true);
     }
 
-    /// <summary>También cambia sus sesiones, tareas y hábitos. Devuelve el nombre anterior, o null si el nuevo ya lo usa otro o no existe el proyecto.</summary>
+    /// <summary>También cambia sus sesiones, tareas, hábitos y submetas. Devuelve el nombre anterior, o null si el nuevo ya lo usa otro o no existe el proyecto.</summary>
     public string? RenameProject(long id, string name)
     {
         string? old = Projects().Where(p => p.id == id).Select(p => p.name).FirstOrDefault();
@@ -249,6 +251,7 @@ public sealed unsafe partial class Store : ISink, ISessionSink, IDisposable
             Run("UPDATE session SET project=? WHERE project=?", name, old);
             Run("UPDATE task SET project=? WHERE project=?", name, old);
             Run("UPDATE habit SET project=? WHERE project=?", name, old);
+            Run($"UPDATE aim_step SET ref=? WHERE ref=? AND kind IN ({(int)AimKind.Hours},{(int)AimKind.Tasks})", name, old);
             Run("COMMIT");
         }
         catch { Run("ROLLBACK"); throw; }
@@ -484,6 +487,94 @@ public sealed unsafe partial class Store : ISink, ISessionSink, IDisposable
     {
         var r = new Dictionary<long, Dictionary<int, int>>();
         Query("SELECT habit_id,day,count FROM habit_day", s => { if (!r.TryGetValue(Int(s, 0), out var d)) r[Int(s, 0)] = d = []; d[(int)Int(s, 1)] = (int)Int(s, 2); });
+        return r;
+    }
+
+    // --- Metas ---
+
+    /// <summary>En el orden en que se crearon.</summary>
+    public List<Aim> AimRows()
+    {
+        var r = new List<Aim>();
+        Query("SELECT id,name,know,from_day,to_day,plan_if,plan_then,created_utc,state,reviewed,why,seen FROM aim ORDER BY created_utc,id",
+            s => r.Add(new(Int(s, 0), Text(s, 1), Text(s, 2), (int)Int(s, 3), (int)Int(s, 4), Text(s, 5), Text(s, 6), Int(s, 7), (AimState)Int(s, 8), (int)Int(s, 9), (int)Int(s, 10), (int)Int(s, 11))));
+        return r;
+    }
+
+    /// <summary>Las de todas las metas, en orden.</summary>
+    public List<AimStep> AimSteps()
+    {
+        var r = new List<AimStep>();
+        Query("SELECT id,aim_id,pos,name,kind,target,base,ref,habit_id,months,to_day,value FROM aim_step ORDER BY aim_id,pos,id",
+            s => r.Add(new(Int(s, 0), Int(s, 1), (int)Int(s, 2), Text(s, 3), (AimKind)Int(s, 4), Int(s, 5), Int(s, 6), Text(s, 7), Int(s, 8), (int)Int(s, 9), (int)Int(s, 10), Int(s, 11))));
+        return r;
+    }
+
+    bool AimsFull() => AimRows().Count(a => a.State == AimState.Active) >= Aims.MaxActive;
+
+    /// <summary>Si ya hay seis activas, queda para más adelante.</summary>
+    public long AddAim(Aim a, List<AimStep> steps, long now)
+    {
+        long id = 0;
+        Atomic(() =>
+        {
+            id = NewAim(a, now, AimsFull() ? AimState.Later : AimState.Active);
+            foreach (var s in steps) NewStep(id, s);
+        });
+        return id;
+    }
+
+    long NewAim(Aim a, long now, AimState state)
+    {
+        Run("INSERT INTO aim(name,know,from_day,to_day,plan_if,plan_then,created_utc,state) VALUES(?,?,?,?,?,?,?,?)", a.Name, a.Know, a.From, a.To, a.If, a.Then, now, (long)state);
+        return Native.sqlite3_last_insert_rowid(db);
+    }
+
+    long NewStep(long aim, AimStep s)
+    {
+        Run("INSERT INTO aim_step(aim_id,pos,name,kind,target,base,ref,habit_id,months,to_day,value) VALUES(?,?,?,?,?,?,?,?,?,?,?)", aim, s.Pos, s.Name, (long)s.Kind, s.Target, s.Base, s.Ref, s.Habit, s.Months, s.To, s.Value);
+        return Native.sqlite3_last_insert_rowid(db);
+    }
+
+    /// <summary>Cambia la meta y sus submetas. Las que siguen conservan lo anotado, salvo que cambie cómo se miden.</summary>
+    public void SetAim(long id, Aim a, List<AimStep> steps) => Atomic(() =>
+    {
+        if (!AimRows().Exists(x => x.Id == id)) return;
+        Run("UPDATE aim SET name=?,know=?,from_day=?,to_day=?,plan_if=?,plan_then=? WHERE id=?", a.Name, a.Know, a.From, a.To, a.If, a.Then, id);
+        var old = AimSteps().Where(s => s.Aim == id).ToDictionary(s => s.Id);
+        foreach (long gone in old.Keys.Except(steps.Select(s => s.Id))) Run("DELETE FROM aim_step WHERE id=?", gone);
+        foreach (var s in steps)
+            if (!old.TryGetValue(s.Id, out var was)) NewStep(id, s);
+            else Run("UPDATE aim_step SET pos=?,name=?,kind=?,target=?,base=?,ref=?,habit_id=?,months=?,to_day=?,value=? WHERE id=?", s.Pos, s.Name, (long)s.Kind, s.Target, s.Base, s.Ref, s.Habit, s.Months, s.To,
+                was.Kind != s.Kind || was.Value == was.Base && s.Kind == AimKind.Number ? s.Value : was.Value, s.Id);
+    });
+
+    /// <summary>Lo anotado a mano. add: se suma a lo que hubiera; así no se pierden pulsaciones seguidas.</summary>
+    public void SetStepValue(long id, long value, bool add) =>
+        Run($"UPDATE aim_step SET value=CASE WHEN kind=0 THEN MIN(1,MAX(0,?)) ELSE MAX({-Aims.MaxNumber},MIN({Aims.MaxNumber},{(add ? "value+" : "")}?)) END WHERE id=? AND kind IN (0,1)", value, value, id);
+
+    /// <summary>false: ya hay seis activas.</summary>
+    public bool SetAimState(long id, AimState state)
+    {
+        if (state == AimState.Active && AimRows().Find(a => a.Id == id)?.State != AimState.Active && AimsFull()) return false;
+        Run("UPDATE aim SET state=? WHERE id=?", (long)state, id);
+        return true;
+    }
+
+    public void SetAimReviewed(long id, int day, int why) => Run("UPDATE aim SET reviewed=?,why=? WHERE id=?", day, why, id);
+    public void SetAimSeen(long id, int steps) => Run("UPDATE aim SET seen=? WHERE id=?", steps, id);
+
+    /// <summary>Con sus submetas.</summary>
+    public void DeleteAim(long id)
+    {
+        Run("DELETE FROM aim_step WHERE aim_id=?", id);
+        Run("DELETE FROM aim WHERE id=?", id);
+    }
+
+    public List<(long at, string project)> ProjectTasksDone()
+    {
+        var r = new List<(long, string)>();
+        Query("SELECT done_utc,project FROM task WHERE done_utc<>0 AND project<>''", s => r.Add((Int(s, 0), Text(s, 1))));
         return r;
     }
 

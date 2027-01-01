@@ -22,6 +22,8 @@ public sealed unsafe partial class Store
         ("money", ["id", "day", "cents", "source", "note", "created_utc", "deleted"]),
         ("habit", ["id", "name", "times", "days", "project", "minutes", "created_utc", "archived", "amount", "unit", "deleted"]),
         ("habit_day", ["id", "habit_id", "day", "count", "deleted"]),
+        ("aim", ["id", "name", "know", "from_day", "to_day", "plan_if", "plan_then", "created_utc", "state", "reviewed", "why", "seen", "deleted"]),
+        ("aim_step", ["id", "aim_id", "pos", "name", "kind", "target", "base", "ref", "habit_id", "months", "to_day", "value", "deleted"]),
         ("album", ["id", "images", "deleted"]), // las publicaciones con varias fotos. Aparte de post: las versiones que no la conocen no pueden estropearla
     ];
 
@@ -76,6 +78,8 @@ public sealed unsafe partial class Store
         "money" => Body(kind, uid, 0, 0, "", "", 0, true),
         "habit" => Body(kind, uid, "", 0, 0, "", 0, 0, false, 0, "", true),
         "habit_day" => Body(kind, uid, null, 0, 0, true),
+        "aim" => Body(kind, uid, "", "", 0, 0, "", "", 0, 0, 0, 0, 0, true),
+        "aim_step" => Body(kind, uid, null, 0, "", 0, 0, 0, "", null, 0, 0, 0, true),
         _ => Body(kind, uid, null, 0, "", true),
     };
 
@@ -141,6 +145,16 @@ public sealed unsafe partial class Store
         Query("SELECT id,habit_id,day,count FROM habit_day", s => marks.Add((Int(s, 0), Int(s, 1), Int(s, 2), Int(s, 3))));
         foreach (var m in marks)
             if (habits.TryGetValue(m.habit, out var habit) && Uid("habit_day", m.id, HabitDayUid(habit, m.day)) is { } uid) all["habit_day"][uid] = Body("habit_day", uid, habit, m.day, m.count, false);
+        var aims = new Dictionary<long, string>();
+        foreach (var a in AimRows())
+            if (Uid("aim", a.Id) is { } uid)
+            {
+                aims[a.Id] = uid;
+                all["aim"][uid] = Body("aim", uid, a.Name, a.Know, a.From, a.To, a.If, a.Then, a.Created, (int)a.State, a.Reviewed, a.Why, a.Seen, false);
+            }
+        foreach (var s in AimSteps())
+            if (aims.TryGetValue(s.Aim, out var aim) && Uid("aim_step", s.Id) is { } uid)
+                all["aim_step"][uid] = Body("aim_step", uid, aim, s.Pos, s.Name, (int)s.Kind, s.Target, s.Base, s.Ref, habits.GetValueOrDefault(s.Habit), s.Months, s.To, s.Value, false);
         return all;
     }
 
@@ -291,6 +305,18 @@ public sealed unsafe partial class Store
                 MarkHabit(marked, (int)on, true); // pudo marcarse también aquí
                 Run("UPDATE habit_day SET count=? WHERE habit_id=? AND day=?", Num("count"), marked, on);
                 Query("SELECT id FROM habit_day WHERE habit_id=? AND day=?", s => id = Int(s, 0), marked, on);
+                break;
+            case "aim":
+                if (deleted) { DeleteAim(id); return false; }
+                if (id == 0) id = NewAim(new(0, "", "", 0, 0, "", ""), 0, AimState.Active);
+                Run("UPDATE aim SET name=?,know=?,from_day=?,to_day=?,plan_if=?,plan_then=?,created_utc=?,state=?,reviewed=?,why=?,seen=? WHERE id=?", Str("name"), Str("know"), Num("from_day"), Num("to_day"), Str("plan_if"), Str("plan_then"), Num("created_utc"), Num("state"), Num("reviewed"), Num("why"), Num("seen"), id);
+                break;
+            case "aim_step":
+                if (deleted) { Run("DELETE FROM aim_step WHERE id=?", id); return false; }
+                long whole = Linked("aim", row.GetProperty("aim_id").GetString());
+                if (whole == 0) return false; // su meta se borró
+                if (id == 0) id = NewStep(whole, new(0, 0, 0, "", AimKind.Hand));
+                Run("UPDATE aim_step SET aim_id=?,pos=?,name=?,kind=?,target=?,base=?,ref=?,habit_id=?,months=?,to_day=?,value=? WHERE id=?", whole, Num("pos"), Str("name"), Num("kind"), Num("target"), Num("base"), Str("ref"), Linked("habit", row.GetProperty("habit_id").GetString()), Num("months"), Num("to_day"), Num("value"), id);
                 break;
         }
         Link(kind, uid, kind is "project" or "setting" ? 0 : id, "");

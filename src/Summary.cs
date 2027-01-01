@@ -54,6 +54,7 @@ public static class Summary
             w.WriteString("hour", store.Get("recap") ?? Recap.Default);
             foreach (string part in (string[])["day", "seen", "show"]) w.WriteString(part, store.Get("recap" + part) ?? "");
             w.WriteEndObject();
+            w.WriteBoolean("aimshow", store.Get("aimshow") == "1"); // se llega desde el aviso del domingo
             w.WriteStartObject("pomodoro");
             w.WriteBoolean("on", store.Get("pomodoro_on") == "1");
             w.WriteStartArray("times");
@@ -258,7 +259,9 @@ public static class Summary
             w.WriteEndArray();
             var all = store.Sessions(0); // el progreso cuenta desde siempre, no solo el último año
             foreach (var s in all) Extend(s, clock);
-            WriteHabits(w, store, all, now);
+            var time = Habits.Time(all);
+            var habits = WriteHabits(w, store, time, now);
+            WriteAims(w, store, new(time, [.. store.ProjectTasksDone().Select(t => (DateTimeOffset.FromUnixTimeMilliseconds(t.at).LocalDateTime.Date, t.project))], habits, store.MoneyRows().GroupBy(m => m.Day).ToDictionary(g => g.Key, g => g.Sum(m => m.Cents)), now));
             WriteProgress(w, Progress.Build(all, done.Select(t => t.at), now));
             w.WriteNumber("tokens", store.Tokens(0).Where(t => t.Tool == Tool.Claude).Sum(t => t.Fresh + t.Output));
             w.WriteEndObject();
@@ -303,14 +306,15 @@ public static class Summary
     }
 
     /// <summary>days: el estado de cada día hasta hoy (ver HabitState). wave: la altura de la ola en ellos.</summary>
-    static void WriteHabits(Utf8JsonWriter w, Store store, List<SessionRow> sessions, DateTime now)
+    static Dictionary<long, (Habit habit, Func<DateTime, bool> done)> WriteHabits(Utf8JsonWriter w, Store store, Dictionary<(string project, DateTime day), double> time, DateTime now)
     {
         var marks = store.HabitMarks();
-        var time = Habits.Time(sessions);
+        var made = new Dictionary<long, (Habit, Func<DateTime, bool>)>();
         w.WriteStartArray("habits");
         foreach (var h in store.HabitRows())
         {
             var v = Habits.Build(h, marks.GetValueOrDefault(h.Id) ?? [], time, now);
+            made[h.Id] = (h, v.Made);
             w.WriteStartObject();
             w.WriteNumber("id", h.Id);
             w.WriteString("name", h.Name);
@@ -335,6 +339,50 @@ public static class Summary
             w.WriteBoolean("due", v.Due);
             w.WriteBoolean("must", v.Must);
             w.WriteNumber("today", v.Today);
+            w.WriteEndObject();
+        }
+        w.WriteEndArray();
+        return made;
+    }
+
+    static void WriteAims(Utf8JsonWriter w, Store store, AimFacts facts)
+    {
+        var steps = store.AimSteps().ToLookup(s => s.Aim);
+        w.WriteStartArray("aims");
+        foreach (var a in store.AimRows())
+        {
+            w.WriteStartObject();
+            w.WriteNumber("id", a.Id);
+            w.WriteString("name", a.Name);
+            w.WriteString("know", a.Know);
+            w.WriteNumber("from", a.From);
+            w.WriteNumber("to", a.To);
+            w.WriteString("if", a.If);
+            w.WriteString("then", a.Then);
+            w.WriteNumber("state", (int)a.State);
+            w.WriteNumber("why", a.Why);
+            w.WriteNumber("seen", a.Seen);
+            w.WriteBoolean("due", Aims.ReviewDue(a, facts.Now));
+            w.WriteStartArray("steps");
+            foreach (var s in steps[a.Id])
+            {
+                var v = Aims.Build(s, a.From, facts);
+                w.WriteStartObject();
+                w.WriteNumber("id", s.Id);
+                w.WriteString("name", s.Name);
+                w.WriteNumber("kind", (int)s.Kind);
+                w.WriteNumber("target", s.Target);
+                w.WriteNumber("base", s.Base);
+                w.WriteString("ref", s.Ref);
+                w.WriteNumber("habit", s.Habit);
+                w.WriteNumber("months", s.Months);
+                w.WriteNumber("to", s.To);
+                w.WriteNumber("value", v.Value);
+                w.WriteBoolean("done", v.Done);
+                w.WriteNumber("week", v.Week);
+                w.WriteEndObject();
+            }
+            w.WriteEndArray();
             w.WriteEndObject();
         }
         w.WriteEndArray();

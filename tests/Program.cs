@@ -577,7 +577,8 @@ string View(Store s) => string.Join(";", s.Sessions(0).Select(x => $"{x.Project}
     + "|" + string.Join(";", s.Projects().Select(p => $"{p.name}:{s.Goals()[p.id]}").Order())
     + "|" + string.Join(";", s.Posts().Where(p => p.Parent == 0).Select(p => $"{p.Text}:{(p.Session == 0 ? "" : s.Sessions(0).Single(x => x.Id == p.Session).Project)}:{string.Join("+", p.Photos)}:{p.Liked}({string.Join(",", s.Posts().Where(c => c.Parent == p.Id).Select(c => c.Text))})").Order())
     + "|" + s.Get("bio") + s.Get("goal") + string.Join(";", s.MoneyRows().Select(m => $"{m.Day}:{m.Cents}:{m.Source}:{m.Note}").Order())
-    + string.Join(";", s.HabitRows().Select(h => $"{h with { Id = 0 }}:{string.Join(",", (s.HabitMarks().GetValueOrDefault(h.Id) ?? []).OrderBy(d => d.Key))}").Order());
+    + string.Join(";", s.HabitRows().Select(h => $"{h with { Id = 0 }}:{string.Join(",", (s.HabitMarks().GetValueOrDefault(h.Id) ?? []).OrderBy(d => d.Key))}").Order())
+    + string.Join(";", s.AimRows().Select(a => $"{a with { Id = 0 }}:{string.Join(",", s.AimSteps().Where(x => x.Aim == a.Id).Select(x => $"{x with { Id = 0, Aim = 0, Habit = 0 }}{s.HabitRows().Find(h => h.Id == x.Habit)?.Name}"))}").Order());
 
 Test("ganancias: montos, orígenes y lo que se rechaza", () =>
 {
@@ -652,6 +653,54 @@ Test("nube: las cantidades van y vuelven, y si chocan queda una", () =>
     var f = new FakeCloud(); var (c1, a, _) = Pc(f, "q1"); var (c2, b, _) = Pc(f, "q2"); long h = a.AddHabit(new(0, "Agua", 0, 127, Amount: 8, Unit: "vasos"), T); a.CountHabit(h, 20261231, 3, false); Enter(c1, c2); Eq(View(a), View(b)); long k = b.HabitRows().Single().Id; Eq(3, b.HabitMarks()[k][20261231]);
     b.CountHabit(k, 20261231, 1, true); c2.Sync(); c1.Sync(); Eq(4, a.HabitMarks()[h][20261231]); a.CountHabit(h, 20261231, 1, true); b.CountHabit(k, 20261231, 3, true); c1.Sync(); c2.Sync(); c1.Sync(); Eq(View(a), View(b)); Eq(7, a.HabitMarks()[h][20261231]); Eq(1, f.Tables["habit_day"].Count);
     b.CountHabit(k, 20261231, 0, false); c2.Sync(); c1.Sync(); Eq(0, a.HabitMarks().Count); a.Dispose(); b.Dispose();
+});
+const string Car = "Correr un maratón\nCrucé la línea\n20261201\n20271231\nentra un pago\naparto el 20 %\n";
+string StepRow(string name, int kind, long target = 0, long from = 0, string of = "", long habit = 0, int months = 0, int to = 0, long id = 0) => $"{id}\t{name}\t{kind}\t{target}\t{from}\t{of}\t{habit}\t{months}\t{to}";
+Test("metas: lo que se acepta y lo que se rechaza", () =>
+{
+    var (a, l) = Aims.Read($"{Car}{StepRow(" Elegir   plan ", 0)}\n{StepRow("Ahorro", 1, 300000, 5000, "$", to: 20270630)}\n{StepRow("Horas", 2, 40, 0, "P")}\n{StepRow("Nadar", 4, 12, habit: 3)}\n{StepRow("Mes", 5, 180000, months: 3)}")!.Value;
+    Eq(new Aim(0, "Correr un maratón", "Crucé la línea", 20261201, 20271231, "entra un pago", "aparto el 20 %"), a); Eq(5, l.Count); Eq("Elegir plan", l[0].Name); Eq(5000L, l[1].Value); Eq(20270630, l[1].To); Eq(4, l[4].Pos);
+    string ok = StepRow("x", 0); foreach (string bad in new[] { "", Car.TrimEnd(), Car, "\nk\n20261201\n0\n\n\n" + ok, "n\n\n20261201\n0\n\n\n" + ok, "n\nk\n0\n0\n\n\n" + ok, "n\nk\n20261340\n0\n\n\n" + ok, "n\nk\n20261201\n20261130\n\n\n" + ok, "n\nk\n20261201\n0\nsi\n\n" + ok, Car + string.Join("\n", Enumerable.Repeat(ok, 9)), Car + StepRow("", 0), Car + StepRow("x", 6), Car + StepRow("x", 1, 5, 5), Car + StepRow("x", 2, 40), Car + StepRow("x", 2, 0, 0, "P"), Car + StepRow("x", 4, 3), Car + StepRow("x", 5, 100), Car + StepRow("x", 0, habit: 2), Car + StepRow("x", 0, to: 20261130), Car + StepRow("x", 0, id: 2) + "\n" + StepRow("y", 0, id: 2), Car + "0\tx\t0" }) Eq(null, Aims.Read(bad));
+    Eq(true, Aims.Read("n\nk\n20261201\n0\n\n\n" + ok) != null); Eq((3L, 125050L, false), Aims.ReadValue("3|125050")); Eq((3L, 5000L, true), Aims.ReadValue("3|+5000")); Eq(-50L, Aims.ReadValue("3|-50")!.Value.value); foreach (string bad in new[] { "", "3", "0|1", "3|", "3|+", "3|1.5", "3|999999999999" }) Eq(null, Aims.ReadValue(bad));
+});
+Test("metas: cada submeta se mide con lo que ya se anota", () =>
+{
+    AimProgress V(AimStep s, int from = 20261201, Dictionary<int, long>? money = null, DateTime? now = null, List<SessionRow>? ses = null, Habit? h = null, string marks = "") { var n = now ?? thursday; var time = Habits.Time(ses ?? []); var m = marks.Split(' ', StringSplitOptions.RemoveEmptyEntries).ToDictionary(d => 20261200 + int.Parse(d), _ => 0);
+        return Aims.Build(s, from, new(time, [(new(2026, 11, 30), "P"), (new(2026, 12, 2), "P"), (new(2026, 12, 29), "P"), (new(2026, 12, 29), "Q")], h == null ? [] : new() { [7] = (h, Habits.Build(h, m, time, n).Made) }, money ?? [], n)); }
+    AimStep St(AimKind k, long target = 0, long b = 0, string of = "", long value = 0, int months = 0) => new(1, 1, 0, "s", k, target, b, of, k == AimKind.Habit ? 7 : 0, months, 0, value);
+    Eq(false, V(St(AimKind.Hand)).Done); Eq(true, V(St(AimKind.Hand, value: 1)).Done); Eq(false, V(St(AimKind.Number, 300000, value: 299999)).Done); Eq(true, V(St(AimKind.Number, 300000, value: 300000)).Done);
+    Eq(false, V(St(AimKind.Number, 7500, 8200, value: 7600)).Done); Eq(true, V(St(AimKind.Number, 7500, 8200, value: 7450)).Done); // bajar
+    SessionRow P(DateTime at, int min) => new(1, "P", Utc(at), SessionState.Ended, [(Utc(at), Utc(at) + min * M)]);
+    List<SessionRow> all = [P(new(2026, 11, 30, 9, 0, 0), 600), P(new(2026, 12, 2, 9, 0, 0), 90), P(new(2026, 12, 29, 9, 0, 0), 31)]; Eq(new AimProgress(121, true, 31), V(St(AimKind.Hours, 2, of: "P"), ses: all)); Eq(false, V(St(AimKind.Hours, 3, of: "P"), ses: all).Done); Eq(0L, V(St(AimKind.Hours, 2, of: "Q"), ses: all).Value);
+    Eq(new AimProgress(2, true, 1), V(St(AimKind.Tasks, 2, of: "P"))); Eq(new AimProgress(0, false, 0), V(St(AimKind.Tasks, 2, of: "P"), from: 20270201));
+    var swim = new Habit(7, "Nadar", 3, 0, Created: T); Eq(new AimProgress(2, true, 1), V(St(AimKind.Habit, 2), h: swim, marks: "1 3 5 8 10 14 16 18 28")); // del 1 al 6 y del 14 al 20; la del 7 se queda en 2
+    Eq(new AimProgress(1, false, 1), V(St(AimKind.Habit, 2), from: 20261202, h: swim, marks: "1 3 5 8 10 14 16 18 28")); var days = new Habit(7, "Nadar", 0, 21, Created: T); Eq(1L, V(St(AimKind.Habit, 2), h: days, marks: "7 9 11 14 15 17 18").Value); Eq(new AimProgress(0, false, 0), V(St(AimKind.Habit, 2)));
+    Dictionary<int, long> cash = new() { [20260915] = 900000, [20261005] = 200000, [20261103] = 150000, [20261120] = 60000, [20261210] = 250000, [20261211] = -40000 }; Eq(new AimProgress(3, true, 210000), V(St(AimKind.Money, 180000, months: 3), 20261001, cash)); Eq(new AimProgress(2, false, 210000), V(St(AimKind.Money, 180000, months: 3), 20261101, cash));
+    Eq(new AimProgress(210000, false, 210000), V(St(AimKind.Money, 300000, months: 1), 20261201, cash)); cash[20261212] = -900000; Eq(new AimProgress(2, false, -690000), V(St(AimKind.Money, 180000, months: 3), 20261001, cash)); // el mes en curso no corta
+    Eq(0L, V(St(AimKind.Money, 180000, months: 3), 20261001, cash, new(2027, 1, 5)).Value); // al terminar, sí
+});
+Test("metas: guardar, editar sin perder lo anotado y el límite de seis", () =>
+{
+    using var s = new Store(Path.Combine(dir, "metas.db")); s.AddProject("P", T); var (a, l) = Aims.Read($"{Car}{StepRow("Plan", 0)}\n{StepRow("Ahorro", 1, 300000, 0, "$")}\n{StepRow("Horas", 2, 40, 0, "P")}")!.Value; long id = s.AddAim(a, l, T); var st = s.AimSteps(); Eq(3, st.Count);
+    s.SetStepValue(st[0].Id, 5, false); s.SetStepValue(st[1].Id, 5000, true); s.SetStepValue(st[1].Id, 2500, true); s.SetStepValue(st[2].Id, 9, false); Eq("1,7500,0", string.Join(",", s.AimSteps().Select(x => x.Value)));
+    var (e, k) = Aims.Read($"{Car}{StepRow("Ahorro", 1, 400000, 0, "$", id: st[1].Id)}\n{StepRow("Nueva", 0)}\n{StepRow("Plan", 1, 10, 3, id: st[0].Id)}")!.Value; s.SetAim(id, e, k); Eq("Ahorro:7500,Nueva:0,Plan:3", string.Join(",", s.AimSteps().Select(x => $"{x.Name}:{x.Value}"))); s.SetAim(99, e, k); Eq(3, s.AimSteps().Count);
+    s.SetAim(id, a, l); s.RenameProject(1, "Q"); Eq("Q", s.AimSteps().Single(x => x.Kind == AimKind.Hours).Ref); Eq("$", s.AimSteps().Single(x => x.Kind == AimKind.Number).Ref);
+    for (int i = 0; i < 6; i++) s.AddAim(a, l, T + i + 1); var rows = s.AimRows(); Eq(6, rows.Count(x => x.State == AimState.Active)); Eq(AimState.Later, rows[6].State); Eq(false, s.SetAimState(rows[6].Id, AimState.Active)); Eq(true, s.SetAimState(id, AimState.Active)); Eq(true, s.SetAimState(id, AimState.Done)); Eq(true, s.SetAimState(rows[6].Id, AimState.Active));
+    s.SetAimReviewed(id, 20261227, 2); s.SetAimSeen(id, 1); Eq((20261227, 2, 1), (s.AimRows()[0].Reviewed, s.AimRows()[0].Why, s.AimRows()[0].Seen)); s.DeleteAim(id); Eq(6, s.AimRows().Count); Eq(18, s.AimSteps().Count);
+    using var doc = JsonDocument.Parse(Summary.Build(s, thursday)); var j = doc.RootElement.GetProperty("aims")[0]; Eq("aparto el 20 %", j.GetProperty("then").GetString()); Eq(3, j.GetProperty("steps").GetArrayLength());
+});
+Test("metas: cada domingo toca revisarlas, y se avisa una vez", () =>
+{
+    DateTime sun = new(2027, 1, 3, 21, 0, 0); Aim a = new(1, "a", "k", 20261201, 0, "", "", Utc(new(2026, 12, 20, 9, 0, 0))); Eq(true, Aims.ReviewDue(a, sun)); Eq(true, Aims.ReviewDue(a with { Reviewed = 20261230 }, sun)); Eq(false, Aims.ReviewDue(a with { Reviewed = 20270103 }, sun.AddDays(3))); Eq(true, Aims.ReviewDue(a with { Reviewed = 20270103 }, sun.AddDays(7)));
+    Eq(false, Aims.ReviewDue(a with { State = AimState.Later }, sun)); Eq(false, Aims.ReviewDue(a with { From = 20270104 }, sun)); Eq(false, Aims.ReviewDue(a with { Created = Utc(sun) }, sun)); Eq(new DateTime(2026, 12, 27), Aims.Sunday(thursday));
+    Eq(true, Aims.NoticeDue(null, null, sun, false)); Eq(false, Aims.NoticeDue(null, "2027-01-03", sun, false)); Eq(false, Aims.NoticeDue(null, null, sun, true)); Eq(false, Aims.NoticeDue("off", null, sun, false)); Eq(false, Aims.NoticeDue("22", null, sun, false)); Eq(false, Aims.NoticeDue(null, null, sun.AddDays(1), false));
+});
+Test("nube: las metas van y vuelven con sus submetas", () =>
+{
+    var f = new FakeCloud(); var (c1, a, _) = Pc(f, "g1"); var (c2, b, _) = Pc(f, "g2"); b.AddHabit(new(0, "Correr", 1, 0), T); long h = a.AddHabit(new(0, "Nadar", 3, 0), T + 1); var (g, l) = Aims.Read($"{Car}{StepRow("Ahorro ñ", 1, 300000, 0, "$")}\n{StepRow("Nadar", 4, 12, habit: h)}")!.Value; long id = a.AddAim(g, l, T); a.SetStepValue(a.AimSteps()[0].Id, 105000, false);
+    Enter(c1, c2); c1.Sync(); Eq(View(a), View(b)); Eq("Nadar", b.HabitRows().Single(x => x.Id == b.AimSteps()[1].Habit).Name); int Posted() => f.Log.Count(x => x.StartsWith("POST rest")); int n = Posted(); c1.Sync(); c2.Sync(); Eq(n, Posted());
+    long k = b.AimRows().Single().Id; b.SetStepValue(b.AimSteps()[0].Id, 5000, true); b.SetAimReviewed(k, 20261227, 1); b.SetAimState(k, AimState.Later); c2.Sync(); c1.Sync(); Eq(View(a), View(b)); Eq(110000L, a.AimSteps()[0].Value); Eq(AimState.Later, a.AimRows()[0].State);
+    a.SetAim(id, g, [l[0] with { Id = a.AimSteps()[0].Id, Name = "Otra" }]); c1.Sync(); c2.Sync(); Eq(View(a), View(b)); Eq(1, b.AimSteps().Count); b.DeleteAim(k); c2.Sync(); c1.Sync(); Eq(0, a.AimRows().Count + a.AimSteps().Count); Eq(false, Sent(f).Contains("maratón") || Sent(f).Contains("Ahorro")); n = Posted(); c1.Sync(); c2.Sync(); Eq(n, Posted()); a.Dispose(); b.Dispose();
 });
 Test("nube: los hábitos van y vuelven, y marcar lo mismo en dos PC no duplica", () =>
 {

@@ -30,9 +30,14 @@ public sealed class Habits
     public bool Must { get; private init; }
     /// <summary>Minutos de hoy en las sesiones de su proyecto.</summary>
     public int Today { get; private init; }
+    /// <summary>Si se cumplió un día cualquiera; lo usan las metas.</summary>
+    public Func<DateTime, bool> Made { get; private init; } = _ => false;
 
     public static int Key(DateTime d) => d.Year * 10000 + d.Month * 100 + d.Day;
     public static DateTime Date(int key) => new(key / 10000, key / 100 % 100, key % 100);
+    public static bool On(Habit h, DateTime d) => (h.Days & Bit(d)) != 0;
+    /// <summary>Cuántos días por semana pide.</summary>
+    public static int PerWeek(Habit h) => h.Times > 0 ? h.Times : System.Numerics.BitOperations.PopCount((uint)h.Days);
     static int Bit(DateTime d) => 1 << (((int)d.DayOfWeek + 6) % 7);
 
     /// <summary>Lee "nombre\nregla\nproyecto\nminutos\ncantidad\nunidad", como lo envía la ventana. La regla es t3 (veces por semana) o d21 (días fijos). null si algo no vale.</summary>
@@ -95,10 +100,10 @@ public sealed class Habits
 
         double Spent(DateTime d) => h.Project.Length == 0 ? 0 : time.GetValueOrDefault((h.Project, d));
         bool Auto(DateTime d) => h.Minutes > 0 && d >= from && Spent(d) >= h.Minutes;
-        int Made(DateTime d) => h.Amount > 0 && marks.TryGetValue(Key(d), out int n) ? n == 0 ? h.Amount : n : 0;
-        double Part(DateTime d) => h.Amount > 0 ? Math.Min(1, (double)Made(d) / h.Amount) : 0;
-        bool Done(DateTime d) => d <= today && (h.Amount > 0 ? Made(d) >= h.Amount : marks.ContainsKey(Key(d)) || Auto(d));
-        bool On(DateTime d) => (h.Days & Bit(d)) != 0;
+        int Amount(DateTime d) => h.Amount > 0 && marks.TryGetValue(Key(d), out int n) ? n == 0 ? h.Amount : n : 0;
+        double Part(DateTime d) => h.Amount > 0 ? Math.Min(1, (double)Amount(d) / h.Amount) : 0;
+        bool Done(DateTime d) => d <= today && (h.Amount > 0 ? Amount(d) >= h.Amount : marks.ContainsKey(Key(d)) || Auto(d));
+        bool On(DateTime d) => Habits.On(h, d);
         int Count(DateTime monday) => Enumerable.Range(0, 7).Count(i => Done(monday.AddDays(i)));
 
         var monday = Progress.Monday(today);
@@ -129,7 +134,7 @@ public sealed class Habits
                 level *= Drop(Math.Min(1, Enumerable.Range(0, 7).Select(i => d.AddDays(-i)).Where(x => !Done(x)).Sum(Part) / h.Times));
             if (d < start) continue;
             int i = (d - start).Days;
-            (states[i], counts[i], levels[i]) = (state, Made(d), level);
+            (states[i], counts[i], levels[i]) = (state, Amount(d), level);
         }
 
         // Fallar baja la ola; quedarse a medias, menos cuanto más cerca de la meta.
@@ -147,6 +152,7 @@ public sealed class Habits
             Due = h.Times > 0 ? left > 0 : On(today),
             Must = !done && (h.Times > 0 ? left > 0 && left >= days && from <= monday : On(today)),
             Today = (int)Spent(today),
+            Made = Done,
         };
     }
 }

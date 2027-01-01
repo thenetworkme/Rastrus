@@ -249,7 +249,7 @@ static class AppWindow
                 return 200;
             case "recap" when Recap.Valid(body):
             case "recapseen" when DateOnly.TryParseExact(body, "yyyy-MM-dd", out _):
-            case "recapshow" when body.Length == 0:
+            case "recapshow" or "aimshow" when body.Length == 0:
                 lock (gate) store.Set(path, body);
                 return 200;
             // Lo que no toca la sesión en curso se guarda directamente.
@@ -264,8 +264,8 @@ static class AppWindow
             case "moneyadd" when Money.Read(body) is { } entry:
                 lock (gate) store.AddMoney(entry, Program.Now);
                 return 200;
-            case "moneydel" when long.TryParse(body, out long noted):
-                lock (gate) store.DeleteMoney(noted);
+            case "moneydel" when long.TryParse(body, out long spent):
+                lock (gate) store.DeleteMoney(spent);
                 return 200;
             case "habitadd" when Habits.Read(body) is { } fresh:
                 lock (gate) store.AddHabit(fresh, Program.Now);
@@ -284,6 +284,26 @@ static class AppWindow
                 return 200;
             case "habitdel" when long.TryParse(body, out long gone): // solo los archivados
                 lock (gate) if (store.HabitRows().Exists(h => h.Id == gone && h.Archived)) store.DeleteHabit(gone);
+                return 200;
+            case "aimadd" when Aims.Read(body) is { } aim:
+                lock (gate) store.AddAim(aim.aim, aim.steps, Program.Now);
+                return 200;
+            case "aimedit" when body.Split('\n', 2) is [var of, var rest] && long.TryParse(of, out long redone) && Aims.Read(rest) is { } aim:
+                lock (gate) store.SetAim(redone, aim.aim, aim.steps);
+                return 200;
+            case "aimvalue" when Aims.ReadValue(body) is { } noted:
+                lock (gate) store.SetStepValue(noted.id, noted.value, noted.add);
+                return 200;
+            case "aimstate" when body.Split('|') is [var of, "0" or "1" or "2"] && long.TryParse(of, out long moved):
+                lock (gate) return store.SetAimState(moved, (AimState)(body[^1] - '0')) ? 200 : 409;
+            case "aimreview" when body.Split('|') is [var of, "0" or "1" or "2" or "3"] && long.TryParse(of, out long viewed):
+                lock (gate) store.SetAimReviewed(viewed, Habits.Key(DateTime.Now), body[^1] - '0');
+                return 200;
+            case "aimseen" when body.Split('|') is [var of, var n] && long.TryParse(of, out long cheered) && int.TryParse(n, out int steps) && steps is >= 0 and <= Aims.MaxSteps:
+                lock (gate) store.SetAimSeen(cheered, steps);
+                return 200;
+            case "aimdel" when long.TryParse(body, out long dropped): // las activas no
+                lock (gate) if (store.AimRows().Exists(a => a.Id == dropped && a.State != AimState.Active)) store.DeleteAim(dropped);
                 return 200;
             case "moneyhide" when body is "0" or "1":
                 lock (gate) store.Set(path, body);
